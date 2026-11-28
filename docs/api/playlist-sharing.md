@@ -57,7 +57,10 @@ cursor and be skipped or repeated. An invalid query returns
 Service rebuilds from `public.source_tracks` in the same transaction as every
 playlist revision. A track missing from the catalog counts in `track_count`
 but adds no duration or artist. A catalog change to a track's artist or
-duration reaches the playlist at its next revision.
+duration reaches the playlist at its next revision. Owned playlist summaries
+in `GET /v1/playlists` and the library feed carry the same `duration_seconds`
+and `artist_ids` for every owned playlist, published or not; see
+[Owned playlist summaries](private-playlists.md#owned-playlist-summaries).
 
 Public playlist detail, library reads, and search also expose the metrics.
 `follower_count` reflects committed follows and unfollows. The shared

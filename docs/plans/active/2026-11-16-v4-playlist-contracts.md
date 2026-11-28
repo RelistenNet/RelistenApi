@@ -701,6 +701,9 @@ change carries `favorite_id` and `target`.
   `change_type` values from now on. Mobile's `favorite_sync_contract.ts` currently
   throws on them and must change.
 - The existing page size (500) and `410 sync_cursor_expired` behavior are unchanged.
+- Later additive fields (sharing, metrics, and the catalog facts
+  `duration_seconds` and `artist_ids`) are listed in
+  [Owned playlist summaries](../../api/private-playlists.md#owned-playlist-summaries).
 
 ## Transactions and locks
 

@@ -156,6 +156,17 @@ public sealed class TestPlaylistContracts
         );
         restored!.TrackCount.Should().Be(2);
 
+        // The change feed reads catalog facts live; stored envelopes never carry them.
+        var withFacts = JsonSerializer.Serialize(
+            new PlaylistSummary(playlistId, "Tracks", 2, false, 2, DateTimeOffset.UnixEpoch)
+            {
+                DurationSeconds = 120,
+                ArtistIds = ["artist_01k8000000e008000000000007"],
+            },
+            PlaylistJson.StoredOptions
+        );
+        withFacts.Should().Be(summaryJson);
+
         PlaylistChange[] changes =
         [
             new PlaylistSegmentUpserted(segmentId, "a0"),
