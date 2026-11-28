@@ -117,12 +117,7 @@ public sealed class PublicPlaylistDirectory(AccountsDbContext database)
                        playlist.updated_at,
                        playlist.follower_count, coalesce(stats.plays_30d, 0) AS plays_30d,
                        stats.popularity::text AS popularity_json, stats.as_of AS popularity_as_of,
-                       -- Most tracks first; the UUID breaks ties so the order is stable.
-                       ARRAY(
-                           SELECT artist.artist_uuid FROM user_data.playlist_artists AS artist
-                           WHERE artist.playlist_id = playlist.id
-                           ORDER BY artist.track_count DESC, artist.artist_uuid
-                       ) AS artist_uuids
+                       {PlaylistCatalogFacts.ArtistUuidsSql} AS artist_uuids
                 FROM user_data.playlists AS playlist
                 LEFT JOIN public.playlist_popularity AS stats ON stats.playlist_id = playlist.id
                 JOIN identity.users AS owner ON owner.id = playlist.owner_id

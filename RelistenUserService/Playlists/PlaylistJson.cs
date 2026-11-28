@@ -35,7 +35,18 @@ public static class PlaylistJson
         if (type.Type == typeof(PlaylistSummary))
         {
             // Online counters have no content revision and do not belong in the change feed.
-            foreach (var metric in new[] { "follower_count", "popularity", "popularity_as_of" })
+            // Catalog facts are written after the summary is serialized, so the feed reads
+            // them live (LibraryReadService) rather than storing a value older servers reject.
+            foreach (
+                var metric in new[]
+                {
+                    "follower_count",
+                    "popularity",
+                    "popularity_as_of",
+                    "duration_seconds",
+                    "artist_ids",
+                }
+            )
             {
                 type.Properties.Single(property => property.Name == metric).ShouldSerialize = (
                     _,

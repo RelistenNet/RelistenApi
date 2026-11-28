@@ -45,12 +45,22 @@ public sealed class PlaylistReadService(AccountsDbContext dbContext)
     )
     {
         var summaries = await Summaries(playlists).ToArrayAsync(ct);
+
+        // Each extra read is one statement for the whole set, never one per playlist.
         var popularity = await PlaylistPopularity.ReadAsync(
             database,
             summaries.Where(row => row.FollowerCount.HasValue).Select(row => row.PlaylistId),
             ct
         );
+        // Catalog facts are the owner's own data, so every owned playlist gets them.
+        var facts = await PlaylistCatalogFacts.ReadAsync(
+            database,
+            summaries.Select(row => row.PlaylistId),
+            ct
+        );
+
         return summaries
+            .Select(row => PlaylistCatalogFacts.Apply(row, facts))
             .Select(row =>
                 popularity.TryGetValue(row.PlaylistId.Value, out var snapshot)
                     ? row with

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Relisten.Accounts.Contracts.Library;
 using Relisten.Accounts.Contracts.Playlists;
+using RelistenUserService.Library.Entities;
 using RelistenUserService.Persistence;
 using RelistenUserService.Playlists;
 
@@ -122,10 +123,12 @@ public sealed class LibraryReadService(
         var hasMore = changes.Length > MaximumChangesPerPage;
         var page = changes.Take(MaximumChangesPerPage).ToArray();
         var nextRevision = hasMore ? page[^1].Revision : head.Revision;
+        var summaries = await ReadChangeSummariesAsync(page, cancellationToken);
         var followedPlaylists = hasMore
             ? null
             : await ReadFollowedHeadsAsync(head, userId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
         var response = new FavoriteLibraryChanges(
             FavoriteMutationRequestValidator.ContractVersion,
             head.Revision,
@@ -138,12 +141,7 @@ public sealed class LibraryReadService(
                         ? null
                         : new FavoriteTarget(change.CatalogType!, change.CatalogId!),
                     change.ChangedAt,
-                    change.PlaylistJson is null
-                        ? null
-                        : JsonSerializer.Deserialize<PlaylistSummary>(
-                            change.PlaylistJson,
-                            PlaylistJson.Options
-                        ),
+                    summaries.GetValueOrDefault(change.Id),
                     change.FollowedPlaylistId
                 ))
                 .ToArray(),
@@ -155,6 +153,38 @@ public sealed class LibraryReadService(
             FollowedPlaylists = followedPlaylists,
         };
         return LibraryChangesExecution.Succeeded(response);
+    }
+
+    /// <summary>
+    /// The stored playlist summaries in a page, keyed by change, with each playlist's current
+    /// catalog facts. The envelopes omit those facts, so every summary for a playlist carries
+    /// the values a snapshot read in this transaction would return. A sweep repair changes
+    /// facts without a library change; see <see cref="PlaylistCatalogFacts"/>.
+    /// </summary>
+    private async Task<Dictionary<LibraryChangeId, PlaylistSummary>> ReadChangeSummariesAsync(
+        IReadOnlyList<LibraryChange> page,
+        CancellationToken cancellationToken
+    )
+    {
+        var stored = page.Where(change => change.PlaylistJson is not null)
+            .ToDictionary(
+                change => change.Id,
+                change =>
+                    JsonSerializer.Deserialize<PlaylistSummary>(
+                        change.PlaylistJson!,
+                        PlaylistJson.Options
+                    )!
+            );
+        var facts = await PlaylistCatalogFacts.ReadAsync(
+            dbContext,
+            stored.Values.Select(summary => summary.PlaylistId),
+            cancellationToken
+        );
+
+        return stored.ToDictionary(
+            pair => pair.Key,
+            pair => PlaylistCatalogFacts.Apply(pair.Value, facts)
+        );
     }
 
     private Task<LibraryHead> ReadHeadAsync(UserId userId, CancellationToken cancellationToken) =>

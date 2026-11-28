@@ -24,6 +24,12 @@ public sealed record PlaylistSummary(
     public int? FollowerCount { get; init; }
     public PopularityResource? Popularity { get; init; }
     public DateTimeOffset? PopularityAsOf { get; init; }
+
+    /// <summary>Catalog duration of the live track entries; unknown tracks add nothing.</summary>
+    public int DurationSeconds { get; init; }
+
+    /// <summary>Typed artist IDs, most tracks first, as in the public listing.</summary>
+    public IReadOnlyList<string> ArtistIds { get; init; } = [];
 }
 
 public sealed record PlaylistList(

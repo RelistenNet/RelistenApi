@@ -70,6 +70,36 @@ and [TestWebSessionAntiforgery](../../RelistenUserServiceTests/TestWebSessionAnt
 These checks do not exercise production ingress, a backup restore or mobile
 application state.
 
+## Owned playlist summaries
+
+`GET /v1/playlists`, the `playlists` array of `GET /v1/library/snapshot` and
+each `playlist_summary` change from `GET /v1/library/changes` carry the same
+summary: `playlist_id`, `name`, `entry_count`, `track_count`, `archived`,
+`revision`, `updated_at`, `description`, `public_code`, `published`,
+`taken_down`, `follower_count`, `popularity`, `popularity_as_of`,
+`duration_seconds` and `artist_ids`.
+
+`duration_seconds` and `artist_ids` are the catalog facts the
+[public listing](playlist-sharing.md#listing-public-playlists) shows, with the
+same values and the same artist order (most tracks first, then artist UUID).
+Every owned playlist has them, whether private, published, archived or taken
+down. A playlist whose tracks are all missing from the catalog returns `0` and
+`[]`. `follower_count`, `popularity` and `popularity_as_of` stay null unless
+the playlist is published, unarchived and not taken down.
+
+The catalog facts are not stored in the library change envelopes: the change
+feed reads each playlist's current facts when it serves a page, in the same
+transaction as the snapshot would. Every summary of a playlist in a page
+therefore carries its current facts, and the last summary a client applies
+matches the snapshot. A startup sweep that rebuilds lagging facts (see
+`PlaylistCatalogIndex`) writes no library change, so a synced client sees the
+rebuilt values at that playlist's next summary change or its next snapshot.
+
+Each read adds one statement for the whole summary set, never one per playlist;
+`Owned_summary_facts_take_one_statement_for_any_number_of_playlists` in
+[TestPlaylistApi](../../RelistenUserServiceTests/TestPlaylistApi.OwnedFacts.cs)
+pins the statement count.
+
 ## Deploy guide content
 
 Ship a mobile build that reads text entries and raise the minimum OTA version
