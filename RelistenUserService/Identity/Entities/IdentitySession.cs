@@ -39,5 +39,7 @@ public enum IdentitySessionCapabilities
     AccountProfileRead = 1,
     LibraryRead = 2,
     FavoriteMutation = 4,
-    AllWeb = AccountProfileRead | LibraryRead | FavoriteMutation,
+    UsernameChange = 8,
+    AccountDeletion = 16,
+    AllWeb = AccountProfileRead | LibraryRead | FavoriteMutation | UsernameChange | AccountDeletion,
 }

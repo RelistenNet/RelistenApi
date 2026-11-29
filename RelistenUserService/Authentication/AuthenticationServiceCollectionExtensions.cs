@@ -199,6 +199,20 @@ public static class AuthenticationServiceCollectionExtensions
                 AuthenticationConstants.AccountManagePolicy,
                 RelistenScopes.AccountManage
             );
+            // Native clients keep account.manage; a web session gets only these two
+            // account-management capabilities, never connected clients or Sonos.
+            AddReviewedAccountPolicy(
+                options,
+                AuthenticationConstants.UsernameChangePolicy,
+                RelistenScopes.AccountManage,
+                IdentitySessionCapabilities.UsernameChange
+            );
+            AddReviewedAccountPolicy(
+                options,
+                AuthenticationConstants.AccountDeletionPolicy,
+                RelistenScopes.AccountManage,
+                IdentitySessionCapabilities.AccountDeletion
+            );
             AddWebPolicy(
                 options,
                 AuthenticationConstants.BrowserProfileReadPolicy,

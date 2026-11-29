@@ -39,6 +39,8 @@ public sealed class TestHostBoundaryMiddleware
     [TestCase("/v1/me", "accounts.relisten.net", true)]
     [TestCase("/v1/me", "relisten.net", true)]
     [TestCase("/v1/me", "web.relisten.localhost:5173", true)]
+    [TestCase("/v1/account-deletions", "relisten.net", true)]
+    [TestCase("/v1/connected-clients", "relisten.net", false)]
     [TestCase("/v1/library/new-action", "web.relisten.localhost:5173", true)]
     [TestCase("/v1/playlists/example/snapshot", "web.relisten.localhost:5173", true)]
     [TestCase("/v1/playlists-evil", "web.relisten.localhost:5173", false)]

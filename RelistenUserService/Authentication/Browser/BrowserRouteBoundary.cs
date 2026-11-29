@@ -11,6 +11,9 @@ public static class BrowserRouteBoundary
 
     public static bool IsSharedResourcePath(PathString path) =>
         path == "/v1/me"
+        // A web session may delete its account (AccountDeletionPolicy); connected
+        // clients and Sonos stay off this list, native-only.
+        || path == "/v1/account-deletions"
         || path == "/v1/search"
         || IsLibraryPath(path)
         || IsPlaylistPath(path)
