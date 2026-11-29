@@ -28,12 +28,14 @@ public sealed class WebSessionController(
     [AllowAnonymous]
     public IActionResult Start(
         [FromQuery(Name = "return_to")] string? returnTo,
-        [FromQuery(Name = "select_account")] bool selectAccount = false
+        [FromQuery(Name = "select_account")] bool selectAccount = false,
+        [FromQuery(Name = "provider")] string? provider = null
     )
     {
         if (
             !ApplicationReturnPath.TryValidate(returnTo, out var returnPath)
             || HttpContext.Features.Get<IWebOriginFeature>() is not { } webOrigin
+            || SelectProvider(provider) is not { } selectedProvider
         )
         {
             return BadRequest();
@@ -58,11 +60,32 @@ public sealed class WebSessionController(
         {
             properties.Parameters[Parameters.Prompt] = PromptValues.SelectAccount;
         }
-        properties.Parameters["provider"] = runtime.Options.Google.Enabled
-            ? AuthenticationConstants.GoogleProvider
-            : AuthenticationConstants.AppleProvider;
+        properties.Parameters["provider"] = selectedProvider;
 
         return Challenge(properties, OpenIddictClientAspNetCoreDefaults.AuthenticationScheme);
+    }
+
+    /// <summary>
+    /// The web's sign-in page names the provider the listener chose. Without one
+    /// (older web builds), Google when enabled, else Apple. A named provider must be
+    /// enabled; anything else is rejected rather than silently substituted.
+    /// </summary>
+    private string? SelectProvider(string? requested)
+    {
+        var google = runtime.Options.Google.Enabled;
+        var apple = runtime.Options.Apple.Enabled;
+
+        return requested switch
+        {
+            null or "" => google
+                ? AuthenticationConstants.GoogleProvider
+                : AuthenticationConstants.AppleProvider,
+            AuthenticationConstants.GoogleProvider when google =>
+                AuthenticationConstants.GoogleProvider,
+            AuthenticationConstants.AppleProvider when apple =>
+                AuthenticationConstants.AppleProvider,
+            _ => null,
+        };
     }
 
     [HttpGet("callback")]
@@ -155,15 +178,10 @@ public sealed class WebSessionController(
         await sessions.RevokeWebAndParentAsync(currentAccount.WebSessionId, cancellationToken);
         cookies.ClearWeb(Response);
         cookies.ClearCsrf(Response);
-        var restartPath = QueryHelpers.AddQueryString(
-            "/auth/session/start",
-            new Dictionary<string, string?>
-            {
-                ["return_to"] = returnPath,
-                ["select_account"] = "true",
-            }
-        );
-        return Ok(new SessionNavigationResponse(AuthCookieClearUrl(restartPath)));
+        // The web's own sign-in page offers the provider choice, so the listener
+        // lands back on return_to (which carries select_account to that page)
+        // rather than restarting sign-in with a provider chosen here.
+        return Ok(new SessionNavigationResponse(AuthCookieClearUrl(returnPath)));
     }
 
     private string AuthCookieClearUrl(string returnPath)

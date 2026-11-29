@@ -222,6 +222,55 @@ public sealed class TestWebRequestBoundaries
         challenge.Properties.Parameters[Parameters.Prompt].Should().Be(PromptValues.SelectAccount);
     }
 
+    [TestCase("apple", AuthenticationConstants.AppleProvider)]
+    [TestCase("google", AuthenticationConstants.GoogleProvider)]
+    [TestCase(null, AuthenticationConstants.GoogleProvider)]
+    public void Session_start_uses_the_requested_provider(string? requested, string expected)
+    {
+        var result = StartController(googleEnabled: true, appleEnabled: true)
+            .Start("/library", provider: requested);
+
+        var challenge = result.Should().BeOfType<ChallengeResult>().Subject;
+        challenge.Properties!.Parameters["provider"].Should().Be(expected);
+    }
+
+    [TestCase("apple", true, false)]
+    [TestCase("google", false, true)]
+    [TestCase("github", true, true)]
+    [TestCase("Google", true, true)]
+    public void Session_start_rejects_an_unknown_or_disabled_provider(
+        string requested,
+        bool googleEnabled,
+        bool appleEnabled
+    )
+    {
+        StartController(googleEnabled, appleEnabled)
+            .Start("/library", provider: requested)
+            .Should()
+            .BeOfType<BadRequestResult>();
+    }
+
+    private static WebSessionController StartController(bool googleEnabled, bool appleEnabled)
+    {
+        var context = Context("/auth/session/start", "web.relisten.localhost:5173");
+        context.Features.Set<IWebOriginFeature>(
+            new WebOriginFeature(AuthenticationConstants.LocalWebOrigin)
+        );
+        var runtime = new AccountsRuntimeConfiguration(
+            new AccountsOptions
+            {
+                Google = new() { Enabled = googleEnabled },
+                Apple = new() { Enabled = appleEnabled },
+            },
+            new Uri("https://auth.relisten.test"),
+            []
+        );
+        return new WebSessionController(runtime, null!, null!, null!, null!)
+        {
+            ControllerContext = new ControllerContext { HttpContext = context },
+        };
+    }
+
     [Test]
     public async Task Auth_cookie_clear_is_idempotent_after_another_tab_clears_the_cookie()
     {
