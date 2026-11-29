@@ -442,58 +442,6 @@ public sealed class TestIdentitySessionLifecycleIntegration
         (await AuthenticateAsync(web.CookieValue, IdentitySessionPurposes.Web)).Should().BeNull();
     }
 
-    [TestCase(IdentitySessionCapabilities.LibraryRead)]
-    // The set web sessions had before username change and account deletion.
-    [TestCase((IdentitySessionCapabilities)7)]
-    [TestCase(IdentitySessionCapabilities.AllWeb | (IdentitySessionCapabilities)32)]
-    public async Task Database_rejects_other_web_capability_sets(
-        IdentitySessionCapabilities capabilities
-    )
-    {
-        var authSso = await CreateAuthSsoAsync();
-        var web = await CreateWebAsync(authSso.SessionId);
-        await using var dbContext = _database.CreateContext();
-
-        var update = () =>
-            dbContext
-                .Sessions.Where(session => session.Id == web.SessionId)
-                .ExecuteUpdateAsync(setters =>
-                    setters.SetProperty(session => session.Capabilities, capabilities)
-                );
-
-        await update.Should().ThrowAsync<Exception>();
-    }
-
-    [Test]
-    public async Task Database_rejects_a_web_session_without_an_origin()
-    {
-        var authSso = await CreateAuthSsoAsync();
-        await using var dbContext = _database.CreateContext();
-        var now = _clock.GetUtcNow();
-        dbContext.Sessions.Add(
-            new IdentitySession
-            {
-                Id = SessionId.New(),
-                UserId = _userId,
-                Purpose = IdentitySessionPurposes.Web,
-                ValidatorHash = new byte[32],
-                SecurityVersion = 1,
-                AuthenticatedAt = now,
-                CreatedAt = now,
-                UpdatedAt = now,
-                LastSeenAt = now,
-                SlidingExpiresAt = now + TimeSpan.FromDays(30),
-                AbsoluteExpiresAt = now + TimeSpan.FromDays(180),
-                AuthSsoSessionId = authSso.SessionId,
-                WebOrigin = null,
-                Capabilities = IdentitySessionCapabilities.AllWeb,
-            }
-        );
-
-        var save = () => dbContext.SaveChangesAsync();
-        await save.Should().ThrowAsync<DbUpdateException>();
-    }
-
     private async Task<IssuedIdentitySession> CreateAuthSsoAsync()
     {
         await using var dbContext = _database.CreateContext();

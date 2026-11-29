@@ -52,17 +52,6 @@ public sealed class IdentitySessionConfiguration : IEntityTypeConfiguration<Iden
                     )
                     """
                 );
-                table.HasCheckConstraint(
-                    "ck_sessions_web_shape",
-                    """
-                    purpose <> 'web'
-                    OR (
-                        auth_sso_session_id IS NOT NULL
-                        AND web_origin IS NOT NULL
-                        AND capabilities = 31
-                    )
-                    """
-                );
             }
         );
 

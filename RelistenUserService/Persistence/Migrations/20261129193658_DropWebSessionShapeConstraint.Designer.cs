@@ -12,8 +12,8 @@ using RelistenUserService.Persistence;
 namespace RelistenUserService.Persistence.Migrations
 {
     [DbContext(typeof(AccountsDbContext))]
-    [Migration("20261129192207_GrantWebAccountManagementCapabilities")]
-    partial class GrantWebAccountManagementCapabilities
+    [Migration("20261129193658_DropWebSessionShapeConstraint")]
+    partial class DropWebSessionShapeConstraint
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -501,8 +501,6 @@ namespace RelistenUserService.Persistence.Migrations
                             t.HasCheckConstraint("ck_sessions_timestamps", "authenticated_at <= created_at\nAND created_at <= last_seen_at\nAND last_seen_at <= updated_at\nAND created_at < sliding_expires_at\nAND sliding_expires_at <= absolute_expires_at\nAND (\n    revoked_at IS NULL\n    OR (\n        created_at <= revoked_at\n        AND revoked_at <= updated_at\n    )\n)");
 
                             t.HasCheckConstraint("ck_sessions_validator_hash", "octet_length(validator_hash) = 32");
-
-                            t.HasCheckConstraint("ck_sessions_web_shape", "purpose <> 'web'\nOR (\n    auth_sso_session_id IS NOT NULL\n    AND web_origin IS NOT NULL\n    AND capabilities = 31\n)");
                         });
                 });
 
