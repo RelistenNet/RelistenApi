@@ -442,30 +442,9 @@ public sealed class TestIdentitySessionLifecycleIntegration
         (await AuthenticateAsync(web.CookieValue, IdentitySessionPurposes.Web)).Should().BeNull();
     }
 
-    [Test]
-    public async Task A_web_session_issued_before_account_management_still_authenticates()
-    {
-        var authSso = await CreateAuthSsoAsync();
-        var web = await CreateWebAsync(authSso.SessionId);
-        await using (var dbContext = _database.CreateContext())
-        {
-            await dbContext
-                .Sessions.Where(session => session.Id == web.SessionId)
-                .ExecuteUpdateAsync(setters =>
-                    setters.SetProperty(
-                        session => session.Capabilities,
-                        IdentitySessionCapabilities.LegacyWeb
-                    )
-                );
-        }
-
-        var authenticated = await AuthenticateAsync(web.CookieValue, IdentitySessionPurposes.Web);
-
-        authenticated.Should().NotBeNull();
-        authenticated!.Capabilities.Should().Be(IdentitySessionCapabilities.LegacyWeb);
-    }
-
     [TestCase(IdentitySessionCapabilities.LibraryRead)]
+    // The set web sessions had before username change and account deletion.
+    [TestCase((IdentitySessionCapabilities)7)]
     [TestCase(IdentitySessionCapabilities.AllWeb | (IdentitySessionCapabilities)32)]
     public async Task Database_rejects_other_web_capability_sets(
         IdentitySessionCapabilities capabilities

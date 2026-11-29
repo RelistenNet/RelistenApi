@@ -302,10 +302,7 @@ public sealed class IdentitySessionLifecycle(
                         && candidate.UserId == session.UserId
                         && candidate.Purpose == IdentitySessionPurposes.Web
                         && candidate.WebOrigin == webOrigin
-                        && (
-                            candidate.Capabilities == IdentitySessionCapabilities.AllWeb
-                            || candidate.Capabilities == IdentitySessionCapabilities.LegacyWeb
-                        )
+                        && candidate.Capabilities == IdentitySessionCapabilities.AllWeb
                         && candidate.RevokedAt == session.RevokedAt,
                     cancellationToken
                 );
@@ -382,10 +379,7 @@ public sealed class IdentitySessionLifecycle(
                 && session.AuthSsoSession.SecurityVersion == session.User.SecurityVersion
                 && session.WebOrigin is not null
                 && runtime.WebOrigins.Contains(session.WebOrigin, StringComparer.Ordinal)
-                && (
-                    session.Capabilities == IdentitySessionCapabilities.AllWeb
-                    || session.Capabilities == IdentitySessionCapabilities.LegacyWeb
-                ),
+                && session.Capabilities == IdentitySessionCapabilities.AllWeb,
             _ => false,
         };
     }

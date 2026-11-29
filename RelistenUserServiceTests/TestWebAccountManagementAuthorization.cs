@@ -37,14 +37,14 @@ public sealed class TestWebAccountManagementAuthorization
     }
 
     [Test]
-    public async Task A_web_session_from_before_account_management_may_not()
+    public async Task A_web_session_without_the_capability_may_not()
     {
-        (await AuthorizeWeb(IdentitySessionCapabilities.LegacyWeb, UsernameChange))
-            .Should()
-            .BeFalse();
-        (await AuthorizeWeb(IdentitySessionCapabilities.LegacyWeb, AccountDeletion))
-            .Should()
-            .BeFalse();
+        const IdentitySessionCapabilities libraryOnly =
+            IdentitySessionCapabilities.AccountProfileRead
+            | IdentitySessionCapabilities.LibraryRead
+            | IdentitySessionCapabilities.FavoriteMutation;
+        (await AuthorizeWeb(libraryOnly, UsernameChange)).Should().BeFalse();
+        (await AuthorizeWeb(libraryOnly, AccountDeletion)).Should().BeFalse();
     }
 
     [Test]

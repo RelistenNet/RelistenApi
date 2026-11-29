@@ -224,7 +224,7 @@ public sealed class TestAccountDeletionSchema
                  now() + interval '1 day', now() + interval '1 day', NULL, NULL, 0),
                 (@WebSessionId, @UserId, 'web', @Hash, 1, now(), now(), now(), now(),
                  now() + interval '1 day', now() + interval '1 day', @AuthSsoSessionId,
-                 'https://relisten.net', 7);
+                 'https://relisten.net', 31);
 
             INSERT INTO identity.username_holds (id, user_id, username, release_at, created_at)
             VALUES (@UsernameHoldId, @UserId, @OldUsername, now() + interval '1 day', now());

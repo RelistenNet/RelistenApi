@@ -12,8 +12,8 @@ using RelistenUserService.Persistence;
 namespace RelistenUserService.Persistence.Migrations
 {
     [DbContext(typeof(AccountsDbContext))]
-    [Migration("20261129190628_AllowWebAccountManagementCapabilities")]
-    partial class AllowWebAccountManagementCapabilities
+    [Migration("20261129192207_GrantWebAccountManagementCapabilities")]
+    partial class GrantWebAccountManagementCapabilities
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -502,7 +502,7 @@ namespace RelistenUserService.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_sessions_validator_hash", "octet_length(validator_hash) = 32");
 
-                            t.HasCheckConstraint("ck_sessions_web_shape", "purpose <> 'web'\nOR (\n    auth_sso_session_id IS NOT NULL\n    AND web_origin IS NOT NULL\n    AND capabilities IN (7, 31)\n)");
+                            t.HasCheckConstraint("ck_sessions_web_shape", "purpose <> 'web'\nOR (\n    auth_sso_session_id IS NOT NULL\n    AND web_origin IS NOT NULL\n    AND capabilities = 31\n)");
                         });
                 });
 

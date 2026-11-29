@@ -41,12 +41,5 @@ public enum IdentitySessionCapabilities
     FavoriteMutation = 4,
     UsernameChange = 8,
     AccountDeletion = 16,
-
-    /// <summary>
-    /// What web sessions were issued before UsernameChange and AccountDeletion existed.
-    /// Still a valid web session, so a rolling deploy signs no one out; it lacks the
-    /// account-management capabilities until the listener signs in again.
-    /// </summary>
-    LegacyWeb = AccountProfileRead | LibraryRead | FavoriteMutation,
-    AllWeb = LegacyWeb | UsernameChange | AccountDeletion,
+    AllWeb = AccountProfileRead | LibraryRead | FavoriteMutation | UsernameChange | AccountDeletion,
 }

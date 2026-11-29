@@ -59,7 +59,7 @@ public sealed class IdentitySessionConfiguration : IEntityTypeConfiguration<Iden
                     OR (
                         auth_sso_session_id IS NOT NULL
                         AND web_origin IS NOT NULL
-                        AND capabilities IN (7, 31)
+                        AND capabilities = 31
                     )
                     """
                 );
