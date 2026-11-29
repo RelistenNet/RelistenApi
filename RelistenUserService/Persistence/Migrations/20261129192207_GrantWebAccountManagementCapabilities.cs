@@ -15,10 +15,9 @@ namespace RelistenUserService.Persistence.Migrations
                 schema: "identity",
                 table: "sessions");
 
-            // Existing web sessions gain the account-management capabilities too, so no
-            // one has to sign in again to rename or delete.
+            // Pre-release: existing web sessions are signed out rather than migrated.
             migrationBuilder.Sql(
-                "UPDATE identity.sessions SET capabilities = 31 WHERE purpose = 'web' AND capabilities = 7;"
+                "DELETE FROM identity.sessions WHERE purpose = 'web' AND capabilities = 7;"
             );
 
             migrationBuilder.AddCheckConstraint(
@@ -37,7 +36,7 @@ namespace RelistenUserService.Persistence.Migrations
                 table: "sessions");
 
             migrationBuilder.Sql(
-                "UPDATE identity.sessions SET capabilities = 7 WHERE purpose = 'web' AND capabilities = 31;"
+                "DELETE FROM identity.sessions WHERE purpose = 'web' AND capabilities = 31;"
             );
 
             migrationBuilder.AddCheckConstraint(
