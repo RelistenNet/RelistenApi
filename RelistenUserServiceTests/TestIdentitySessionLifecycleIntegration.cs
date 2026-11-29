@@ -443,6 +443,49 @@ public sealed class TestIdentitySessionLifecycleIntegration
     }
 
     [Test]
+    public async Task A_web_session_issued_before_account_management_still_authenticates()
+    {
+        var authSso = await CreateAuthSsoAsync();
+        var web = await CreateWebAsync(authSso.SessionId);
+        await using (var dbContext = _database.CreateContext())
+        {
+            await dbContext
+                .Sessions.Where(session => session.Id == web.SessionId)
+                .ExecuteUpdateAsync(setters =>
+                    setters.SetProperty(
+                        session => session.Capabilities,
+                        IdentitySessionCapabilities.LegacyWeb
+                    )
+                );
+        }
+
+        var authenticated = await AuthenticateAsync(web.CookieValue, IdentitySessionPurposes.Web);
+
+        authenticated.Should().NotBeNull();
+        authenticated!.Capabilities.Should().Be(IdentitySessionCapabilities.LegacyWeb);
+    }
+
+    [TestCase(IdentitySessionCapabilities.LibraryRead)]
+    [TestCase(IdentitySessionCapabilities.AllWeb | (IdentitySessionCapabilities)32)]
+    public async Task Database_rejects_other_web_capability_sets(
+        IdentitySessionCapabilities capabilities
+    )
+    {
+        var authSso = await CreateAuthSsoAsync();
+        var web = await CreateWebAsync(authSso.SessionId);
+        await using var dbContext = _database.CreateContext();
+
+        var update = () =>
+            dbContext
+                .Sessions.Where(session => session.Id == web.SessionId)
+                .ExecuteUpdateAsync(setters =>
+                    setters.SetProperty(session => session.Capabilities, capabilities)
+                );
+
+        await update.Should().ThrowAsync<Exception>();
+    }
+
+    [Test]
     public async Task Database_rejects_a_web_session_without_an_origin()
     {
         var authSso = await CreateAuthSsoAsync();

@@ -334,6 +334,11 @@ public sealed class TestWebRequestBoundaries
     [TestCase("/api/user/v1/me", false)]
     [TestCase("/v1/playback", false)]
     [TestCase("/v1/me/", false)]
+    [TestCase("/v1/account-deletions", true)]
+    [TestCase("/v1/account-deletions-evil", false)]
+    [TestCase("/v1/account-deletions/x", false)]
+    [TestCase("/v1/connected-clients", false)]
+    [TestCase("/v1/integrations/sonos/connection", false)]
     public void Relay_boundary_uses_reviewed_route_families(string path, bool expected)
     {
         var context = Context(path, "accounts.relisten.net");

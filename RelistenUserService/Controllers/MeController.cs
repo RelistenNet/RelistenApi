@@ -29,7 +29,7 @@ public sealed class MeController(
     }
 
     [HttpPatch]
-    [Authorize(Policy = AuthenticationConstants.AccountManagePolicy)]
+    [Authorize(Policy = AuthenticationConstants.UsernameChangePolicy)]
     public async Task<ActionResult<AccountProfileResponse>> Patch(
         UpdateUsernameRequest request,
         CancellationToken cancellationToken

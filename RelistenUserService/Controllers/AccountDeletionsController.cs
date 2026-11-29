@@ -11,7 +11,7 @@ namespace RelistenUserService.Controllers;
 
 [ApiController]
 [Route("v1/account-deletions")]
-[Authorize(Policy = AuthenticationConstants.AccountManagePolicy)]
+[Authorize(Policy = AuthenticationConstants.AccountDeletionPolicy)]
 public sealed class AccountDeletionsController(
     CurrentAccountContext currentAccount,
     AccountDeletionJobs jobs,

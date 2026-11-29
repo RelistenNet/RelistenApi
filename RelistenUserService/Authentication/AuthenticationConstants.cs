@@ -32,6 +32,8 @@ public static class AuthenticationConstants
     public const string UserReadPolicy = "user.read";
     public const string LibraryAccessPolicy = "library.access";
     public const string AccountManagePolicy = "account.manage";
+    public const string UsernameChangePolicy = "account.username.change";
+    public const string AccountDeletionPolicy = "account.deletion";
     public const string BrowserProfileReadPolicy = "browser.profile.read";
     public static readonly TimeSpan NativeSessionAbsoluteLifetime = TimeSpan.FromDays(180);
     public static readonly TimeSpan NativeSessionInactivityLimit = TimeSpan.FromDays(90);
