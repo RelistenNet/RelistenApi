@@ -1188,49 +1188,63 @@ public class TestIngestionPersistence
     [Test]
     public async Task PhishInAudioReplacementKeepsTheBackfilledTrackIdentity()
     {
+        const int showId = 1;
+        const int trackId = 101;
+        const string replacementUrl = "https://audio.invalid/replacement-1.mp3";
+
         await ConfigureProvider("phish.in", 2);
         upstream.Respond = uri => ProviderFixtures.Response("phish.in", uri);
-        (await Import()).FailedItems.Should().Be(0);
+        var environment = new ActivityEnvironment();
+        var context = new ProviderWorkflowContext(
+            new ArtistId(artistUuid),
+            new IngestionExecution(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow.AddDays(7))
+        );
+        var activities = host.Services.GetRequiredService<PhishInActivities>();
+        var catalogs = await environment.RunAsync(() => activities.PrepareCatalogsAsync(context));
+        var page = await environment.RunAsync(() =>
+            activities.ReadShowPageAsync(new(new(context.Artist), context.Execution), null)
+        );
+        var show = page.Items.Single(item => item.Id.Value == showId);
+        await environment.RunAsync(() => activities.ImportShowAsync(context, catalogs, show));
+        var seeded = (await PhishInTracksForShow(showId)).Should().ContainSingle().Which;
 
         // Recreate the rows the legacy URL-keyed importer would have left behind.
         await db.WithWriteConnection(connection =>
             connection.ExecuteAsync(
                 """
                 UPDATE source_tracks
-                SET upstream_identifier = NULL, uuid = md5(artist_id || '::track::' || mp3_url)::uuid
-                WHERE artist_id = @artistId AND upstream_identifier = '1';
+                SET upstream_identifier = NULL, slug = @legacySlug, uuid = @legacyUuid
+                WHERE id = @trackRowId;
 
                 INSERT INTO source_tracks (source_id, source_set_id, track_position, duration, title, slug,
                                            mp3_url, updated_at, artist_id, uuid, is_orphaned)
                 SELECT source_id, source_set_id, track_position, duration, title, slug,
                        'https://audio.invalid/old-1.mp3', updated_at, artist_id, gen_random_uuid(), true
-                FROM source_tracks WHERE artist_id = @artistId AND upstream_identifier IS NULL;
+                FROM source_tracks WHERE id = @trackRowId;
                 """,
-                new { artistId }
+                new
+                {
+                    trackRowId = seeded.Id,
+                    legacySlug = $"fixture-song-{trackId}",
+                    legacyUuid = Guid.NewGuid(),
+                }
             )
         );
-        var before = await PhishInTracksForFirstShow();
+        var before = await PhishInTracksForShow(showId);
         var track = before.Single(row => !row.IsOrphaned);
         var orphan = before.Single(row => row.IsOrphaned);
 
-        const string replacementUrl = "https://audio.invalid/replacement-1.mp3";
-        upstream.Respond = uri =>
+        var replacement = show with
         {
-            var body = ProviderFixtures.Response("phish.in", uri);
-            if (!uri.AbsolutePath.EndsWith("/shows.json", StringComparison.Ordinal))
-            {
-                return body;
-            }
-
-            var page = JObject.Parse(body);
-            var show = page["data"]!.Single(item => item.Value<int>("id") == 1);
-            show["updated_at"] = "2026-01-02T00:00:00Z";
-            show["tracks"]![0]!["mp3"] = replacementUrl;
-            return page.ToString(Formatting.None);
+            Input = show.Input with { UpdatedAt = show.Input.UpdatedAt.AddDays(1) },
         };
+        replacement.Input.Tracks.Single(upstreamTrack => upstreamTrack.id == trackId).mp3 =
+            replacementUrl;
+        Task<PhishInItemResult> ApplyReplacement() =>
+            environment.RunAsync(() => activities.ImportShowAsync(context, catalogs, replacement));
 
-        (await Import()).FailedItems.Should().Be(1);
-        (await PhishInTracksForFirstShow()).Should().Equal(before);
+        Assert.ThrowsAsync<InvalidOperationException>(() => ApplyReplacement());
+        (await PhishInTracksForShow(showId)).Should().Equal(before);
 
         var assembly = typeof(Migrations.SourceTrackUpstreamIdentifier).Assembly;
         using var sql = assembly.GetManifestResourceStream(
@@ -1238,21 +1252,24 @@ public class TestIngestionPersistence
         )!;
         using var reader = new StreamReader(sql);
         var backfill = await reader.ReadToEndAsync();
-        await db.WithWriteConnection(async connection =>
-        {
-            await connection.ExecuteAsync(backfill);
-            await connection.ExecuteAsync(backfill);
-        });
+        Task RunBackfill() =>
+            db.WithWriteConnection(connection => connection.ExecuteAsync(backfill));
 
-        var expected = track with { UpstreamIdentifier = "1", Mp3Url = replacementUrl };
-        (await Import()).FailedItems.Should().Be(0);
-        (await PhishInTracksForFirstShow()).Should().Equal(expected, orphan);
+        var backfilled = track with { UpstreamIdentifier = $"{trackId}" };
+        await RunBackfill();
+        (await PhishInTracksForShow(showId)).Should().Equal(backfilled, orphan);
 
-        (await Import()).FailedItems.Should().Be(0);
-        (await PhishInTracksForFirstShow()).Should().Equal(expected, orphan);
+        // The operator can apply the same backfill ahead of the migration.
+        await RunBackfill();
+        (await PhishInTracksForShow(showId)).Should().Equal(backfilled, orphan);
+
+        (await ApplyReplacement()).Disposition.Should().Be(ItemDisposition.Applied);
+        (await PhishInTracksForShow(showId))
+            .Should()
+            .Equal(backfilled with { Mp3Url = replacementUrl }, orphan);
     }
 
-    private Task<PhishInTrackRow[]> PhishInTracksForFirstShow() =>
+    private Task<PhishInTrackRow[]> PhishInTracksForShow(int showId) =>
         db.WithWriteConnection(async connection =>
             (
                 await connection.QueryAsync<PhishInTrackRow>(
@@ -1260,10 +1277,10 @@ public class TestIngestionPersistence
                     SELECT track.id, track.uuid, track.upstream_identifier AS UpstreamIdentifier,
                            track.mp3_url AS Mp3Url, track.is_orphaned AS IsOrphaned
                     FROM source_tracks track JOIN sources source ON source.id = track.source_id
-                    WHERE source.artist_id = @artistId AND source.upstream_identifier = '1'
+                    WHERE source.artist_id = @artistId AND source.upstream_identifier = @showId::text
                     ORDER BY track.id
                     """,
-                    new { artistId }
+                    new { artistId, showId }
                 )
             ).ToArray()
         );

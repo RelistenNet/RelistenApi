@@ -208,7 +208,7 @@ internal static class ProviderFixtures
                 {
                     new
                     {
-                        id = day,
+                        id = 100 + day,
                         title = "Fixture Song",
                         duration = 120000,
                         position = 1,
