@@ -579,6 +579,7 @@ namespace Relisten.Import
             foreach (var track in tracksWithMp3s)
             {
                 var set = setMaps[setIndexMap[track.set]];
+                var upstreamIdentifier = track.id.ToString(CultureInfo.InvariantCulture);
                 set.tracks.Add(
                     new SourceTrack
                     {
@@ -587,11 +588,8 @@ namespace Relisten.Import
                         title = track.title,
                         duration = track.duration / 1000,
                         track_position = track.position,
-                        // Phish.in slugs could stay the same when the track changes
-                        slug =
-                            SlugifyTrack(track.title)
-                            + "-"
-                            + track.id.ToString(CultureInfo.InvariantCulture),
+                        upstream_identifier = upstreamIdentifier,
+                        slug = SlugifyTrack(track.title) + "-" + upstreamIdentifier,
                         mp3_url = track.mp3.Replace("http:", "https:"),
                         updated_at = track.updated_at ?? dbSource.updated_at,
                         artist_id = artist.id,
@@ -600,7 +598,7 @@ namespace Relisten.Import
             }
 
             stats.Created += (
-                await _sourceTrackService.InsertAll(
+                await _sourceTrackService.InsertAllByUpstreamIdentifier(
                     dbSource,
                     setMaps.SelectMany(kvp => kvp.Value.tracks)
                 )

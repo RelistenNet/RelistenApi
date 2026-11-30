@@ -56,9 +56,21 @@ namespace Relisten.Data
             );
         }
 
-        public async Task<IEnumerable<SourceTrack>> InsertAll(
+        public Task<IEnumerable<SourceTrack>> InsertAll(
             Source source,
             IEnumerable<SourceTrack> tracks
+        ) => InsertAll(source, tracks, matchUpstreamIdentifier: false);
+
+        /// <summary>Upserts provider tracks by their stable identifier within the recording.</summary>
+        public Task<IEnumerable<SourceTrack>> InsertAllByUpstreamIdentifier(
+            Source source,
+            IEnumerable<SourceTrack> tracks
+        ) => InsertAll(source, tracks, matchUpstreamIdentifier: true);
+
+        private async Task<IEnumerable<SourceTrack>> InsertAll(
+            Source source,
+            IEnumerable<SourceTrack> tracks,
+            bool matchUpstreamIdentifier
         )
         {
             var trackList = tracks.ToList();
@@ -67,12 +79,48 @@ namespace Relisten.Data
                 return Enumerable.Empty<SourceTrack>();
             }
 
+            if (
+                matchUpstreamIdentifier
+                && trackList.Any(track => string.IsNullOrEmpty(track.upstream_identifier))
+            )
+            {
+                throw new InvalidOperationException("A track is missing its upstream identifier.");
+            }
+
+            // The insert value only applies to new rows. Neither conflict path rewrites UUIDs.
+            var uuidForNewTrack = matchUpstreamIdentifier
+                ? "md5(@sourceUuid::text || '::upstream-track::' || upstream_identifier)::uuid"
+                : "md5(artist_id || '::track::' || mp3_url)::uuid";
+            var conflictTarget = matchUpstreamIdentifier
+                ? "(source_id, upstream_identifier) WHERE upstream_identifier IS NOT NULL"
+                : "ON CONSTRAINT source_tracks_uuid_key";
+
             return await db.WithWriteConnection(async con =>
             {
+                // A legacy worker could have inserted a track after the backfill. Fail the show
+                // before a new URL can cause that row to be orphaned and lose its playable identity.
+                if (
+                    matchUpstreamIdentifier
+                    && await con.ExecuteScalarAsync<bool>(
+                        """
+                        SELECT EXISTS (
+                            SELECT 1 FROM source_tracks
+                            WHERE source_id = @sourceId AND NOT is_orphaned AND upstream_identifier IS NULL
+                        )
+                        """,
+                        new { sourceId = source.id }
+                    )
+                )
+                {
+                    throw new InvalidOperationException(
+                        $"Source {source.id} has active tracks without upstream identifiers. Run the Phish.in track backfill before retrying."
+                    );
+                }
+
                 // Batch insert using UNNEST for all tracks at once
                 var inserted = (
                     await con.QueryAsync<SourceTrack>(
-                        @"
+                        $@"
                     INSERT INTO
                         source_tracks
                         (
@@ -88,6 +136,7 @@ namespace Relisten.Data
                             flac_md5,
                             updated_at,
                             artist_id,
+                            upstream_identifier,
                             uuid
                         )
                     SELECT
@@ -103,7 +152,8 @@ namespace Relisten.Data
                         flac_md5,
                         updated_at,
                         artist_id,
-                        md5(artist_id || '::track::' || mp3_url)::uuid
+                        upstream_identifier,
+                        {uuidForNewTrack}
                     FROM UNNEST(
                         @source_ids::int[],
                         @source_set_ids::int[],
@@ -116,9 +166,10 @@ namespace Relisten.Data
                         @flac_urls::text[],
                         @flac_md5s::text[],
                         @updated_ats::timestamp with time zone[],
-                        @artist_ids::int[]
-                    ) AS t(source_id, source_set_id, track_position, duration, title, slug, mp3_url, mp3_md5, flac_url, flac_md5, updated_at, artist_id)
-                    ON CONFLICT ON CONSTRAINT source_tracks_uuid_key
+                        @artist_ids::int[],
+                        @upstream_identifiers::text[]
+                    ) AS t(source_id, source_set_id, track_position, duration, title, slug, mp3_url, mp3_md5, flac_url, flac_md5, updated_at, artist_id, upstream_identifier)
+                    ON CONFLICT {conflictTarget}
                     DO
                         UPDATE SET
                             is_orphaned = FALSE,
@@ -138,6 +189,7 @@ namespace Relisten.Data
                 ",
                         new
                         {
+                            sourceUuid = source.uuid,
                             source_ids = trackList.Select(t => t.source_id).ToArray(),
                             source_set_ids = trackList.Select(t => t.source_set_id).ToArray(),
                             track_positions = trackList.Select(t => t.track_position).ToArray(),
@@ -150,6 +202,9 @@ namespace Relisten.Data
                             flac_md5s = trackList.Select(t => t.flac_md5).ToArray(),
                             updated_ats = trackList.Select(t => t.updated_at).ToArray(),
                             artist_ids = trackList.Select(t => t.artist_id).ToArray(),
+                            upstream_identifiers = trackList
+                                .Select(t => t.upstream_identifier)
+                                .ToArray(),
                         }
                     )
                 ).ToList();

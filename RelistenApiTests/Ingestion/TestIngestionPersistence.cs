@@ -45,6 +45,7 @@ public class TestIngestionPersistence
     {
         if (Environment.GetEnvironmentVariable("RELISTEN_LOCAL_INGESTION_TESTS") != "1")
             Assert.Ignore("Run ./test-local.sh to include local integration tests.");
+        await using var catalog = await MigratedTestDatabase.OpenAsync();
         originalWrite = DbService.ConnStr;
         originalRead = DbService.ReadOnlyConnStr;
         upstream = new FixtureHttpServer();
@@ -1183,6 +1184,97 @@ public class TestIngestionPersistence
         result.FailedItems.Should().Be(0);
         (await Snapshot()).Should().BeEquivalentTo(expected);
     }
+
+    [Test]
+    public async Task PhishInAudioReplacementKeepsTheBackfilledTrackIdentity()
+    {
+        await ConfigureProvider("phish.in", 2);
+        upstream.Respond = uri => ProviderFixtures.Response("phish.in", uri);
+        (await Import()).FailedItems.Should().Be(0);
+
+        // Recreate the rows the legacy URL-keyed importer would have left behind.
+        await db.WithWriteConnection(connection =>
+            connection.ExecuteAsync(
+                """
+                UPDATE source_tracks
+                SET upstream_identifier = NULL, uuid = md5(artist_id || '::track::' || mp3_url)::uuid
+                WHERE artist_id = @artistId AND upstream_identifier = '1';
+
+                INSERT INTO source_tracks (source_id, source_set_id, track_position, duration, title, slug,
+                                           mp3_url, updated_at, artist_id, uuid, is_orphaned)
+                SELECT source_id, source_set_id, track_position, duration, title, slug,
+                       'https://audio.invalid/old-1.mp3', updated_at, artist_id, gen_random_uuid(), true
+                FROM source_tracks WHERE artist_id = @artistId AND upstream_identifier IS NULL;
+                """,
+                new { artistId }
+            )
+        );
+        var before = await PhishInTracksForFirstShow();
+        var track = before.Single(row => !row.IsOrphaned);
+        var orphan = before.Single(row => row.IsOrphaned);
+
+        const string replacementUrl = "https://audio.invalid/replacement-1.mp3";
+        upstream.Respond = uri =>
+        {
+            var body = ProviderFixtures.Response("phish.in", uri);
+            if (!uri.AbsolutePath.EndsWith("/shows.json", StringComparison.Ordinal))
+            {
+                return body;
+            }
+
+            var page = JObject.Parse(body);
+            var show = page["data"]!.Single(item => item.Value<int>("id") == 1);
+            show["updated_at"] = "2026-01-02T00:00:00Z";
+            show["tracks"]![0]!["mp3"] = replacementUrl;
+            return page.ToString(Formatting.None);
+        };
+
+        (await Import()).FailedItems.Should().Be(1);
+        (await PhishInTracksForFirstShow()).Should().Equal(before);
+
+        var assembly = typeof(Migrations.SourceTrackUpstreamIdentifier).Assembly;
+        using var sql = assembly.GetManifestResourceStream(
+            $"{assembly.GetName().Name}.Migrations.Sql.029_backfill_phishin_track_upstream_identifiers.sql"
+        )!;
+        using var reader = new StreamReader(sql);
+        var backfill = await reader.ReadToEndAsync();
+        await db.WithWriteConnection(async connection =>
+        {
+            await connection.ExecuteAsync(backfill);
+            await connection.ExecuteAsync(backfill);
+        });
+
+        var expected = track with { UpstreamIdentifier = "1", Mp3Url = replacementUrl };
+        (await Import()).FailedItems.Should().Be(0);
+        (await PhishInTracksForFirstShow()).Should().Equal(expected, orphan);
+
+        (await Import()).FailedItems.Should().Be(0);
+        (await PhishInTracksForFirstShow()).Should().Equal(expected, orphan);
+    }
+
+    private Task<PhishInTrackRow[]> PhishInTracksForFirstShow() =>
+        db.WithWriteConnection(async connection =>
+            (
+                await connection.QueryAsync<PhishInTrackRow>(
+                    """
+                    SELECT track.id, track.uuid, track.upstream_identifier AS UpstreamIdentifier,
+                           track.mp3_url AS Mp3Url, track.is_orphaned AS IsOrphaned
+                    FROM source_tracks track JOIN sources source ON source.id = track.source_id
+                    WHERE source.artist_id = @artistId AND source.upstream_identifier = '1'
+                    ORDER BY track.id
+                    """,
+                    new { artistId }
+                )
+            ).ToArray()
+        );
+
+    private sealed record PhishInTrackRow(
+        long Id,
+        Guid Uuid,
+        string? UpstreamIdentifier,
+        string Mp3Url,
+        bool IsOrphaned
+    );
 
     [TestCase("phish.in", 2)]
     [TestCase("phish.net", 3)]

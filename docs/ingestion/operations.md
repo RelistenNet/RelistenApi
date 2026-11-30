@@ -179,6 +179,52 @@ A missing artist retains the route's existing not-found response.
 Synchronous debug and destructive `deleteOldContent=true` routes return `409`.
 They cannot bypass Temporal admission and write alongside active workflows.
 
+### Phish.in audio replacements
+
+Migration 29 adds `source_tracks.upstream_identifier` and backfills active Phish.in
+tracks from their slug suffixes. It preserves the existing IDs and UUIDs. The
+importer then uses the Phish.in ID within a source to update its MP3 URL in place.
+
+Drain in-flight Phish.in imports and stop the old `ingest-phishin` pollers before
+the final backfill. Resume Phish.in on the new worker before the upstream swaps
+begin. If rolling the worker back after it has used stable IDs, keep Phish.in
+paused. The old importer can hit the unique MP3 URL index.
+
+To prepare production ahead of the worker deploy, run the migration SQL files
+from the API repository against the catalog primary. Apply the column first.
+Prepared catalog queries that select `source_tracks.*` can fail when the result
+shape changes. Allow for a brief error window. Once the standby has replayed the
+column addition, run `RECONNECT app` and `WAIT_CLOSE app` on every read/write and
+read-only PgBouncer pod. The [pool reconnect script](https://github.com/RelistenNet/RelistenApi/blob/e3a45b8dcca0c150edff493e72736f366e30106a/reconnect-database-pools.sh)
+waits for replay and reconnects both pools. Verify a show or track resolve
+request through the API.
+
+```sh
+psql "$CATALOG_PRIMARY_DSN" -X -v ON_ERROR_STOP=1 \
+  -c "SET lock_timeout = '5s'" \
+  -f RelistenApi/Migrations/Sql/029_source_track_upstream_identifier.sql
+```
+
+After reconnecting the pools, build the index and backfill. Run the index
+statement outside a transaction so it can build concurrently.
+
+```sh
+psql "$CATALOG_PRIMARY_DSN" -X -v ON_ERROR_STOP=1 \
+  -f RelistenApi/Migrations/Sql/029_source_track_upstream_identifier_index.sql \
+  -f RelistenApi/Migrations/Sql/029_backfill_phishin_track_upstream_identifiers.sql
+```
+
+If the new worker reports unkeyed tracks, rerun the backfill and retry the import.
+An interrupted concurrent index build can leave an invalid index. Migration 29
+rebuilds it on retry. For a manual retry, verify the index is invalid, drop it
+concurrently, and rerun the SQL files.
+
+After an upstream pilot, run a full Phish.in refresh with
+`--import=phish --provider=phish.in` to cover older show dates. The show must have
+a newer `updated_at` in the Phish.in listing for the importer to apply the change.
+Compare the pilot CSV with the catalog and check that the new URL resolves under
+the existing track UUID.
+
 ## Inspect and recover
 
 Workers resume open executions after a restart. A completed artist can have status
