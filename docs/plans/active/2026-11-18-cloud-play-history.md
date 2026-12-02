@@ -1,7 +1,7 @@
 # Save signed-in plays to the listener's account
 
-Status: server implementation and local verification complete. Mobile upload
-and rollout are pending. This plan replaces Milestone 5 of the
+Status: the User Service implements account play uploads and reads. Mobile
+download and rollout are separate. This plan replaces Milestone 5 of the
 [July implementation plan](2026-07-18-relisten-identity-user-data-and-sonos-implementation.md),
 Slice 3 of the
 [mobile-first delivery plan](2026-07-18-relisten-mobile-first-account-delivery-plan.md),
@@ -12,9 +12,9 @@ external users only after [account deletion](2026-11-18-account-deletion.md) shi
 
 When a signed-in listener plays a track past the existing threshold (240 seconds
 or half the track), the app saves that play to their account, including the
-playlist entry it came from. Each device still shows only its own history. Reading
-history across devices, rollups and yearly summaries come later and read from this
-table.
+playlist entry it came from. The User Service exposes the account's history to
+every signed-in device, including plays from Sonos. The mobile sync plan applies
+those plays to the same device history that Recent Listening and Rewind read.
 
 Every signed-in play counts exactly once toward anonymous popularity in
 `public.source_track_plays`. Signed-in plays reach it through the User Service
@@ -48,8 +48,8 @@ accepted for anonymous listening statistics.
   can't be a play ID.
 - The mobile clear-history dialog currently says it permanently deletes listening
   history. That stays true only for the device copy.
-- `user_data.history_generation` already exists, but it is unrelated. It is the
-  server-wide playlist-sync generation that rotates on a database restore.
+- Play history and playlist sync share `user_data.history_generation`. It rotates
+  on database restore so clients replay their feeds from the beginning.
 
 ## Plan of Work
 
@@ -71,15 +71,18 @@ Create `user_data.plays` as a hypertable on `qualified_at` with 90-day chunks:
 | `app_type` | smallint | Same values as `source_track_plays.app_type` |
 | `offline` | boolean | Whether the track played from a download |
 | `origin` | smallint enum | `live` (1) or `anonymous_import` (2) |
+| `history_revision` | bigint | Commit order per account. Existing plays start at zero |
 
-Add a unique key on `(user_id, qualified_at, play_id)`. It makes uploads
-idempotent and serves per-user, time-ordered reads. Enable compression with
+Add a unique key on `(user_id, qualified_at, play_id)` so uploads are idempotent.
+Index `(user_id, history_revision, play_id, qualified_at)` for the sync feed.
+Enable compression with
 `segmentby = user_id`, ordered by `qualified_at DESC`. TimescaleDB 2.28 has
 regression tests for `ON CONFLICT` into compressed chunks and for
 `ON DELETE CASCADE` on a compressed segment key. Verify both against this schema,
 and measure ingest before choosing the compression delay.
 
-There are no receipts, per-user history state, play generations or rollups.
+`user_data.play_history_states` holds each account's latest revision and is
+deleted with the account.
 
 ### 2. Upload
 
@@ -101,8 +104,13 @@ block the rest of the device's queue. If the same `play_id` appears twice in one
 batch, only the first counts and the rest are `duplicate`. Then, for the valid
 plays, run one transaction:
 
-1. `INSERT … ON CONFLICT DO NOTHING RETURNING *` into `user_data.plays`.
-2. For each returned row with `origin = live`, insert one row into
+1. Lock the active account, then its history state. Sonos claims its reports
+   after taking those same locks. Account purge locks the account before deleting
+   its data, so the writers acquire the account lock first.
+2. `INSERT … ON CONFLICT DO NOTHING RETURNING *` into `user_data.plays`, using the
+   next revision for the new plays. Advance the account's revision if the insert
+   returns any rows. The state and plays commit together.
+3. For each returned row with `origin = live`, insert one row into
    `public.source_track_plays` with the UUID decoded from its `track_id`, its
    app type, `created_at = received_at`, and a null client UUID. Use
    `received_at`, not `qualified_at`. The hourly and daily popularity aggregates
@@ -114,7 +122,7 @@ plays, run one transaction:
    check that the track is playable. Only signed-in clients can call it.
 
 `anonymous_import` plays never write an anonymous row, because the old app already
-reported them through `/live/play`. A retried play is skipped in step 1, so it
+reported them through `/live/play`. A retried play is skipped in step 2, so it
 can't double-count popularity.
 
 Return each play's result as `accepted`, `duplicate` or `rejected`. Mobile marks
@@ -125,7 +133,8 @@ rows pending and retries the same plays.
 
 The endpoint uses the existing library write authorization. Send
 `contract_version: 1` and a `plays` array. Each item takes the fields from the
-table above, except `user_id` and `received_at`, which the service supplies.
+table above, except `user_id`, `received_at`, and `history_revision`, which the
+service supplies.
 Send `origin` as `"live"` or `"anonymous_import"` and `app_type` as the existing
 play smallint (0 unknown, 1 iOS, 2 web, 3 Sonos, 4 Android). The optional
 playlist IDs and duration may be omitted or null.
@@ -149,7 +158,20 @@ compressed chunk. Each batch also wrote its 500 anonymous plays. This
 single-listener sample checks that late ingest works. Choose the compression
 delay after measuring the rollout workload.
 
-### 3. Mobile
+### 3. Download
+
+The [play history sync contract](../../api/accounts.md#play-history-sync)
+defines `GET /v1/history/plays` and cursor recovery. The writers and the read
+route ship together. Start mobile pulls after all User Service instances handling
+play uploads or Sonos reports run the revision-aware build.
+
+An old writer can insert a revision-zero play behind a client's cursor. If a
+rollback will restore old writers after clients start pulling, block the GET
+route at ingress before the rollback. After the revision-aware writers return,
+[rotate the generation with account traffic stopped](../../api/private-playlists.md#2-rotate-through-the-published-application)
+before reopening the route. Playlist sync clients also replay after the rotation.
+
+### 4. Mobile
 
 - **One play per forward crossing.** Each time progress crosses the threshold
   going forward, record a new row, including after seeking back, Repeat One, or
@@ -180,11 +202,11 @@ delay after measuring the rollout workload.
 - **Copy.** Change the clear-history confirmation to say it clears history on
   this device, and that plays saved to the account remain until the account is
   deleted.
-- **Later step: import.** Offer a one-time import of existing device history
-  after an explicit confirmation. It sends at most 24 months and 25,000 plays,
-  all marked `anonymous_import`. Import only rows with no account and a
-  `publishedAt`, meaning `/live/play` already counted them. Unsent anonymous rows
-  keep going to `/live/play`.
+- **Signed-out history import.** On sign-in, automatically claim all eligible
+  signed-out rows for their intended account with `origin: anonymous_import`.
+  Import only rows that still link to a track and have a `publishedAt`, meaning
+  `/live/play` already acknowledged them. Unsent rows go to `/live/play` first.
+  There is no client-side count cap. The upload's 24-month window still applies.
 
 ## Validation and Acceptance
 
@@ -218,13 +240,15 @@ delay after measuring the rollout workload.
 
 ## Not in this plan
 
-- Server-side clearing of history and an account-wide on/off switch. Add them with
-  cross-device history. A clear then also needs to stop an offline device from
+- Server-side clearing of history and an account-wide on/off switch. A future
+  clear needs to stop an offline device from
   re-uploading plays from before the clear.
 - Database roles that enforce the user and catalog boundary.
 
 ## Decision Log
 
+- 2026-12-02, Alec: the signed-in account sees its saved plays from every device.
+  Signed-out history imports automatically on sign-in, with no count cap.
 - 2026-11-18, Alec: call the table and endpoint "plays" to match
   `source_track_plays`. Use an `origin` enum, with `anonymous_import` instead of
   `legacy_import`. Each device shows only its own plays for now. Don't support

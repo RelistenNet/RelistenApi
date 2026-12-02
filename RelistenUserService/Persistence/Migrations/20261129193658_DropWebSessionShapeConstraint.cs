@@ -13,7 +13,8 @@ namespace RelistenUserService.Persistence.Migrations
             migrationBuilder.DropCheckConstraint(
                 name: "ck_sessions_web_shape",
                 schema: "identity",
-                table: "sessions");
+                table: "sessions"
+            );
         }
 
         /// <inheritdoc />
@@ -23,7 +24,8 @@ namespace RelistenUserService.Persistence.Migrations
                 name: "ck_sessions_web_shape",
                 schema: "identity",
                 table: "sessions",
-                sql: "purpose <> 'web'\nOR (\n    auth_sso_session_id IS NOT NULL\n    AND web_origin IS NOT NULL\n    AND capabilities = 7\n)");
+                sql: "purpose <> 'web'\nOR (\n    auth_sso_session_id IS NOT NULL\n    AND web_origin IS NOT NULL\n    AND capabilities = 7\n)"
+            );
         }
     }
 }

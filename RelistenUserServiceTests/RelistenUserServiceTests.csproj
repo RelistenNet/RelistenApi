@@ -28,6 +28,11 @@
     />
     <None Update="Fixtures/playlists/typeid-vectors.json" CopyToOutputDirectory="PreserveNewest" />
     <None
+      Include="../Relisten.Accounts.Contracts/History/play-history-page.v1.json"
+      Link="Fixtures/play-history-page.v1.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None
       Update="Fixtures/playlists/playlist-op-vectors.json"
       CopyToOutputDirectory="PreserveNewest"
     />

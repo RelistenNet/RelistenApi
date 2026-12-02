@@ -1,0 +1,31 @@
+{
+  "contract_version": 1,
+  "plays": [
+    {
+      "play_id": "play_01h455vb4pex5vsknk084sn04j",
+      "track_id": "track_01h455vb4pex5vsknk084sn04j",
+      "qualified_at": "2026-12-01T22:14:03.123456Z",
+      "started_at": "2026-12-01T22:09:51.004000Z",
+      "app_type": 1,
+      "offline": false,
+      "origin": "live",
+      "playlist_id": null,
+      "playlist_entry_id": null,
+      "catalog_duration_ms": 412000
+    },
+    {
+      "play_id": "play_01h455vb4pex5vsknk084sn04k",
+      "track_id": "track_01h455vb4pex5vsknk084sn04j",
+      "qualified_at": "2026-12-01T22:14:03.123456Z",
+      "started_at": "2026-12-01T22:09:51.004000Z",
+      "app_type": 4,
+      "offline": true,
+      "origin": "anonymous_import",
+      "playlist_id": "playlist_01h455vb4pex5vsknk084sn04j",
+      "playlist_entry_id": "playlist_entry_01h455vb4pex5vsknk084sn04j",
+      "catalog_duration_ms": null
+    }
+  ],
+  "next_cursor": "sample-play-history-cursor",
+  "has_more": false
+}

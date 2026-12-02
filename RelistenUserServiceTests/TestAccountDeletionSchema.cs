@@ -281,10 +281,12 @@ public sealed class TestAccountDeletionSchema
             INSERT INTO user_data.sonos_playback_reports (queue_id, report_id)
             VALUES (@SonosQueueId, @SonosReportId);
 
+            INSERT INTO user_data.play_history_states (user_id, revision) VALUES (@UserId, 1);
             INSERT INTO user_data.plays
-                (user_id, play_id, track_id, qualified_at, started_at, received_at, app_type, offline, origin)
+                (user_id, play_id, track_id, qualified_at, started_at, received_at, app_type, offline,
+                 origin, history_revision)
             VALUES (@UserId, @PlayId, @TrackId, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z',
-                    now(), 1, false, 1);
+                    now(), 1, false, 1, 1);
             """,
             new
             {

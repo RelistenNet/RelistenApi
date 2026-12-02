@@ -22,21 +22,22 @@ public sealed class SonosPlaybackReports(
             return;
         }
 
-        // Claim each report with ON CONFLICT DO NOTHING in the same transaction as both
-        // play writes. A rollback leaves the claim available for a Sonos retry.
         await using var transaction = await database.Database.BeginTransactionAsync(ct);
+        if (await history.LockForWriteAsync(queue.UserId, ct) is not { } lockedHistory)
+        {
+            return;
+        }
+
+        // Keep the claim in the write transaction so a rollback leaves it available for a retry.
         var claimed = await ClaimAsync(queue.Id, plays.Keys.ToArray(), ct);
-        if (
-            claimed.Length > 0
-            && !await history.WriteSonosAsync(
-                queue.UserId,
+        if (claimed.Length > 0)
+        {
+            await history.WriteSonosAsync(
+                lockedHistory,
                 clock.GetUtcNow(),
                 claimed.Select(id => plays[id]),
                 ct
-            )
-        )
-        {
-            return;
+            );
         }
 
         await transaction.CommitAsync(ct);
