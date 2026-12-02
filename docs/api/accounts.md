@@ -38,6 +38,37 @@ Reinstating the old target checks fails while a favorite, library change, or
 mutation receipt still contains a `playlist` target. Unfavoriting preserves
 the existing changes and receipts.
 
+## Play history sync
+
+`GET /v1/history/plays` on the accounts host returns the signed-in account's
+saved plays from all devices, including Sonos. It requires library read access.
+Clients resolve `track_id` against the catalog separately.
+
+- Omit `after` for the first page. On each successful response, save
+  `next_cursor` after applying the page. Send it as `after` on the next request,
+  even after an empty page. Keep pulling while `has_more` is true.
+- `limit` accepts an integer from 1 to 1,000 and defaults to 1,000. An invalid
+  limit or an unknown or repeated query parameter returns `422 invalid_request`.
+- The response always includes `contract_version` (1), `plays`, `next_cursor`,
+  and `has_more`. Every play field is present. `playlist_id`, `playlist_entry_id`,
+  and `catalog_duration_ms` are `null` when unset. `qualified_at` and `started_at`
+  are UTC RFC 3339 strings with six fractional digits.
+- `app_type` is 0 for unknown, 1 for iOS, 2 for web, 3 for Sonos, or 4 for Android.
+  `origin` is `live` or `anonymous_import`.
+- A cursor that fails verification, belongs to a different account, or predates
+  a generation rotation returns `410 sync_cursor_expired`. Discard it and start
+  again without `after`. Mobile keeps its local rows and device clear cutoff,
+  then applies replayed plays without duplicating existing ones. Cursors have no
+  time-based expiration.
+
+Play history is ordered by `(history_revision, play_id, qualified_at)`. Existing
+plays start at revision zero. The writers serialize commits for each account so
+a play uploaded late still appears after the client's cursor. Keep the cursor
+opaque and use `started_at` when ordering listening history for display.
+
+See the [response types](../../Relisten.Accounts.Contracts/History/PlayHistoryContracts.cs)
+and [JSON fixture](../../Relisten.Accounts.Contracts/History/play-history-page.v1.json).
+
 ## Application identity and authentication
 
 Application user/session/favorite/operation IDs are canonical typed strings in
@@ -58,4 +89,4 @@ for session checks. Private playlists for v4 clients are implemented in the User
 Service; see the [frozen contracts](../plans/active/2026-11-16-v4-playlist-contracts.md)
 and [operations/recovery guide](private-playlists.md). Mobile integration and
 deployment remain separate qualification steps. Public playlists, collaboration,
-history and Sonos proposals describe later work.
+and Sonos proposals describe later work.

@@ -25,3 +25,25 @@ public sealed record PlayBatchUploaded(
 );
 
 public sealed record PlayUploadResult(PlayId? PlayId, string Status);
+
+/// <summary>Keep NextCursor even on an empty page or when HasMore is false.</summary>
+public sealed record PlayHistoryPage(
+    int ContractVersion,
+    IReadOnlyList<PlayHistoryItem> Plays,
+    string NextCursor,
+    bool HasMore
+);
+
+/// <summary>QualifiedAt and StartedAt are UTC RFC 3339 strings with six fractional digits.</summary>
+public sealed record PlayHistoryItem(
+    string PlayId,
+    string TrackId,
+    string QualifiedAt,
+    string StartedAt,
+    short AppType,
+    bool Offline,
+    string Origin,
+    string? PlaylistId,
+    string? PlaylistEntryId,
+    int? CatalogDurationMs
+);

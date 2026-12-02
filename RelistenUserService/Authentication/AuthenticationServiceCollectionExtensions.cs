@@ -19,6 +19,7 @@ using RelistenUserService.Authentication.Development;
 using RelistenUserService.Authentication.OpenIdConnect;
 using RelistenUserService.Authentication.Sessions;
 using RelistenUserService.Configuration;
+using RelistenUserService.History;
 using RelistenUserService.Identity;
 using RelistenUserService.Identity.Entities;
 using RelistenUserService.Identity.Usernames;
@@ -257,7 +258,9 @@ public static class AuthenticationServiceCollectionExtensions
         services.AddScoped<RelistenUserService.Playlists.PublicPlaylistDirectory>();
         services.AddScoped<RelistenUserService.Playlists.PlaylistHttpFilter>();
         services.AddHostedService<RelistenUserService.Playlists.PlaylistCatalogIndexSweep>();
-        services.AddScoped<RelistenUserService.History.PlayHistoryUploads>();
+        services.AddScoped<PlayHistoryUploads>();
+        services.AddScoped<PlayHistoryReads>();
+        services.AddSingleton<PlayHistoryCursorProtector>();
         services.AddScoped<LibraryStateStore>();
         services.AddScoped<LibraryReadService>();
         services.AddSingleton<LibraryCursorProtector>();

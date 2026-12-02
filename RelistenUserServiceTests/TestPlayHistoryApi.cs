@@ -33,7 +33,7 @@ using RelistenUserService.Persistence;
 namespace RelistenUserServiceTests;
 
 [TestFixture, NonParallelizable]
-public sealed class TestPlayHistoryApi
+public sealed partial class TestPlayHistoryApi
 {
     private const string UploadPath = "/v1/history/plays:batch";
     private static readonly JsonSerializerOptions Json = new()
@@ -160,24 +160,9 @@ public sealed class TestPlayHistoryApi
     {
         var seed = NewPlay();
         await UploadAsync(new PlayBatchUpload(1, [seed]));
+        var beforeLatePlay = await ReadPageAsync();
         await using var connection = NewConnection();
-        var chunk = await connection.QuerySingleAsync<string>(
-            "SELECT tableoid::regclass::text FROM user_data.plays WHERE play_id = @id",
-            new { id = seed.PlayId.Value }
-        );
-        await connection.ExecuteAsync(
-            "CALL public.convert_to_columnstore(CAST(@chunk AS regclass))",
-            new { chunk }
-        );
-        (
-            await connection.QuerySingleAsync<bool>(
-                """
-                SELECT is_compressed FROM timescaledb_information.chunks
-                WHERE format('%I.%I', chunk_schema, chunk_name) = @chunk
-                """,
-                new { chunk }
-            )
-        ).Should().BeTrue();
+        await CompressPlayChunkAsync(connection, seed.PlayId);
 
         var late = NewPlay(seed.QualifiedAt);
         var upload = new PlayBatchUpload(1, [seed, late]);
@@ -192,14 +177,11 @@ public sealed class TestPlayHistoryApi
             .BeEquivalentTo("accepted", "duplicate");
         (await AnonymousPlaysAsync(connection, seed)).Should().ContainSingle();
         (await AnonymousPlaysAsync(connection, late)).Should().ContainSingle();
-        (
-            await connection.QuerySingleAsync<int>(
-                "SELECT count(*) FROM user_data.plays WHERE user_id = @user",
-                new { user = _user.Value }
-            )
-        )
+        var page = await ReadPageAsync($"?after={beforeLatePlay.NextCursor}");
+        page.Plays.Should().ContainSingle().Which.PlayId.Should().Be(late.PlayId.Value);
+        (await ReadRevisionAsync(connection))
             .Should()
-            .Be(2);
+            .Be(2, "only batches with a newly inserted play advance the revision");
     }
 
     [Test]
@@ -234,6 +216,7 @@ public sealed class TestPlayHistoryApi
 
         (await UploadAsync(upload)).Results.Single().Status.Should().Be("accepted");
         (await AnonymousPlaysAsync(connection, play)).Should().ContainSingle();
+        (await ReadRevisionAsync(connection)).Should().Be(1, "the failed batch rolled back");
     }
 
     [Test]

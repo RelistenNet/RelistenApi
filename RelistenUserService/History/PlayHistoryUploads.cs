@@ -24,16 +24,8 @@ public sealed class PlayHistoryUploads(AccountsDbContext database, TimeProvider 
         RespectRequiredConstructorParameters = true,
     };
 
-    // No explicit user lock: the plays foreign key already makes an upload and a purge
-    // atomic. An upload racing a purge either commits first and is cascaded away, or
-    // fails its key check and inserts nothing, including popularity rows, which come
-    // only from rows the account insert returns. That rare race surfaces as a 500 and the
-    // client's retry then fails authentication.
     private const string InsertPlaysSql = """
-        WITH owner AS MATERIALIZED (
-            SELECT id FROM identity.users
-            WHERE id = @user_id AND status = @active_status
-        ), submitted AS MATERIALIZED (
+        WITH submitted AS MATERIALIZED (
             SELECT * FROM jsonb_to_recordset(@plays) AS play (
                 play_id text, qualified_at timestamptz, started_at timestamptz,
                 track_id text, track_uuid uuid, playlist_id text, playlist_entry_id text,
@@ -42,16 +34,21 @@ public sealed class PlayHistoryUploads(AccountsDbContext database, TimeProvider 
         ), added AS (
             INSERT INTO user_data.plays (
                 user_id, play_id, qualified_at, started_at, received_at, track_id,
-                playlist_id, playlist_entry_id, catalog_duration_ms, app_type, offline, origin
+                playlist_id, playlist_entry_id, catalog_duration_ms, app_type, offline, origin,
+                history_revision
             )
-            SELECT owner.id, play.play_id, play.qualified_at, play.started_at, @received_at,
+            SELECT @user_id, play.play_id, play.qualified_at, play.started_at, @received_at,
                    play.track_id, play.playlist_id, play.playlist_entry_id, play.catalog_duration_ms,
-                   play.app_type, play.offline, play.origin
-            FROM owner CROSS JOIN submitted play
-            -- Concurrent batches acquire overlapping play keys in the same order.
+                   play.app_type, play.offline, play.origin, @revision
+            FROM submitted play
+            -- Match the old writer's lock order when a retry overlaps a rolling update.
             ORDER BY play.qualified_at, play.play_id
             ON CONFLICT (user_id, qualified_at, play_id) DO NOTHING
             RETURNING play_id, received_at, app_type, origin
+        ), advanced AS (
+            -- Advance only for a new play. A telemetry insert failure rolls back both writes and the revision.
+            UPDATE user_data.play_history_states SET revision = @revision
+            WHERE user_id = @user_id AND EXISTS (SELECT FROM added)
         ), recorded AS (
             -- playlist_id feeds the catalog's per-playlist play aggregate.
             INSERT INTO public.source_track_plays (
@@ -62,7 +59,7 @@ public sealed class PlayHistoryUploads(AccountsDbContext database, TimeProvider 
             FROM added JOIN submitted USING (play_id)
             WHERE added.origin = 1
         )
-        SELECT EXISTS (SELECT FROM owner), ARRAY(SELECT play_id FROM added);
+        SELECT ARRAY(SELECT play_id FROM added);
         """;
 
     /// <summary>Returns null if the account is no longer active when a valid upload reaches the database.</summary>
@@ -132,14 +129,60 @@ public sealed class PlayHistoryUploads(AccountsDbContext database, TimeProvider 
         await using var transaction = await database.Database.BeginTransactionAsync(
             cancellationToken
         );
-        var acceptedIds = await WriteAsync(userId, receivedAt, plays, cancellationToken);
+        if (await LockForWriteAsync(userId, cancellationToken) is not { } history)
+        {
+            return null;
+        }
+
+        var acceptedIds = await WriteAsync(history, receivedAt, plays, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return acceptedIds;
     }
 
-    // Uses the caller's transaction. Returns false if the owner is inactive at the write.
-    internal async Task<bool> WriteSonosAsync(
+    // The caller owns the transaction. Hold the state lock through commit so the feed
+    // cannot see a later revision while an earlier one is pending. Take the account
+    // lock first because purge locks the account before cascading to state and reports.
+    internal async Task<LockedHistory?> LockForWriteAsync(
         UserId userId,
+        CancellationToken cancellationToken
+    )
+    {
+        var active = await database
+            .Database.SqlQuery<bool>(
+                $"""
+                SELECT TRUE AS "Value" FROM identity.users
+                WHERE id = {userId.Value} AND status = {UserStatuses.Active}
+                FOR SHARE
+                """
+            )
+            .SingleOrDefaultAsync(cancellationToken);
+        if (!active)
+        {
+            return null;
+        }
+
+        await database.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO user_data.play_history_states (user_id, revision)
+            VALUES ({userId.Value}, 0) ON CONFLICT DO NOTHING
+            """,
+            cancellationToken
+        );
+
+        var revision = await database
+            .Database.SqlQuery<long>(
+                $"""
+                SELECT revision AS "Value" FROM user_data.play_history_states
+                WHERE user_id = {userId.Value}
+                FOR UPDATE
+                """
+            )
+            .SingleAsync(cancellationToken);
+        return new(userId, revision + 1);
+    }
+
+    internal async Task WriteSonosAsync(
+        LockedHistory history,
         DateTimeOffset receivedAt,
         IEnumerable<SonosPlay> plays,
         CancellationToken ct
@@ -161,8 +204,10 @@ public sealed class PlayHistoryUploads(AccountsDbContext database, TimeProvider 
             false,
             PlayOrigin.Live
         ));
-        return await WriteAsync(userId, receivedAt, validated, ct) is not null;
+        await WriteAsync(history, receivedAt, validated, ct);
     }
+
+    internal sealed record LockedHistory(UserId UserId, long NextRevision);
 
     internal sealed record SonosPlay(
         TrackId Track,
@@ -172,8 +217,8 @@ public sealed class PlayHistoryUploads(AccountsDbContext database, TimeProvider 
         long DurationPlayedMillis
     );
 
-    private async Task<string[]?> WriteAsync(
-        UserId userId,
+    private async Task<string[]> WriteAsync(
+        LockedHistory history,
         DateTimeOffset receivedAt,
         IEnumerable<ValidatedPlay> plays,
         CancellationToken cancellationToken
@@ -190,18 +235,12 @@ public sealed class PlayHistoryUploads(AccountsDbContext database, TimeProvider 
             (NpgsqlConnection)database.Database.GetDbConnection(),
             (NpgsqlTransaction)transaction.GetDbTransaction()
         );
-        command.Parameters.AddWithValue("user_id", userId.Value);
-        command.Parameters.AddWithValue("active_status", UserStatuses.Active);
+        command.Parameters.AddWithValue("user_id", history.UserId.Value);
+        command.Parameters.AddWithValue("revision", history.NextRevision);
         command.Parameters.AddWithValue("received_at", receivedAt);
         command.Parameters.AddWithValue("plays", NpgsqlDbType.Jsonb, payload);
 
-        string[]? acceptedIds;
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-        {
-            await reader.ReadAsync(cancellationToken);
-            acceptedIds = reader.GetBoolean(0) ? reader.GetFieldValue<string[]>(1) : null;
-        }
-        return acceptedIds;
+        return (string[])(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 
     private static PlayId? ReadPlayId(JsonElement item)
@@ -293,12 +332,6 @@ public sealed class PlayHistoryUploads(AccountsDbContext database, TimeProvider 
         );
     }
 
-    private enum PlayOrigin : short
-    {
-        Live = 1,
-        AnonymousImport = 2,
-    }
-
     private sealed record ValidatedPlay(
         string PlayId,
         DateTimeOffset QualifiedAt,
@@ -312,4 +345,10 @@ public sealed class PlayHistoryUploads(AccountsDbContext database, TimeProvider 
         bool Offline,
         PlayOrigin Origin
     );
+}
+
+internal enum PlayOrigin : short
+{
+    Live = 1,
+    AnonymousImport = 2,
 }
