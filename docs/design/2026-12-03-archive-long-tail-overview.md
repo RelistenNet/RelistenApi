@@ -40,12 +40,18 @@ The [Archive collections design](2026-12-03-archive-collections.md) describes ca
 
 The counts come from running these rules over the production catalog and the October capture of both collections, including the small Live Music Archive collections. They are planning estimates from the analysis behind this page. Phase 1 recomputes them from the database. The *listing pass* is the one-time run of these rules over existing artists; it sets each existing artist's starting level.
 
-**Fields.** Two fields carry this, because App Store builds and the new app read different lists.
+**Fields.** The artist keeps its existing `featured` flags and gains two columns.
 
-- `visibility` holds featured, listed or search only. It drives the v4 list and search ranking. The featured level mirrors the app's main tab: every artist whose flags aren't exactly `AutoCreated` is featured, including artists flagged both `Featured` and `AutoCreated`.
-- `in_legacy_list` marks the artists App Store builds may see. It defaults to true, so every existing artist and every artist created the way artists are created today has it. Two paths create artists without it: Taper's Section and Aadam intake, and Live Music Archive collections under 5 items. Such an artist gains the flag when it's listed or featured, or when its collection reaches 5 items; the discovery run checks that threshold every time. The flag never becomes false. The v2 and v3 artist lists keep their current filters and also require this flag.
+| Field | Meaning | Changes when |
+|---|---|---|
+| `featured` (existing) | The `Featured` and `AutoCreated` bits, unchanged. An artist whose flags aren't exactly `AutoCreated` is featured, which is how the app's main tab already reads it. | Never by this project |
+| `listed` (new) | An `AutoCreated` artist is in All Artists | The listing pass, the 20-show rule, promotion and demotion by hand |
+| `predates_long_tail` (new) | The artist existed before this project. v2 and v3 keep returning it, and the 20-show rule doesn't apply to it | Set once by the migration; never changes |
+| `visibility` (v4 JSON only) | `featured`, `listed` or `search_only`, computed from the two above | — |
 
-Existing artists below 100 plays leave the v4 list but stay in the legacy list. JGB shows how visible an `AutoCreated` artist already is. It came from the Live Music Archive's `JGB` collection through the Archive artist indexer, so it is absent from the main tab. It is still on the All Artists screen and in every API response. It has 377 shows and 2,503 plays in the last year, so it stays listed.
+v2 and v3 return an artist that predates the long tail or isn't search only. Existing artists below 100 plays therefore leave the v4 list but stay in v2 and v3. A new artist reaches App Store builds once it's listed. That includes a new Live Music Archive artist with 5 or more items, which today appears in v3 at once; App Store builds are about to be replaced by the v4 release, so the delay is accepted.
+
+JGB shows how visible an `AutoCreated` artist already is. It came from the Live Music Archive's `JGB` collection through the Archive artist indexer, so it is absent from the main tab. It is still on the All Artists screen and in every API response. It has 377 shows and 2,503 plays in the last year, so it stays listed.
 
 **Becoming listed.** After the listing pass, an artist created by this project or later is listed when it reaches 20 shows, and any artist can be promoted by hand. Existing artists aren't listed by show count, because most of them have 20 or more shows and the rule would undo the 100-plays line. **Proposal:** it is also listed when it reaches 100 plays in a year, so an artist people find through search can earn its place. Promotion happens in two places:
 
@@ -56,7 +62,7 @@ Existing artists below 100 plays leave the v4 list but stay in the legacy list. 
 
 ## The APIs
 
-**v2 and v3.** App Store builds treat the artist list as the complete catalog and can't open an artist outside it. Every endpoint that returns artists or shows across artists therefore leaves out artists without `in_legacy_list`:
+**v2 and v3.** App Store builds treat the artist list as the complete catalog and can't open an artist outside it. Every endpoint that returns artists or shows across artists therefore leaves out new search-only artists:
 
 - the artist lists;
 - search, including shows, sources and venues nested in results;
@@ -111,6 +117,25 @@ Each source handles step 2 differently:
 
 **Why approve first.** Source IDs are derived from the artist (`md5(artist_id || '::source::' || upstream_identifier)`, `SourceService.cs:461`), and show and year IDs also include it. Fixing a wrong artist after publication therefore changes IDs. Fixing it before publication means editing one decision. The cost is a delay for recordings with a new label. After the first pass, the queue grows with new labels and with known labels on items outside their accepted evidence, a small share of the roughly 1,300 items Taper's Section gained since the October capture. Each arrives with a model proposal, so most reviews are one click.
 
+**Storage.** Intake keeps one row per Archive item, outside the public catalog. Label decisions live in `norm`, reusing its existing review queue.
+
+- `intake.archive_items`, one row per Archive item identifier:
+  - `identifier` (primary key) and `collections`, the Archive collections the item belongs to, such as `taperssection` and `aadamjacobs`;
+  - the raw fields decisions use: `creator`, `title`, `date`, `venue`, `coverage`, and a summary of the playable files;
+  - `metadata_digest` and `observed_at`, so a rescan can tell whether the item changed;
+  - `status`: `waiting` for a label decision, `held` with a `hold_reason` (no usable date, no playable files, an artist with a Live Music Archive collection), `published`, or `not_a_performer`;
+  - `artist_uuid`, the resolved artist, with `artist_from` saying whether it came from a label decision or an item override;
+  - `source_uuid` and `published_at` once published.
+- `norm.artist_label_decisions`, one row per accepted decision:
+  - `normalized_label` and `label` as first seen;
+  - the evidence it covers: `collection` and a `date_from`–`date_to` range;
+  - `action`: `artist` with an `artist_uuid`, `new_artist` with a `name`, or `not_a_performer`;
+  - `promote`, for the promotion lists;
+  - the provenance columns every `norm` table carries: `author_type`, `author_ref`, `confidence`, `run_uuid`.
+
+  Two decisions may share a label when their date ranges differ, which is how namesakes stay apart.
+- `norm.review_items` gains the subject `artist`. Its `key` is the normalized label, `proposal` holds the model's answer, `refs` lists the waiting items, and a moderator's `answer` (`{"action": "artist", "artist": uuid}`, `{"action": "new_artist", "name": "..."}` or `{"action": "not_a_performer"}`) becomes a decision row when applied. The admin's existing review screens and `norm.changes` audit log cover it without a new mechanism.
+
 **The first label pass.** About 8,200 Taper's Section labels and 1,800 Aadam labels have no exact match today. A model proposes a decision for each group: an existing artist, a new artist with a clean name, or not a performer. The `norm` schema already records model proposals with confidence and provenance, as the song and venue matchers do. You review low-confidence proposals, groups the model can't place, and the promotions, and accept the rest in bulk.
 
 **Taper's Section tapes for Live Music Archive artists.** Only 397 Taper's Section items, about 1%, carry the exact name of an artist that has a Live Music Archive collection, spread over 240 artists. Most are a handful of tapes per artist from uploaders who used the general collection. Some are a different act with the same name, such as "The Kings" or "Loop". Grateful Dead has three, and two of them aren't Grateful Dead shows: a 2015 item and a 2025 radio tribute. Adding these to the artist would need ownership rules, because the Archive refresh treats every source under an artist as part of its collection (`ArchiveOrgImporter.Ingestion.cs:74`). The tapes would look missing from the collection, and six of them would trip the deletion limit of 5.
@@ -143,12 +168,22 @@ The workflow previews how many shows and sources it touches and how many playlis
 
 The code already uses "collection" for paged lists (`CatalogCollection`, `CatalogCollectionReader`), so the C# types are named `CuratedCollection`.
 
-**v4 reads.**
+**The pages.** A collection page has the shape of an artist page, minus the parts that don't carry across artists:
 
-- `GET /api/v4/collections`: every collection, with `id`, `slug`, `name`, `kind`, `description`, `artist_count` and `show_count`. The app shows these as their own section rather than mixing them into the artist list.
+- **Header:** name, description, and show and artist counts.
+- **Artists:** the members of a family, or the performers in a recording collection with a recording count each. Tapping one opens that artist's page.
+- **Years:** the same year list an artist page has. A year opens its shows, each labeled with its performer. In the Aadam collection a show opens his exact tape.
+
+Venues, songs, tours and eras stay off collection pages. Songs and eras belong to one artist, and a venue list across Aadam's 3,800 recordings is mostly the same few Chicago clubs. Collections appear in their own row on the Artists tab, in search, and as a "Part of Jerry Garcia" link on each member's artist page.
+
+**v4 reads.** These mirror the artist routes, so the app reuses its year and show components.
+
+- `GET /api/v4/collections`: every collection, with `id`, `slug`, `name`, `kind`, `description`, `artist_count` and `show_count`.
 - `GET /api/v4/collections/{collectionId}`: one collection with the same fields.
-- `GET /api/v4/collections/{collectionId}/shows`: show summaries, the same resource as an artist's show list. Each carries its `artist_id`, which the app uses to label the performer, fetching unknown artists in one batch. For a recording collection each summary also carries the `source_id` to open, so the page plays the exact tape. For a family it lists every member's shows.
-- `GET /api/v4/collections/{collectionId}/artists`: the member artists, or for a recording collection the artists of its recordings with a recording count each, which drives the performer filter.
+- `GET /api/v4/collections/{collectionId}/artists`: member artists, or performers with `recording_count`.
+- `GET /api/v4/collections/{collectionId}/years`: the year resource the artist route returns, counted over the collection.
+- `GET /api/v4/collections/{collectionId}/years/{year}`: the year's show summaries. Each carries `artist_id`, which labels the performer; the app fetches unknown artists in one batch. In a recording collection each also carries the `source_id` to open.
+- `GET /api/v4/artists/{artistId}` gains `collections`, the IDs and names of the collections the artist belongs to, for the "Part of" link.
 
 Search indexes collections as their own result type, so "Jerry Garcia" and "Aadam Jacobs" return the collection.
 
@@ -157,18 +192,17 @@ Search indexes collections as their own result type, so "Jerry Garcia" and "Aada
 | Change | Where | Phase |
 |---|---|---|
 | `artists.listed boolean NOT NULL DEFAULT false`: an `AutoCreated` artist is in the v4 artist list | Database | 1 |
-| `artists.in_legacy_list boolean NOT NULL DEFAULT true`: v2 and v3 may return the artist | Database | 1 |
-| `artists.auto_listing boolean NOT NULL DEFAULT true`: the 20-show rule applies; false for every artist that exists at migration | Database | 1 |
+| `artists.predates_long_tail boolean NOT NULL DEFAULT false`: set true once for every existing artist; v2 and v3 keep returning them and the 20-show rule skips them | Database | 1 |
 | `visibility`: `featured`, `listed` or `search_only`, derived from `featured` and `listed` | v4 artist JSON, wherever an artist appears | 1 |
 | v4 artist list returns featured and listed artists only | `GET /api/v4/artists` | 1 |
 | No change | v2 and v3 JSON | — |
 | `collections`, `collection_sources`, `collection_artists` | Database | 2 |
-| Collection resources and routes | v4 JSON, search | 2 |
-| Intake tables for captured Archive items, and artist-assignment decisions in the `norm` schema | Database, outside the public catalog | 3 |
+| Collection routes; `collections` on the v4 artist | v4 JSON, search | 2 |
+| `intake.archive_items`, `norm.artist_label_decisions`, and the `artist` subject in `norm.review_items` | Database, outside the public catalog | 3 |
 
 ## How we get there
 
-1. **Groundwork, server and app together.** Add `visibility` and `in_legacy_list`, filter the v2 and v3 global endpoints, change the v4 list, add the slug lookup, and add a v4 response for the compact page. Ship the app OTA in the same window. Run the listing pass. This lands before the v4 TestFlight build is released to the App Store.
+1. **Groundwork, server and app together.** Add `listed` and `predates_long_tail`, filter the v2 and v3 global endpoints, change the v4 list, add the slug lookup, and add a v4 response for the compact page. Ship the app OTA in the same window. Run the listing pass. This lands before the v4 TestFlight build is released to the App Store.
 2. **Aadam with existing recordings.** Create the Aadam collection from the recordings already in the catalog that match exactly one source: 437 items. The 16 items that match several sources need a person to choose. This creates no artists, so it tests the collection data and exact-tape playback through the API and admin before any app page exists.
 3. **Intake and label review.** Build capture, the resolver, the label review queue in the admin, and the move and merge workflow. Run the first label pass.
 4. **Taper's Section publication.** Publish Phish tapes and accepted labels in batches, watching failures, search quality and the nightly jobs between batches.

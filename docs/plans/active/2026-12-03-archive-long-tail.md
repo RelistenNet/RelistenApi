@@ -4,7 +4,7 @@
 
 **Goal:** Give every artist a visibility level and keep App Store builds unchanged, so the Archive long tail can be imported without degrading curated lists. Ship the v4 app changes as one OTA before the v4 TestFlight build reaches the App Store.
 
-**Architecture:** Three new artist columns carry the design's lists. `listed` puts an `AutoCreated` artist in the v4 artist list. `in_legacy_list` limits what v2 and v3 return across artists; it defaults to true, so only code that opts out, such as Taper's Section intake later, creates artists App Store builds can't see. `auto_listing` marks the artists the 20-show rule applies to. Visibility is derived from these and the existing flags. The app stops treating the artist list as the catalog and fetches unknown artists in batches through the existing resolve endpoint.
+**Architecture:** One new artist column, `listed`, puts an `AutoCreated` artist in the v4 artist list. A second, `predates_long_tail`, is set once by the migration for every artist that already exists and never changes. Those artists stay in v2 and v3 whatever their level, and the 20-show rule doesn't apply to them. The `visibility` field in v4 JSON is computed from the existing `featured` flags and `listed`. The app stops treating the artist list as the catalog and fetches unknown artists in batches through the existing resolve endpoint.
 
 **Tech Stack:** ASP.NET Core, Dapper, PostgreSQL, SimpleMigrations, Temporal .NET SDK, NUnit with FluentAssertions; React Native with Realm and Vitest in `../relisten-mobile`.
 
@@ -16,7 +16,7 @@ The design spans several subsystems that ship separately. This plan details **Pa
 
 ## Global Constraints
 
-- v2 and v3 keep their response contracts. Every artist list and global endpoint returns no artist with `in_legacy_list = false`.
+- v2 and v3 keep their response contracts. Every artist list and global endpoint returns only artists that predate the long tail or aren't search only.
 - v4 and account sync are TestFlight-only. v4 may change; testers update through one OTA.
 - An existing artist is listed with at least 100 plays in the last year (`artist_popularity.plays_1y >= 100`), or by promotion.
 - A new artist is listed at 20 or more shows, or by promotion once it has at least 5 shows.
@@ -28,8 +28,8 @@ The design spans several subsystems that ship separately. This plan details **Pa
 ## Decisions this plan makes
 
 1. **D1 · Visibility is derived.** `featured` when `featured != 2`; otherwise `listed` when `artists.listed`; otherwise `search_only`. `featured != 2` matches the app's main tab, so explicitly featured artists that also carry `AutoCreated` stay featured. No stored visibility column, which would duplicate the flags.
-2. **D2 · The 20-show rule applies only to artists created after the migration.** Most existing artists have 20 or more shows, so applying it to them would undo the 100-plays line. An existing artist crossing 20 shows later stays where the listing pass put it. `auto_listing` is false for existing artists and true for new ones. The spec is amended to say so.
-3. **D3 · `in_legacy_list` defaults to true.** Every creation path that exists today, the Archive indexer and the admin create route included, keeps producing artists App Store builds can see. Phase 3 intake and the phase 6 small collections set it to false explicitly.
+2. **D2 · The 20-show rule applies only to artists created after the migration.** Most existing artists have 20 or more shows, so applying it to them would undo the 100-plays line. An existing artist crossing 20 shows later stays where the listing pass put it. The rule checks `NOT predates_long_tail`.
+3. **D3 · v2 and v3 return an artist when it predates the long tail or isn't search only.** The predicate is `a.predates_long_tail OR a.featured <> 2 OR a.listed`, in one constant. A new artist the Archive indexer creates reaches App Store builds once it's listed, at 20 shows, instead of at once as today. App Store builds are about to be replaced by the v4 release, so this is accepted.
 4. **D4 · No server switch.** The v4 list changes when Task 2 deploys. Testers on an older bundle lose artists from All Artists until they take the OTA; that's accepted for the beta.
 5. **D5 · The compact page needs no new endpoint.** `GET /api/v4/artists/{artistId}/shows` already returns every show. The app uses the compact page when `show_count < 25`.
 6. **D6 · The 100-plays rule for new artists stays unimplemented** until you accept that proposal.
@@ -54,11 +54,11 @@ The design spans several subsystems that ship separately. This plan details **Pa
 - Test: `RelistenApiTests/Services/TestArtistListingMigration.cs`
 
 **Interfaces:**
-- Produces: columns `artists.listed boolean NOT NULL DEFAULT false`, `artists.in_legacy_list boolean NOT NULL DEFAULT true`, `artists.auto_listing boolean NOT NULL DEFAULT true`. `CatalogArtist.listed` (bool). The legacy `Artist` model and its v2/v3 serialization do not gain these fields.
+- Produces: columns `artists.listed boolean NOT NULL DEFAULT false` and `artists.predates_long_tail boolean NOT NULL DEFAULT false`. `CatalogArtist.listed` (bool). The legacy `Artist` model and its v2/v3 serialization do not gain these fields.
 
-- [ ] **Step 1: Write the failing test** `ExistingArtistsKeepTheirListsAndOptOutOfAutomaticListing`. Use `MigrationTestDatabase.CreateBeforeAsync<ArtistListing>()`, seed two artists, migrate, and assert both have `in_legacy_list = true`, `auto_listing = false`, `listed = false`. Insert a third artist through `ArtistService.Save` and assert `in_legacy_list = true`, `auto_listing = true`. Register migration 30 as a no-op first so the test fails on behavior, not on a missing type.
+- [ ] **Step 1: Write the failing test** `ExistingArtistsPredateTheLongTail`. Use `MigrationTestDatabase.CreateBeforeAsync<ArtistListing>()`, seed two artists, migrate, and assert both have `predates_long_tail = true` and `listed = false`. Insert a third artist through `ArtistService.Save` and assert `predates_long_tail = false`. Register migration 30 as a no-op first so the test fails on behavior, not on a missing type.
 - [ ] **Step 2: Run** `./test-local.sh --filter TestArtistListingMigration` and expect FAIL.
-- [ ] **Step 3: Implement** migration 30 (`[Migration(30, "Artist listing levels")]`, a `SqlFileMigration`). The SQL adds the columns, then `UPDATE artists SET auto_listing = false`. Add `listed` to `CatalogArtist` and its select. (D2, D3)
+- [ ] **Step 3: Implement** migration 30 (`[Migration(30, "Artist listing levels")]`, a `SqlFileMigration`). The SQL adds the columns, then `UPDATE artists SET predates_long_tail = true`. Add `listed` to `CatalogArtist` and its select. (D2, D3)
 - [ ] **Step 4: Run** and expect PASS.
 - [ ] **Step 5: Commit** `Add artist listing columns`.
 
@@ -93,25 +93,25 @@ The design spans several subsystems that ship separately. This plan details **Pa
 - Consumes: Task 1's columns; `artist_popularity.plays_1y` (`RelistenApi/Migrations/Sql/017_popularity.sql:4`).
 
 - [ ] **Step 0: Get the promotion list approved.** Alec reviews the "Promote" and "Check" rows for existing artists in `docs/design/2026-12-03-artist-promotion-sheet.md`. The approved slugs go into the SQL file as a literal array. Check that `artist_popularity` was refreshed within the last day before deploying. This step blocks the rest of the task.
-- [ ] **Step 1: Write the failing test** `ListingPassListsPopularAndPromotedArtists`. Use `CreateBeforeAsync<ArtistListingPass>()`. Seed artists with flags 2 and `plays_1y` of 150, 99, 40 (promoted by slug), and one with no popularity row; one artist with flags 2 created after migration 30 (`auto_listing = true`) with 150 plays. After migration 31, `listed` is `true`, `false`, `true`, `false`, `false`.
+- [ ] **Step 1: Write the failing test** `ListingPassListsPopularAndPromotedArtists`. Use `CreateBeforeAsync<ArtistListingPass>()`. Seed artists with flags 2 and `plays_1y` of 150, 99, 40 (promoted by slug), and one with no popularity row; one artist with flags 2 created after migration 30 (`predates_long_tail = false`) with 150 plays. After migration 31, `listed` is `true`, `false`, `true`, `false`, `false`.
 - [ ] **Step 2: Run** and expect FAIL.
-- [ ] **Step 3: Implement** migration 31: `UPDATE artists a SET listed = true WHERE NOT a.auto_listing AND a.featured = 2 AND (EXISTS (SELECT 1 FROM artist_popularity p WHERE p.uuid = a.uuid AND p.plays_1y >= 100) OR a.slug = ANY(<approved slugs>))`. Log the number of rows changed.
+- [ ] **Step 3: Implement** migration 31: `UPDATE artists a SET listed = true WHERE a.predates_long_tail AND a.featured = 2 AND (EXISTS (SELECT 1 FROM artist_popularity p WHERE p.uuid = a.uuid AND p.plays_1y >= 100) OR a.slug = ANY(<approved slugs>))`. Log the number of rows changed.
 - [ ] **Step 4: Run** and expect PASS. On the production replica, run the same predicate as `SELECT count(*)` and compare it with the design's estimate of about 941 plus promotions.
 - [ ] **Step 5: Commit** `Run the one-time artist listing pass`.
 
-### Task 4: v2 and v3 artist lists respect the legacy list
+### Task 4: v2 and v3 artist lists leave out new search-only artists
 
 **Files:**
 - Modify: `RelistenApi/Services/Data/ArtistService.cs:47-65`
 - Test: `RelistenApiTests/Controllers/TestArtistsController.cs` (create)
 
-- [ ] **Step 1: Write the failing test** `ArtistListsLeaveOutArtistsOutsideTheLegacyList`. Seed artist A (flags 2, a show, legacy), B (flags 2, a show, `in_legacy_list = false`), C (flags 2, legacy, no shows or sources), D (flags 0, `in_legacy_list = false`). `GET /api/v3/artists?include_autocreated=true` and `/api/v2/artists?include_autocreated=true` return A only. `GET /api/v3/artists` returns neither B nor D. `GET /api/v3/artists/{B.slug}` still returns B.
+- [ ] **Step 1: Write the failing test** `ArtistListsLeaveOutNewSearchOnlyArtists`. Seed artist A (flags 2, a show, predates, not listed), B (flags 2, a show, new, not listed), C (flags 2, predates, no shows or sources), D (flags 2, a show, new, listed). `GET /api/v3/artists?include_autocreated=true` and `/api/v2/artists?include_autocreated=true` return A and D. `GET /api/v3/artists` returns the same non-`AutoCreated` set as before. `GET /api/v3/artists/{B.slug}` still returns B.
 - [ ] **Step 2: Run** `./test-local.sh --filter TestArtistsController` and expect FAIL.
-- [ ] **Step 3: Implement.** Add `AND a.in_legacy_list` to both list branches in `AllWithCounts`, keeping the existing count predicate. The ID/slug branch stays unfiltered.
+- [ ] **Step 3: Implement.** Add `AND <LegacyArtistScope.Predicate>` to the `include_autocreated=true` branch in `AllWithCounts`, keeping the existing count predicate. The ID/slug branch stays unfiltered.
 - [ ] **Step 4: Run** and expect PASS.
 - [ ] **Step 5: Commit** `Limit v2 and v3 artist lists to legacy artists`.
 
-### Task 5: v2 and v3 global endpoints respect the legacy list
+### Task 5: v2 and v3 global endpoints leave out new search-only artists
 
 **Files:**
 - Create: `RelistenApi/Services/Data/LegacyArtistScope.cs`
@@ -119,7 +119,7 @@ The design spans several subsystems that ship separately. This plan details **Pa
 - Test: `RelistenApiTests/Controllers/TestLegacyGlobalEndpoints.cs` (create)
 
 **Interfaces:**
-- Produces: `static class LegacyArtistScope { public const string Predicate = "a.in_legacy_list"; }` for SQL that aliases artists as `a`. `ShowsForCriteriaWithArtists(string where, object? parms, int? limit = null, string? orderBy = null, bool legacyArtistsOnly = false)`. `PlayedTracksSince(..., bool legacyArtistsOnly = false)`. A `legacyArtistsOnly` parameter on the live summary aggregation.
+- Produces: `static class LegacyArtistScope { public const string Predicate = "(a.predates_long_tail OR a.featured <> 2 OR a.listed)"; }` for SQL that aliases artists as `a`. `ShowsForCriteriaWithArtists(string where, object? parms, int? limit = null, string? orderBy = null, bool legacyArtistsOnly = false)`. `PlayedTracksSince(..., bool legacyArtistsOnly = false)`. A `legacyArtistsOnly` parameter on the live summary aggregation.
 
 Fixtures must make the non-legacy result the one that would win: seed legacy artist L and non-legacy artist N so that N ranks first on every endpoint, and call each with `limit=1` where the route accepts it.
 
@@ -144,11 +144,11 @@ Fixtures must make the non-legacy result the one that would win: seed legacy art
 - Test: `RelistenApiTests/Services/TestArtistListing.cs`
 
 **Interfaces:**
-- Produces: `Task<bool> ArtistListing.ApplyAutomaticListing(IDbConnection connection, int artistId)`. It counts the artist's shows in `shows` and sets `listed = true` when `auto_listing AND NOT listed AND featured = 2 AND show_count >= ArtistListing.ShowsToList`. `const int ShowsToList = 20`. Returns whether it changed the artist.
+- Produces: `Task<bool> ArtistListing.ApplyAutomaticListing(IDbConnection connection, int artistId)`. It counts the artist's shows in `shows` and sets `listed = true` when `NOT predates_long_tail AND NOT listed AND featured = 2 AND show_count >= ArtistListing.ShowsToList`. `const int ShowsToList = 20`. Returns whether it changed the artist.
 
 - [ ] **Step 1: Write the failing tests.** Seed shows with playable sources, because the rebuild deletes shows without them.
-  - `NewArtistIsListedAtTwentyShows`: an `auto_listing` artist stays unlisted after a rebuild at 19 shows and is listed after a rebuild at 20.
-  - `ExistingArtistIsNeverListedByShowCount`: an artist with `auto_listing = false` and 300 shows stays unlisted. (D2)
+  - `NewArtistIsListedAtTwentyShows`: a new artist stays unlisted after a rebuild at 19 shows and is listed after a rebuild at 20.
+  - `ExistingArtistIsNeverListedByShowCount`: an artist that predates the long tail with 300 shows stays unlisted. (D2)
 - [ ] **Step 2: Run** `./test-local.sh --filter TestArtistListing` and expect FAIL.
 - [ ] **Step 3: Implement.** Call `ApplyAutomaticListing` after the rebuild commits, so it counts the shows that survived.
 - [ ] **Step 4: Run** and expect PASS.
@@ -273,7 +273,7 @@ Tasks 8–12 ship together as one OTA. Every one works against the server as it 
 
 ## Part A · Release order
 
-1. **Server: Tasks 1, 4, 5, 6, 7.** Every artist is still in the legacy list, so neither App Store builds nor testers see a change.
+1. **Server: Tasks 1, 4, 5, 6, 7.** Every existing artist predates the long tail, so neither App Store builds nor testers see a change.
 2. **Server: Task 3,** once its promotion list is approved. Check the listed count on the replica.
 3. **App: Tasks 8–12** as one OTA to TestFlight. Each works against the server before and after step 4.
 4. **Server: Task 2.** The v4 list narrows. Testers still on the old bundle lose artists from All Artists until they take the OTA.
@@ -286,8 +286,8 @@ Each phase gets its own plan when it starts.
 | Phase | Builds | Blocked on |
 |---|---|---|
 | 2. Aadam collection from existing recordings | The collection resource and its v4 read; the collection with the 437 uniquely matched recordings | Part A |
-| 3. Intake and label review | Capture; the resolver; artist-assignment review items in `norm` with evidence scope; the admin queue; the first label pass; the move and merge workflow; publication receipts and pending rebuild and reindex records; the one-publication-per-Archive-item check; the rule that intake never publishes to an artist with an Archive collection link; intake-created artists with `in_legacy_list = false`; manual promotion requiring 5 shows | Part A; a design pass on the `norm` subject type |
+| 3. Intake and label review | Capture; the resolver; artist-assignment review items in `norm` with evidence scope; the admin queue; the first label pass; the move and merge workflow; publication receipts and pending rebuild and reindex records; the one-publication-per-Archive-item check; the rule that intake never publishes to an artist with an Archive collection link; manual promotion requiring 5 shows | Part A; a design pass on the `norm` subject type |
 | 4. Taper's Section publication | Batched publication with rebuilds and reindexes coalesced per artist | Your permission decision; search ranking by level, tested against `/v1/search`; Task 7 and a drained Phish.net run; the popularity refresh's skip rule |
 | 5. Aadam's remaining recordings | Publication through phase 3's path | Phase 4 |
-| 6. Small Live Music Archive collections | Floor from 5 to 1, bounded discovery pages, new collections under 5 items created with `in_legacy_list = false` and admitted per run once they reach 5 | Phase 4's job timings |
+| 6. Small Live Music Archive collections | Floor from 5 to 1, bounded discovery pages, new collections created search only | Phase 4's job timings |
 | 7. App pages | The Aadam page and family pages | Phases 2 and 5 |
