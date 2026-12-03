@@ -30,7 +30,7 @@ The design spans several subsystems that ship separately. This plan details **Pa
 1. **D1 · Visibility is derived.** `featured` when `featured != 2`; otherwise `listed` when `artists.listed`; otherwise `search_only`. `featured != 2` matches the app's main tab, so explicitly featured artists that also carry `AutoCreated` stay featured. No stored visibility column, which would duplicate the flags.
 2. **D2 · The 20-show rule applies only to artists created after the migration.** Most existing artists have 20 or more shows, so applying it to them would undo the 100-plays line. An existing artist crossing 20 shows later stays where the listing pass put it. `auto_listing` is false for existing artists and true for new ones. The spec is amended to say so.
 3. **D3 · `in_legacy_list` defaults to true.** Every creation path that exists today, the Archive indexer and the admin create route included, keeps producing artists App Store builds can see. Phase 3 intake and the phase 6 small collections set it to false explicitly.
-4. **D4 · The narrowed v4 list sits behind a server switch.** `Catalog:V4ArtistListMode` is `complete` (today's behavior) or `browse`. The release order below flips it only after the listing pass has run and testers have the OTA.
+4. **D4 · No server switch.** The v4 list changes when Task 2 deploys. Testers on an older bundle lose artists from All Artists until they take the OTA; that's accepted for the beta.
 5. **D5 · The compact page needs no new endpoint.** `GET /api/v4/artists/{artistId}/shows` already returns every show. The app uses the compact page when `show_count < 25`.
 6. **D6 · The 100-plays rule for new artists stays unimplemented** until you accept that proposal.
 
@@ -66,23 +66,22 @@ The design spans several subsystems that ship separately. This plan details **Pa
 
 **Files:**
 - Create: `RelistenApi/Services/Catalog/ArtistVisibility.cs`
-- Modify: `RelistenApi/Services/Catalog/CatalogBrowseReader.cs:17-31`, `RelistenApi/Services/Catalog/CatalogCollectionReader.cs:370` (GraphQL artist candidates), `RelistenApi/Models/Api/V4/CatalogBrowseResources.cs:13`, `CatalogBrowseProjection`, the enum serialization alongside `CatalogEnums.cs`, `RelistenApi/appsettings.json`
+- Modify: `RelistenApi/Services/Catalog/CatalogBrowseReader.cs:17-31`, `RelistenApi/Services/Catalog/CatalogCollectionReader.cs:370` (GraphQL artist candidates), `RelistenApi/Models/Api/V4/CatalogBrowseResources.cs:13`, `CatalogBrowseProjection`, the enum serialization alongside `CatalogEnums.cs`
 - Test: `RelistenApiTests/V4/TestV4ArtistContractsHttp.cs` (part of the `TestV4CatalogHttp` fixture), `RelistenApiTests/V4/TestV4GraphQLHttp.cs:543`
 
 **Interfaces:**
 - Consumes: `CatalogArtist.listed`.
-- Produces: `enum ArtistVisibility { Featured, Listed, SearchOnly }` with wire values `featured`, `listed`, `search_only`, following `CatalogEnums.cs`. `static ArtistVisibility ArtistVisibilityRules.For(int featuredFlags, bool listed)`. `const string ArtistVisibilityRules.BrowseSqlPredicate = "(a.featured <> 2 OR a.listed)"`. `ArtistResource.Visibility`. Option `Catalog:V4ArtistListMode` with values `complete` (default) and `browse`.
+- Produces: `enum ArtistVisibility { Featured, Listed, SearchOnly }` with wire values `featured`, `listed`, `search_only`, following `CatalogEnums.cs`. `static ArtistVisibility ArtistVisibilityRules.For(int featuredFlags, bool listed)`. `const string ArtistVisibilityRules.BrowseSqlPredicate = "(a.featured <> 2 OR a.listed)"`. `ArtistResource.Visibility`.
 
 - [ ] **Step 1: Write the failing tests.** Seed artists with flags 0, 1, 3, 2 with `listed = true`, and 2 with `listed = false`, each with a show.
   - `ArtistVisibilityFollowsFlagsAndListing`: the five map to `featured`, `featured`, `featured`, `listed`, `search_only`.
-  - `BrowseModeReturnsFeaturedAndListedArtists`: with the mode set to `browse`, `GET /api/v4/artists` returns the first four, with or without `include_autocreated=true`.
-  - `CompleteModeKeepsTodaysList`: with the mode at its default, the list matches today's for both parameter values.
+  - `ArtistListReturnsFeaturedAndListedArtists`: `GET /api/v4/artists` returns the first four, with or without `include_autocreated=true`.
   - `SearchOnlyArtistStillResolves`: single artist, resolve and search return the fifth with `visibility = "search_only"`.
-  - Extend the GraphQL parity test so GraphQL browse matches REST in both modes.
+  - Extend the GraphQL parity test so GraphQL browse matches REST.
 - [ ] **Step 2: Run** `./test-local.sh --filter TestV4CatalogHttp` and the GraphQL test, and expect FAIL.
-- [ ] **Step 3: Implement.** Both REST `ReadArtists` and GraphQL browse candidates use `BrowseSqlPredicate` in `browse` mode and today's predicate in `complete` mode; search, single-artist and resolve reads stay unfiltered. Add `Visibility` to the projection. (D1, D4)
+- [ ] **Step 3: Implement.** Both REST `ReadArtists` and GraphQL browse candidates use `BrowseSqlPredicate`; `include_autocreated` is still accepted and has no effect. Search, single-artist and resolve reads stay unfiltered. Add `Visibility` to the projection. (D1, D4)
 - [ ] **Step 4: Run** and expect PASS. Run `TestSwaggerGeneration`.
-- [ ] **Step 5: Commit** `Add artist visibility and a browse mode for the v4 list`.
+- [ ] **Step 5: Commit** `Return featured and listed artists from the v4 list`.
 
 ### Task 3: The listing pass
 
@@ -239,24 +238,21 @@ Tasks 8–12 ship together as one OTA. Every one works against the server as it 
 - [ ] **Step 4: Run** the catalog tests and expect PASS.
 - [ ] **Step 5: Commit** `Keep artists that leave the browse list`.
 
-### Task 11: Slug links and revalidation of saved artists
+### Task 11: Slug links
 
 **Files:**
 - Modify: `relisten/api/catalog/resolve.ts:21-28` request and response types, `relisten/realm/catalog_resolution.ts:95` (validator), `relisten/realm/models/artist_repo.ts:246` (`useArtistBySlug`), `app/web/[artistSlug]/[year]/[month]/[day]/[trackSlug]/index.tsx:21`
-- Test: `relisten/realm/catalog_resolution.test.ts`, `relisten/realm/models/artist_repo.test.ts`
+- Test: `relisten/realm/catalog_resolution.test.ts`
 
 **Interfaces:**
 - Consumes: `ensureCatalogArtists` (Task 9).
-- Produces: `ensureCatalogArtistBySlug(realm, api, slug): Promise<Artist | null>`. `revalidateSavedArtists(realm, api): Promise<void>`: at most once a day, it refetches favorited artists and artists with downloads that aren't in the browse membership, at most 500 per run.
+- Produces: `ensureCatalogArtistBySlug(realm, api, slug): Promise<Artist | null>`.
 
-- [ ] **Step 1: Write the failing tests.**
-  - `resolves an artist by legacy slug`: the request carries `scheme: 'legacy_slug'`; the response's echoed scheme matches; the artist is stored.
-  - `revalidation deletes a merged-away favorite and keeps its downloads playable`.
-  - `revalidation runs at most once a day`.
-- [ ] **Step 2: Run** both files and expect FAIL.
-- [ ] **Step 3: Implement.** Widen the request and response types and the validator. Use the slug path in `useArtistBySlug` and the web track route. Schedule `revalidateSavedArtists` after a successful artist-list refresh.
+- [ ] **Step 1: Write the failing test** `resolves an artist by legacy slug`: the request carries `scheme: 'legacy_slug'`, the response's echoed scheme matches, and the artist is stored.
+- [ ] **Step 2: Run** `yarn test relisten/realm/catalog_resolution.test.ts` and expect FAIL.
+- [ ] **Step 3: Implement.** Widen the request and response types and the validator. Use the slug path in `useArtistBySlug` and the web track route.
 - [ ] **Step 4: Run** and expect PASS. Open a cold slug link on the simulator against the production server, which already supports it.
-- [ ] **Step 5: Commit** `Open artist links by slug and revalidate saved artists`.
+- [ ] **Step 5: Commit** `Open artist links by slug`.
 
 ### Task 12: The compact artist page
 
@@ -277,14 +273,11 @@ Tasks 8–12 ship together as one OTA. Every one works against the server as it 
 
 ## Part A · Release order
 
-Each step is a separate deploy.
-
-1. **Server: Tasks 1, 4, 5, 6, 7.** Every artist is still in the legacy list and `Catalog:V4ArtistListMode` is `complete`, so neither App Store builds nor testers see a change.
-2. **Server: Task 2** with the mode still `complete`. Testers see a new `visibility` field and nothing else.
-3. **Server: Task 3,** once its promotion list is approved. Check the listed count on the replica.
-4. **App: Tasks 8–12** as one OTA to TestFlight.
-5. **Server: set `Catalog:V4ArtistListMode` to `browse`** once testers have the OTA. A tester still on the old bundle loses artists from their All Artists list until they update, which is accepted for the beta. Setting the mode back to `complete` reverses it.
-6. **App Store:** submit the v4 build containing the OTA's bundle.
+1. **Server: Tasks 1, 4, 5, 6, 7.** Every artist is still in the legacy list, so neither App Store builds nor testers see a change.
+2. **Server: Task 3,** once its promotion list is approved. Check the listed count on the replica.
+3. **App: Tasks 8–12** as one OTA to TestFlight. Each works against the server before and after step 4.
+4. **Server: Task 2.** The v4 list narrows. Testers still on the old bundle lose artists from All Artists until they take the OTA.
+5. **App Store:** submit the v4 build containing the OTA's bundle.
 
 ## Part B · Later phases
 

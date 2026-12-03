@@ -87,7 +87,7 @@ Endpoints scoped to one artist, show or source stay unfiltered. They can't reach
 1. **Fetch missing artists in batches.** `ensureCatalogArtist` refetches the whole list and throws when the artist isn't in it (`relisten-mobile/relisten/realm/models/artist_repo.ts:74`). It should take a set of artist IDs, skip the ones already stored, and fetch the rest with one `POST /api/v4/catalog/resolve`. Show lists such as Today in History pass every artist in the response at once; they currently call `ensureCatalogArtist` per artist inside a `Promise.all` (`show_with_venues_behavior.ts:26`), so one new artist fails the whole refresh. Search, links and the Aadam page pass a single ID through the same function. Requests are deduplicated and split at resolve's limits of 500 references and 128 KB. The same batching serves venue pages that span artists, the Live screen (which drops listeners whose artist isn't stored, `use_live_listeners.ts:129`), the UUID `useArtist` hook, and resolver hydration for favorites, playlists, history, Sonos and Rewind; resolve returns shows and tracks without their parent artists, so the client fetches the missing parents before applying them.
 2. **Stop treating the artist list as the catalog.** `applyArtistList` marks every artist missing from the response as deleted (`relisten-mobile/relisten/realm/catalog_apply.ts:805`). It should upsert the returned artists and replace a separate browse membership from each successful response. All Artists, CarPlay's artist browse and the random-show pool read that membership; favorites and downloads read stored artists. The legacy favorites migration looks artists up by ID, so a delisted favorite isn't reported missing.
 3. **Open slug links without the list.** `useArtistBySlug` and the web track route look the slug up in the artist list. The server's resolver already accepts artist references by `legacy_slug`, but the app's resolve request type and validator accept only `v4` IDs; widen both.
-4. **Revalidate stored artists, and treat an unavailable artist as deleted.** The app trusts any stored artist and never asks about it again, so a merged-away artist would stay active forever. On the same schedule as the artist list, it sends the IDs of stored artists outside the browse list, mainly favorites and downloads, through resolve. When resolve answers `unavailable` for an artist, the app marks it deleted and keeps its downloads playable, as it does for deleted artists today. This is how a merged-away artist leaves the app.
+4. **Treat an unavailable artist as deleted.** When resolve answers `unavailable` for an artist the app opens, the app marks it deleted and keeps its downloads playable, as it does for deleted artists today. Merges are rare because labels are approved first, so the app learns of one when someone opens the merged-away artist; it doesn't poll.
 5. **Put the phish.in tape first.** Initial source ordering looks at favorites, downloads, soundboard status and rating (`relisten-mobile/relisten/realm/models/show_repo.ts:35`). For Phish it should rank the phish.in source first. Phish shows then offer the source picker like any multi-source show.
 6. **The compact artist page** for artists under about 20–30 shows.
 
@@ -135,7 +135,36 @@ The workflow previews how many shows and sources it touches and how many playlis
 - **A recording collection** lists chosen recordings. Aadam Jacobs is the first. Its page lists his recordings, opens the exact tape he made even when the show has other sources, filters by performer and sorts by date or popularity. Artists that appear only in his collection are search only, and his page is where people browse them. Until the app ships that page, they're reachable through search.
 - **An artist family** lists member artists. Jerry Garcia is the first, with JGB, Legion of Mary, Reconstruction and Garcia/Grisman. An artist can belong to more than one family, so Garcia/Grisman can also join a David Grisman family. That's why this isn't a parent pointer on the artist. The family page reads its members' shows as one year and show list and labels each show with its performer. Search can return the family for "Jerry Garcia".
 
-v4 browse responses gain a collection entry type, so a list can show artists and collections side by side.
+**Storage.** New tables use UUID keys and UUID foreign keys.
+
+- `collections`: `uuid` primary key, `slug` unique, `name`, `kind` (`recordings` or `artists`), `description`, timestamps.
+- `collection_sources`: `collection_uuid`, `source_uuid`, primary key on the pair. Used by recording collections. Aadam membership is written when intake publishes an item from his Archive collection, and phase 2 backfills the 437 matched recordings. A source that gets a new ID in a move is re-pointed by the move workflow.
+- `collection_artists`: `collection_uuid`, `artist_uuid`, primary key on the pair. Used by artist families and edited by hand in the admin.
+
+The code already uses "collection" for paged lists (`CatalogCollection`, `CatalogCollectionReader`), so the C# types are named `CuratedCollection`.
+
+**v4 reads.**
+
+- `GET /api/v4/collections`: every collection, with `id`, `slug`, `name`, `kind`, `description`, `artist_count` and `show_count`. The app shows these as their own section rather than mixing them into the artist list.
+- `GET /api/v4/collections/{collectionId}`: one collection with the same fields.
+- `GET /api/v4/collections/{collectionId}/shows`: show summaries, the same resource as an artist's show list. Each carries its `artist_id`, which the app uses to label the performer, fetching unknown artists in one batch. For a recording collection each summary also carries the `source_id` to open, so the page plays the exact tape. For a family it lists every member's shows.
+- `GET /api/v4/collections/{collectionId}/artists`: the member artists, or for a recording collection the artists of its recordings with a recording count each, which drives the performer filter.
+
+Search indexes collections as their own result type, so "Jerry Garcia" and "Aadam Jacobs" return the collection.
+
+## Data model
+
+| Change | Where | Phase |
+|---|---|---|
+| `artists.listed boolean NOT NULL DEFAULT false`: an `AutoCreated` artist is in the v4 artist list | Database | 1 |
+| `artists.in_legacy_list boolean NOT NULL DEFAULT true`: v2 and v3 may return the artist | Database | 1 |
+| `artists.auto_listing boolean NOT NULL DEFAULT true`: the 20-show rule applies; false for every artist that exists at migration | Database | 1 |
+| `visibility`: `featured`, `listed` or `search_only`, derived from `featured` and `listed` | v4 artist JSON, wherever an artist appears | 1 |
+| v4 artist list returns featured and listed artists only | `GET /api/v4/artists` | 1 |
+| No change | v2 and v3 JSON | — |
+| `collections`, `collection_sources`, `collection_artists` | Database | 2 |
+| Collection resources and routes | v4 JSON, search | 2 |
+| Intake tables for captured Archive items, and artist-assignment decisions in the `norm` schema | Database, outside the public catalog | 3 |
 
 ## How we get there
 
