@@ -71,6 +71,7 @@ Endpoints scoped to one artist, show or source stay unfiltered. They can't reach
 | Endpoint | Change |
 |---|---|
 | `GET /api/v4/artists` | Returns featured and listed artists, each with its `visibility`. This is what to show, not what exists. |
+| `POST /api/v4/catalog/resolve` with kind `artist` | Already returns the full artist record for each artist reference, up to 500 per request. The app fetches every unknown artist in a response with one call. Artist records gain `visibility`. |
 | `GET /api/v4/artists/{artistId}` | Already returns any artist whatever its visibility. Gains `visibility`. |
 | Artist by slug | Needed for cold links such as `/web/{artistSlug}/…`. The resolver already has a `legacy_slug` scheme; confirm it covers artists, or add `GET /api/v4/artists/by-slug/{slug}`. |
 | `/v1/search` | Returns search-only artists, ranked below listed ones. |
@@ -78,10 +79,10 @@ Endpoints scoped to one artist, show or source stay unfiltered. They can't reach
 
 ## App changes, in one OTA
 
-1. **Fetch a missing artist by itself.** `ensureCatalogArtist` refetches the whole list and throws when the artist isn't in it (`relisten-mobile/relisten/realm/models/artist_repo.ts:74`). It should call `GET /api/v4/artists/{artistId}`. Search, links, Today in History, show lists and the Aadam page all go through it. Today in History currently waits for every show's artist in one `Promise.all` (`show_with_venues_behavior.ts:26`), so this fix is what keeps one new artist from failing the whole refresh.
+1. **Fetch missing artists in one batch.** `ensureCatalogArtist` refetches the whole list and throws when the artist isn't in it (`relisten-mobile/relisten/realm/models/artist_repo.ts:74`). It should take a set of artist IDs, skip the ones already stored, and fetch the rest with one `POST /api/v4/catalog/resolve`. Show lists such as Today in History pass every artist in the response at once; they currently call `ensureCatalogArtist` per artist inside a `Promise.all` (`show_with_venues_behavior.ts:26`), so one new artist fails the whole refresh. Search, links and the Aadam page pass a single ID through the same function.
 2. **Stop treating the artist list as the catalog.** `applyArtistList` marks every artist missing from the response as deleted (`relisten-mobile/relisten/realm/catalog_apply.ts:805`). It should upsert the returned artists and store the list's membership separately, so All Artists drops an artist that was delisted while favorites, downloads and search-only artists stay.
 3. **Open slug links without the list.** `useArtistBySlug` and the web track route look the slug up in the artist list. They should use the slug lookup above.
-4. **Treat a 404 as deleted.** When a single-artist fetch returns 404, the app marks that artist deleted and keeps its downloads playable, as it does for deleted artists today. This is how a merged-away artist leaves the app.
+4. **Treat an unavailable artist as deleted.** When resolve answers `unavailable` for an artist, the app marks it deleted and keeps its downloads playable, as it does for deleted artists today. This is how a merged-away artist leaves the app.
 5. **Put the phish.in tape first.** Initial source ordering looks at favorites, downloads, soundboard status and rating (`relisten-mobile/relisten/realm/models/show_repo.ts:35`). For Phish it should rank the phish.in source first. Phish shows then offer the source picker like any multi-source show.
 6. **The compact artist page** for artists under about 20–30 shows.
 
@@ -98,7 +99,7 @@ Taking one Taper's Section item as an example, a 2023 Tyler Childers tape:
 
 Each source handles step 2 differently:
 
-- **Live Music Archive.** The artist's collection is its identity. Archive creates one only for a band that gave permission, so the name is the band's own. The indexer creates the artist directly, as it does today, with the floor lowered from 5 items to 1. A new collection whose name matches an existing artist goes to review instead, so the two don't split.
+- **Live Music Archive.** The artist's collection is its identity. Archive creates one only for a band that gave permission, so the name is the band's own. The indexer creates the artist directly, as it does today, with the floor lowered from 5 items to 1.
 - **Taper's Section and Aadam.** The performer label is free text typed by uploaders, full of misspellings, combined bills and non-performers. A label becomes an artist only through an accepted decision: an alias to an existing artist, a new artist, or "not a performer".
 
 **What a label decision covers.** Labels are grouped after normalizing case, punctuation and a leading "The". A decision records the label and the evidence it was accepted on, such as the collection and date range. A later item that matches the label but falls outside that evidence, like a same-name act decades later, goes back to review instead of inheriting the decision. Decisions live in the `norm` schema next to song and venue aliases. That schema's review items accept only songs and venues today, so artist assignment is a new subject type.
@@ -107,7 +108,7 @@ Each source handles step 2 differently:
 
 **The first label pass.** About 8,200 Taper's Section labels and 1,800 Aadam labels have no exact match today. A model proposes a decision for each group: an existing artist, a new artist with a clean name, or not a performer. The `norm` schema already records model proposals with confidence and provenance, as the song and venue matchers do. You review low-confidence proposals, groups the model can't place, and the promotions, and accept the rest in bulk.
 
-**Ownership.** An artist can now hold sources from more than one Archive collection: Grateful Dead has its Live Music Archive collection and will gain Taper's Section tapes. Today the Archive refresh treats every source under an artist as part of that artist's collection (`ArchiveOrgImporter.Ingestion.cs:74`). A Taper's Section tape would look missing from the Grateful Dead collection, count toward the deletion limit of 5, and could block real deletions. Each source records which intake owns it: native collection refresh, or Taper's Section and Aadam intake. Each refresh selects, counts and deletes only its own sources, and the deletion re-checks ownership when it commits. The earlier design describes this in full. It is a prerequisite for publishing any intake source to an artist that also has a native collection.
+**Taper's Section tapes for Live Music Archive artists.** Only 397 Taper's Section items, about 1%, carry the exact name of an artist that has a Live Music Archive collection, spread over 240 artists. Most are a handful of tapes per artist from uploaders who used the general collection. Some are a different act with the same name, such as "The Kings" or "Loop". Grateful Dead has three, and two of them aren't Grateful Dead shows: a 2015 item and a 2025 radio tribute. Adding these to the artist would also need ownership rules, because today the Archive refresh treats every source under an artist as part of its collection (`ArchiveOrgImporter.Ingestion.cs:74`). The tapes would look missing from the collection and count toward the deletion limit of 5. **Proposal:** hold these items in the first release instead of building ownership rules. They stay in intake, labeled as matching a Live Music Archive artist. If they prove worth adding, ownership comes then; the earlier design describes it. For the same reason, a Live Music Archive collection whose name matches an artist created from Taper's Section labels stays a separate artist until ownership exists.
 
 **Phish.** Phish has no Archive collection link, and the native Archive refresh requires one. Phish tapes publish through the intake path like any other approved item, never by adding an Archive link to Phish.
 
@@ -116,7 +117,7 @@ Each source handles step 2 differently:
 Approval makes this rare. When it happens, an admin-started worker workflow reassigns the recordings:
 
 - **Move recordings.** Selected sources are written under the correct artist and get new IDs. The old source IDs stop resolving, so downloads and playlist entries for those tapes break. The decision is recorded on the item, so the next scan doesn't undo it. Example: a tape labeled "Jerry Garcia" that belongs to Legion of Mary.
-- **Merge artist A into B.** All of A's recordings move to B as above. A is deleted, and its label becomes an alias of B. The app learns of the deletion through a 404 on A.
+- **Merge artist A into B.** All of A's recordings move to B as above. A is deleted, and its label becomes an alias of B. The app learns of the deletion when resolve answers `unavailable` for A.
 
 The workflow previews how many shows and sources it touches and how many playlist entries and plays point at them. It deletes A's search documents explicitly, because the search reindex skips an artist that no longer exists (`ArtistSearchIndexer.cs:49`). Merging an artist in the legacy list removes it from App Store builds, which mark it deleted and keep its downloads playable. Avoid merging those without a reason.
 
@@ -133,10 +134,10 @@ v4 browse responses gain a collection entry type, so a list can show artists and
 
 1. **Groundwork, server and app together.** Add `visibility` and `in_legacy_list`, filter the v2 and v3 global endpoints, change the v4 list, add the slug lookup, and add a v4 response for the compact page. Ship the app OTA in the same window. Run the listing pass. This lands before the v4 TestFlight build is released to the App Store.
 2. **Aadam with existing recordings.** Create the Aadam collection from the recordings already in the catalog that match exactly one source: 437 items. The 16 items that match several sources need a person to choose. This creates no artists, so it tests the collection page and exact-tape playback on their own.
-3. **Intake, ownership and label review.** Build capture, the resolver, source ownership in the Archive refresh, the label review queue in the admin, and the move and merge workflow. Run the first label pass.
+3. **Intake and label review.** Build capture, the resolver, the label review queue in the admin, and the move and merge workflow. Run the first label pass.
 4. **Taper's Section publication.** Publish Phish tapes and accepted labels in batches, watching failures, search quality and the nightly jobs between batches.
 5. **Aadam's remaining recordings.**
-6. **Small Live Music Archive collections.** Lower the discovery floor (`ArchiveOrgArtistIndexer.cs:120`) from 5 items to 1, routing names that match existing artists to review.
+6. **Small Live Music Archive collections.** Lower the discovery floor (`ArchiveOrgArtistIndexer.cs:120`) from 5 items to 1.
 7. **Later app versions.** The Aadam page, then family pages, starting with Jerry Garcia.
 
 New workflow behavior follows the repository's Temporal rules: network and database work stays in activities, and changed workflows use versioning or drain open histories before deploy.
@@ -145,7 +146,7 @@ New workflow behavior follows the repository's Temporal rules: network and datab
 
 | Source | Items | Labels without an exact match | Listed at creation |
 |---|---|---|---|
-| Taper's Section, excluding Phish | About 20,700 | About 8,200 | 58 with 20+ shows, plus promotions |
+| Taper's Section, excluding Phish | About 20,700, of which 397 are held because they match a Live Music Archive artist | About 8,200 | 58 with 20+ shows, plus promotions |
 | Phish tapes in Taper's Section | About 10,900 | None | Phish is featured |
 | Aadam Jacobs | 3,807 (3,570 captured in October) | About 1,800 | Promotions only |
 | Live Music Archive collections under 5 items | About 5,000 collections | None; each collection is its artist | None by show count; promotion needs 5 shows |
