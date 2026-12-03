@@ -11,7 +11,7 @@ Four rules keep this additive:
 3. **Visibility is a field on the artist.** Each artist is featured, listed or search only. The featured list stays as it is. The v4 artist list returns featured and listed artists.
 4. **Artists are approved before recordings publish.** Live Music Archive collections create artists on their own. A Taper's Section or Aadam label becomes an artist only after someone accepts it. A first label pass covers today's labels in bulk, and later unknown labels wait in an admin review queue.
 
-The [Archive collections design](2026-12-03-archive-collections.md) describes capture and ownership mechanics in more detail. Where it conflicts with this page, this page wins.
+The [Archive collections design](2026-12-03-archive-collections.md) describes ownership mechanics in more detail; its separate observation store is replaced here by scanning Archive directly. Where it conflicts with this page, this page wins.
 
 ## Decisions
 
@@ -103,9 +103,9 @@ The Aadam page and family pages come in later app versions.
 
 Taking one Taper's Section item as an example, a 2023 Tyler Childers tape:
 
-1. **Capture.** A scan of the collection records the item's identifier, metadata and file list in intake tables, outside the public catalog.
+1. **Scan.** A scheduled workflow lists the collection through Archive's search API: identifier, creator, date and last update for every item, in four requests for Taper's Section. Items already in the catalog as a source are skipped unless Archive updated them since, the same check the native importer makes.
 2. **Resolve.** The resolver looks for an accepted decision that covers the item: one recorded for this Archive item, or one for its performer label.
-3. **Publish or wait.** With a decision, the ingestion worker writes the source, sets and tracks under that artist, then runs the per-artist rebuild and search reindex. Without one, the item waits and its label joins the review queue.
+3. **Publish or wait.** With a decision, the worker imports the item under that artist through the existing Archive item import, which fetches its metadata and files, writes the source, sets and tracks, and runs the per-artist rebuild and search reindex. That import already refuses items without a usable date or playable files. Without a decision, nothing is written; the label joins the review queue, and the next scan picks the item up once the label is decided.
 4. **Surface.** "Tyler Childers" was accepted in the first label pass, so the tape publishes at once and appears on the Tyler Childers page and in search. It was also promoted, so the artist is in All Artists. A tape labeled "Tyler Childers & The Food Stamps" doesn't match that label. It waits until a reviewer accepts the model's proposal, most likely an alias to Tyler Childers.
 
 Each source handles step 2 differently:
@@ -117,24 +117,17 @@ Each source handles step 2 differently:
 
 **Why approve first.** Source IDs are derived from the artist (`md5(artist_id || '::source::' || upstream_identifier)`, `SourceService.cs:461`), and show and year IDs also include it. Fixing a wrong artist after publication therefore changes IDs. Fixing it before publication means editing one decision. The cost is a delay for recordings with a new label. After the first pass, the queue grows with new labels and with known labels on items outside their accepted evidence, a small share of the roughly 1,300 items Taper's Section gained since the October capture. Each arrives with a model proposal, so most reviews are one click.
 
-**Storage.** Intake keeps one row per Archive item, outside the public catalog. Label decisions live in `norm`, reusing its existing review queue.
+**Storage.** There is no staging area. The catalog says what has been published: a source's `upstream_identifier` is the Archive identifier, so "already imported" and "published twice" are catalog queries across all artists. Archive's search API says what exists and what changed. The only new state is the decisions:
 
-- `intake.archive_items`, one row for every Taper's Section and Aadam item, about 35,000, whatever its state. It's the ledger that says what has been seen, what changed, what is waiting and what was published. Live Music Archive items don't need it; the native importer already tracks them through their sources. Columns:
-  - `identifier` (primary key) and `collections`, the Archive collections the item belongs to, such as `taperssection` and `aadamjacobs`;
-  - the raw fields decisions use: `creator`, `title`, `date`, `venue`, `coverage`, and a summary of the playable files;
-  - `metadata_digest` and `observed_at`, so a rescan can tell whether the item changed;
-  - `status`: `waiting` for a label decision, `held` with a `hold_reason` (no usable date, no playable files, an artist with a Live Music Archive collection), `published`, or `not_a_performer`;
-  - `artist_uuid`, the resolved artist, with `artist_from` saying whether it came from a label decision or an item override;
-  - `source_uuid` and `published_at` once published.
 - `norm.artist_label_decisions`, one row per accepted decision:
-  - `normalized_label` and `label` as first seen;
+  - `normalized_label` and `label` as first seen, or an `archive_identifier` for a decision about one item, such as a single tape moved to another artist;
   - the evidence it covers: `collection` and a `date_from`–`date_to` range;
   - `action`: `artist` with an `artist_uuid`, `new_artist` with a `name`, or `not_a_performer`;
   - `promote`, for the promotion lists;
   - the provenance columns every `norm` table carries: `author_type`, `author_ref`, `confidence`, `run_uuid`.
 
   Two decisions may share a label when their date ranges differ, which is how namesakes stay apart.
-- `norm.review_items` gains the subject `artist`. Its `key` is the normalized label, `proposal` holds the model's answer, `refs` lists the waiting items, and a moderator's `answer` (`{"action": "artist", "artist": uuid}`, `{"action": "new_artist", "name": "..."}` or `{"action": "not_a_performer"}`) becomes a decision row when applied. The admin's existing review screens and `norm.changes` audit log cover it without a new mechanism.
+- `norm.review_items` gains the subject `artist`. Its `key` is the normalized label, `proposal` holds the model's answer, `refs` holds a few example identifiers and `shows` the number of items waiting, and a moderator's `answer` (`{"action": "artist", "artist": uuid}`, `{"action": "new_artist", "name": "..."}` or `{"action": "not_a_performer"}`) becomes a decision row when applied. The admin's existing review screens and `norm.changes` audit log cover it without a new mechanism.
 
 **The first label pass.** About 8,200 Taper's Section labels and 1,800 Aadam labels have no exact match today. A model proposes a decision for each group: an existing artist, a new artist with a clean name, or not a performer. The `norm` schema already records model proposals with confidence and provenance, as the song and venue matchers do. You review low-confidence proposals, groups the model can't place, and the promotions, and accept the rest in bulk.
 
@@ -198,13 +191,13 @@ Search indexes collections as their own result type, so "Jerry Garcia" and "Aada
 | No change | v2 and v3 JSON | — |
 | `collections`, `collection_sources`, `collection_artists` | Database | 2 |
 | Collection routes; `collections` on the v4 artist | v4 JSON, search | 2 |
-| `intake.archive_items`, `norm.artist_label_decisions`, and the `artist` subject in `norm.review_items` | Database, outside the public catalog | 3 |
+| `norm.artist_label_decisions` and the `artist` subject in `norm.review_items`. No staging tables. | Database, `norm` schema | 3 |
 
 ## How we get there
 
 1. **Groundwork, server and app together.** Add `listed` and `predates_long_tail`, filter the v2 and v3 global endpoints, change the v4 list, add the slug lookup, and add a v4 response for the compact page. Ship the app OTA in the same window. Run the listing pass. This lands before the v4 TestFlight build is released to the App Store.
 2. **Aadam with existing recordings.** Create the Aadam collection from the recordings already in the catalog that match exactly one source: 437 items. The 16 items that match several sources need a person to choose. This creates no artists, so it tests the collection data and exact-tape playback through the API and admin before any app page exists.
-3. **Intake and label review.** Build capture, the resolver, the label review queue in the admin, and the move and merge workflow. Run the first label pass.
+3. **Intake and label review.** Build the scan, the resolver, the label review queue in the admin, and the move and merge workflow. Run the first label pass.
 4. **Taper's Section publication.** Publish Phish tapes and accepted labels in batches, watching failures, search quality and the nightly jobs between batches.
 5. **Aadam's remaining recordings.**
 6. **Small Live Music Archive collections.** Lower the discovery floor (`ArchiveOrgArtistIndexer.cs:120`) from 5 items to 1.
@@ -221,7 +214,7 @@ New workflow behavior follows the repository's Temporal rules: network and datab
 | Aadam Jacobs | 3,807 (3,570 captured in October) | About 1,800 | Promotions only |
 | Live Music Archive collections under 5 items | About 5,000 collections | None; each collection is its artist | None by show count; promotion needs 5 shows |
 
-Taper's Section had 31,607 items when checked today, against 30,341 in the October capture. Capture has to keep running after the first import.
+Taper's Section had 31,607 items when checked today, against 30,341 in the October capture. The scan has to keep running after the first import.
 
 ## Still open
 

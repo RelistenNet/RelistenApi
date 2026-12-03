@@ -286,7 +286,7 @@ Each phase gets its own plan when it starts.
 | Phase | Builds | Blocked on |
 |---|---|---|
 | 2. Aadam collection from existing recordings | The collection resource and its v4 read; the collection with the 437 uniquely matched recordings | Part A |
-| 3. Intake and label review | Capture; the resolver; artist-assignment review items in `norm` with evidence scope; the admin queue; the first label pass; the move and merge workflow; publication receipts and pending rebuild and reindex records; the one-publication-per-Archive-item check; the rule that intake never publishes to an artist with an Archive collection link; manual promotion requiring 5 shows | Part A; a design pass on the `norm` subject type |
+| 3. Intake and label review | The collection scan; an Archive item import under a chosen artist; the resolver; artist-assignment review items in `norm` with evidence scope; the admin queue; the first label pass; the move and merge workflow; publication receipts and pending rebuild and reindex records; the one-publication-per-Archive-item check; the rule that intake never publishes to an artist with an Archive collection link; manual promotion requiring 5 shows | Part A; a design pass on the `norm` subject type |
 | 4. Taper's Section publication | Batched publication with rebuilds and reindexes coalesced per artist | Your permission decision; search ranking by level, tested against `/v1/search`; Task 7 and a drained Phish.net run; the popularity refresh's skip rule |
 | 5. Aadam's remaining recordings | Publication through phase 3's path | Phase 4 |
 | 6. Small Live Music Archive collections | Floor from 5 to 1, bounded discovery pages, new collections created search only | Phase 4's job timings |
