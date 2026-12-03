@@ -45,7 +45,7 @@ The counts come from running these rules over the production catalog and the Oct
 | Field | Meaning | Changes when |
 |---|---|---|
 | `featured` (existing) | The `Featured` and `AutoCreated` bits, unchanged. An artist whose flags aren't exactly `AutoCreated` is featured, which is how the app's main tab already reads it. | Never by this project |
-| `listed` (new) | An `AutoCreated` artist is in All Artists | The listing pass, the 20-show rule, promotion and demotion by hand |
+| `listed` (new) | An `AutoCreated` artist is in All Artists. A column rather than a third `featured` bit, because `featured` is serialized in v2, v3 and v4 and installed apps compare it with `!= 2` to build the main tab, so a new bit would put every listed artist there. | The listing pass, the 20-show rule, promotion and demotion by hand |
 | `predates_long_tail` (new) | The artist existed before this project. v2 and v3 keep returning it, and the 20-show rule doesn't apply to it | Set once by the migration; never changes |
 | `visibility` (v4 JSON only) | `featured`, `listed` or `search_only`, computed from the two above | — |
 
@@ -119,7 +119,7 @@ Each source handles step 2 differently:
 
 **Storage.** Intake keeps one row per Archive item, outside the public catalog. Label decisions live in `norm`, reusing its existing review queue.
 
-- `intake.archive_items`, one row per Archive item identifier:
+- `intake.archive_items`, one row for every Taper's Section and Aadam item, about 35,000, whatever its state. It's the ledger that says what has been seen, what changed, what is waiting and what was published. Live Music Archive items don't need it; the native importer already tracks them through their sources. Columns:
   - `identifier` (primary key) and `collections`, the Archive collections the item belongs to, such as `taperssection` and `aadamjacobs`;
   - the raw fields decisions use: `creator`, `title`, `date`, `venue`, `coverage`, and a summary of the playable files;
   - `metadata_digest` and `observed_at`, so a rescan can tell whether the item changed;
