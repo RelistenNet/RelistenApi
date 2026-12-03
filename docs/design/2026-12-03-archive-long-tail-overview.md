@@ -25,7 +25,7 @@ The [Archive collections design](2026-12-03-archive-collections.md) describes ca
 | Non-performer labels, such as "Various Artists", blogs and uploader credits, never become artists. A moderator can override this. | Alec |
 | Live Music Archive collections create artists automatically. Taper's Section and Aadam labels need an accepted decision first. | Alec |
 | Fixing an artist after publication may give the moved sources new IDs. These are long-tail recordings, so broken downloads or playlist entries for them are acceptable. | Alec |
-| Taper's Section Phish tapes go into the existing Phish artist. Phish shows offer every tape, with the phish.in recording first. | Alec |
+| Taper's Section Phish tapes go into the existing Phish artist. Phish shows offer every tape, with the phish.in recording first in the updated app. App Store builds see the new tapes too. | Alec |
 | The Aadam Jacobs Collection gets its own page. Taper's Section does not. | Alec |
 | A few artists get a family page. The Jerry Garcia page covers JGB, Legion of Mary and his other projects, in one show list with each show labeled by performer. | Alec |
 | Artists with fewer than about 20–30 shows get a compact page: shows grouped by year on one screen instead of a year list. | Alec |
@@ -67,7 +67,7 @@ Existing artists below 100 plays leave the v4 list but stay in the legacy list. 
 
 The filter applies before each endpoint's limit. The Recently Played feed returns the latest 20 plays, so filtering afterwards would let 20 plays of new artists blank it.
 
-**Recommendation: v2 and v3 also leave out sources published by intake.** Only two existing artists receive intake tapes: Phish, about 10,900, and Trey Anastasio, 117. App Store builds sort a show's sources on the device, so an Archive tape could become the default on a Phish show for listeners who can't get the phish.in-first fix. Leaving intake sources out of v2 and v3 show and source responses keeps the promise that App Store builds see no change. The cost is that those listeners don't get the extra Phish tapes until they update.
+**App Store builds see the new tapes on existing artists.** Only Phish, about 10,900 tapes, and Trey Anastasio, 117, receive intake tapes. v2 and v3 show responses include them like any other source. App Store builds sort a show's sources on the device, so some Phish shows may open an Archive tape by default for listeners who haven't updated. That's accepted.
 
 Endpoints scoped to one artist, show or source stay unfiltered. They can't reach a new artist without its ID.
 
@@ -117,7 +117,7 @@ Each source handles step 2 differently:
 
 **Proposal: intake never publishes to an artist with a Live Music Archive collection in the first release.** The rule follows the resolved artist, not the label, so aliases, Aadam items and admin moves obey it too. The publish step rechecks the artist's Archive link when it commits. These items stay in intake, marked as matching a Live Music Archive artist; ownership rules come later if they prove worth adding. Separately, an Archive item publishes once across all of Archive: intake skips an item that is already a source anywhere, and the native refresh skips one intake already published. Source lookup and IDs are scoped to an artist, so without this check the same tape could appear under two artists. Trey Anastasio's sources come from the local importer, which keys them by date (`LocalImporter.cs:517`); confirm Archive identifiers can't collide with them before publishing to Trey.
 
-**Phish.** Phish has no Archive collection link, and the native Archive refresh requires one. Phish tapes publish through the intake path like any other approved item, never by adding an Archive link to Phish. The Phish.net importer enriches every Phish source with ratings, reviews and descriptions (`PhishNetImporter.Ingestion.cs:28`). Before Phish tapes publish, both its paths must be limited to phish.in sources, or a full refresh will overwrite Archive metadata on about 10,900 tapes.
+**Phish.** Phish has no Archive collection link, and the native Archive refresh requires one. Phish tapes publish through the intake path like any other approved item, never by adding an Archive link to Phish. The Phish.net importer enriches every Phish source with ratings, reviews and descriptions (`PhishNetImporter.Ingestion.cs:28`). Before Phish tapes publish, both its paths must be limited to phish.in sources, or a full refresh will overwrite Archive metadata on about 10,900 tapes. Every Phish source today carries a phish.in link (`links.upstream_source_id = 3`) and a Phish.net link (`4`); an Archive tape published by intake carries only an archive.org link (`1`). A `SourceService` query that selects an artist's sources with a link from a given provider replaces `AllForArtist` in the legacy path (`PhishNetImporter.cs:63`) and `AllForArtistFromPrimary` in the Temporal selection (`PhishNetImporter.Ingestion.cs:28`). The selection runs in an activity, so workflow histories are unaffected.
 
 ## Fixing a wrong artist
 
