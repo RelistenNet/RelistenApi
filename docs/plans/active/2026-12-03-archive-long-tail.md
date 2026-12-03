@@ -4,44 +4,43 @@
 
 **Goal:** Give every artist a visibility level and keep App Store builds unchanged, so the Archive long tail can be imported without degrading curated lists. Ship the v4 app changes as one OTA before the v4 TestFlight build reaches the App Store.
 
-**Architecture:** Two new artist columns carry the design's two lists: `listed` drives the v4 artist list, and `in_legacy_list` limits what v2 and v3 return across artists. Visibility is derived, not stored: featured comes from the existing `AutoCreated` bit, then `listed`. The app stops treating the artist list as the catalog and fetches unknown artists in batches through the existing resolve endpoint.
+**Architecture:** Three new artist columns carry the design's lists. `listed` puts an `AutoCreated` artist in the v4 artist list. `in_legacy_list` limits what v2 and v3 return across artists; it defaults to true, so only code that opts out, such as Taper's Section intake later, creates artists App Store builds can't see. `auto_listing` marks the artists the 20-show rule applies to. Visibility is derived from these and the existing flags. The app stops treating the artist list as the catalog and fetches unknown artists in batches through the existing resolve endpoint.
 
-**Tech Stack:** ASP.NET Core, Dapper, PostgreSQL, SimpleMigrations, Temporal .NET SDK, NUnit with FluentAssertions; React Native with Realm and Jest in `../relisten-mobile`.
+**Tech Stack:** ASP.NET Core, Dapper, PostgreSQL, SimpleMigrations, Temporal .NET SDK, NUnit with FluentAssertions; React Native with Realm and Vitest in `../relisten-mobile`.
 
 **Spec:** [docs/design/2026-12-03-archive-long-tail-overview.md](../../design/2026-12-03-archive-long-tail-overview.md)
 
 ## Scope
 
-The design spans several subsystems that ship separately. This plan details **Part A, the groundwork**: the server and app work that must land before the v4 TestFlight build is released and before any long-tail import. Part B lists the later phases. Each gets its own detailed plan when it starts, because each depends on what Part A and the phase before it teach.
+The design spans several subsystems that ship separately. This plan details **Part A, the groundwork**: the server and app work that must land before the v4 TestFlight build is released and before any long-tail import. Part B lists the later phases. Each gets its own detailed plan when it starts.
 
 ## Global Constraints
 
-- v2 and v3 keep their response contracts. Every artist list and global endpoint returns no artist without `in_legacy_list`.
+- v2 and v3 keep their response contracts. Every artist list and global endpoint returns no artist with `in_legacy_list = false`.
 - v4 and account sync are TestFlight-only. v4 may change; testers update through one OTA.
 - An existing artist is listed with at least 100 plays in the last year (`artist_popularity.plays_1y >= 100`), or by promotion.
 - A new artist is listed at 20 or more shows, or by promotion once it has at least 5 shows.
-- The featured list is unchanged: featured means `(artists.featured & 2) = 0`.
+- The featured list is unchanged. The app's main tab today admits every artist whose flags are not exactly `AutoCreated` (`featured != 2`, `relisten-mobile/relisten/realm/models/artist_repo.ts:115`), which includes `Featured | AutoCreated`.
 - Format with `dotnet csharpier format .` and pass `dotnet csharpier check .` before every commit. Mobile: `eslint --fix` through `xargs` on changed files; never `npx prettier`.
-- Run API tests through `./test-local.sh` with a filter. Do not import real provider catalogs or start production schedules.
-- Follow the repository's readability rules in `AGENTS.md`: braces on control flow, orchestration at one level of detail, comments for durable state and policy.
+- API tests run through `./test-local.sh --filter <name>`; mobile tests through `yarn test <path>` (Vitest). Do not import real provider catalogs or start production schedules.
+- Follow `AGENTS.md`'s readability rules: braces on control flow, orchestration at one level of detail, comments for durable state and policy.
 
 ## Decisions this plan makes
 
-Review these first. Each is marked where it's used.
-
-1. **D1 · Visibility is derived.** No `visibility` column. `featured` when `(featured & 2) = 0`, else `listed` when `artists.listed`, else `search_only`. Storing it would duplicate the `AutoCreated` bit.
-2. **D2 · The 20-show rule applies only to artists created after the migration.** Most existing artists have 20 or more shows, so applying it to them would undo the 100-plays line. A column `auto_listing` is `false` for existing artists and `true` for new ones.
-3. **D3 · The app OTA ships before the v4 list change.** The OTA works against today's server and tomorrow's. The server's v4 list change deploys once testers have the OTA, so no tester's app marks thousands of artists deleted.
-4. **D4 · The compact page needs no server work.** `GET /api/v4/artists/{artistId}/shows` already returns every show. The app uses the compact page when `show_count < 25`.
-5. **D5 · The 100-plays rule for new artists stays unimplemented** until you accept the proposal.
+1. **D1 · Visibility is derived.** `featured` when `featured != 2`; otherwise `listed` when `artists.listed`; otherwise `search_only`. `featured != 2` matches the app's main tab, so explicitly featured artists that also carry `AutoCreated` stay featured. No stored visibility column, which would duplicate the flags.
+2. **D2 · The 20-show rule applies only to artists created after the migration.** Most existing artists have 20 or more shows, so applying it to them would undo the 100-plays line. An existing artist crossing 20 shows later stays where the listing pass put it. `auto_listing` is false for existing artists and true for new ones. The spec is amended to say so.
+3. **D3 · `in_legacy_list` defaults to true.** Every creation path that exists today, the Archive indexer and the admin create route included, keeps producing artists App Store builds can see. Phase 3 intake and the phase 6 small collections set it to false explicitly.
+4. **D4 · The narrowed v4 list sits behind a server switch.** `Catalog:V4ArtistListMode` is `complete` (today's behavior) or `browse`. The release order below flips it only after the listing pass has run and testers have the OTA.
+5. **D5 · The compact page needs no new endpoint.** `GET /api/v4/artists/{artistId}/shows` already returns every show. The app uses the compact page when `show_count < 25`.
+6. **D6 · The 100-plays rule for new artists stays unimplemented** until you accept that proposal.
 
 ## Review Focus
 
-1. **A promoted existing artist with fewer than 100 plays.** It must be listed after the listing pass, not dropped by the plays rule. Task 4's test pins this.
-2. **An artist with no shows and no sources.** The v2 and v3 `include_autocreated=true` lists exclude it today and must keep doing so. Task 3's test pins this.
-3. **More than 500 unknown artists in one response,** such as a large anniversary date. The app must split the resolve request rather than fail. Task 8's test pins this.
-4. **A favorited artist that leaves the browse list.** It must stay in favorites and stay playable, not disappear. Task 9's test pins this.
-5. **Twenty recent plays of new artists.** The v2 Recently Played feed must still return plays of legacy artists. Task 5's test pins this.
+1. **A promoted existing artist with fewer than 100 plays.** It must be listed after the listing pass. Task 3 pins this.
+2. **An artist with no shows and no sources.** The v2 and v3 `include_autocreated=true` lists exclude it today and must keep doing so. Task 4 pins this.
+3. **More than 500 unknown artists in one response,** such as a large anniversary date. The app must split the resolve request. Task 9 pins this.
+4. **A favorited artist that leaves the browse list.** It stays in favorites and stays playable. Task 10 pins this.
+5. **A busy new artist on a legacy global endpoint.** Its activity must not displace or count toward legacy results, at the endpoint's limit. Task 5 pins this.
 
 ---
 
@@ -51,209 +50,241 @@ Review these first. Each is marked where it's used.
 
 **Files:**
 - Create: `RelistenApi/Migrations/30_ArtistListing.cs`, `RelistenApi/Migrations/Sql/030_artist_listing.sql`
-- Modify: `RelistenApi/Models/Artist.cs` (add properties), `local-dev/seed` (regenerate if the seed loader checks columns)
+- Modify: `RelistenApi/Services/Catalog/CatalogBrowseModels.cs:8` (`CatalogArtist`), the SQL that fills `CatalogArtist` in `CatalogBrowseReader.cs`
 - Test: `RelistenApiTests/Services/TestArtistListingMigration.cs`
 
 **Interfaces:**
-- Produces: columns `artists.listed boolean NOT NULL DEFAULT false`, `artists.in_legacy_list boolean NOT NULL DEFAULT false`, `artists.auto_listing boolean NOT NULL DEFAULT true`; `Artist.listed`, `Artist.in_legacy_list`, `Artist.auto_listing` (bool).
+- Produces: columns `artists.listed boolean NOT NULL DEFAULT false`, `artists.in_legacy_list boolean NOT NULL DEFAULT true`, `artists.auto_listing boolean NOT NULL DEFAULT true`. `CatalogArtist.listed` (bool). The legacy `Artist` model and its v2/v3 serialization do not gain these fields.
 
-- [ ] **Step 1: Write the failing test** `ExistingArtistsJoinTheLegacyListAndOptOutOfAutomaticListing`: seed two artists on a migrated test database before migration 30, run it, then assert both have `in_legacy_list = true`, `auto_listing = false`, `listed = false`. Insert a third artist after migration and assert `in_legacy_list = false`, `auto_listing = true`.
-- [ ] **Step 2: Run** `./test-local.sh --filter TestArtistListingMigration` and expect a failure on the missing column.
-- [ ] **Step 3: Implement** migration 30 (`[Migration(30, "Artist listing levels")]`, a `SqlFileMigration`). The SQL adds the three columns with their defaults, then `UPDATE artists SET in_legacy_list = true, auto_listing = false`. (D2)
-- [ ] **Step 4: Run** the test and expect PASS.
+- [ ] **Step 1: Write the failing test** `ExistingArtistsKeepTheirListsAndOptOutOfAutomaticListing`. Use `MigrationTestDatabase.CreateBeforeAsync<ArtistListing>()`, seed two artists, migrate, and assert both have `in_legacy_list = true`, `auto_listing = false`, `listed = false`. Insert a third artist through `ArtistService.Save` and assert `in_legacy_list = true`, `auto_listing = true`. Register migration 30 as a no-op first so the test fails on behavior, not on a missing type.
+- [ ] **Step 2: Run** `./test-local.sh --filter TestArtistListingMigration` and expect FAIL.
+- [ ] **Step 3: Implement** migration 30 (`[Migration(30, "Artist listing levels")]`, a `SqlFileMigration`). The SQL adds the columns, then `UPDATE artists SET auto_listing = false`. Add `listed` to `CatalogArtist` and its select. (D2, D3)
+- [ ] **Step 4: Run** and expect PASS.
 - [ ] **Step 5: Commit** `Add artist listing columns`.
 
-### Task 2: v4 artist list returns featured and listed artists
+### Task 2: Visibility on v4 artists and the browse list mode
 
 **Files:**
-- Create: `RelistenApi/Models/ArtistVisibility.cs`
-- Modify: `RelistenApi/Services/Catalog/CatalogBrowseReader.cs:17-31`, `RelistenApi/Models/Api/V4/CatalogBrowseResources.cs:13`, `RelistenApi/Controllers/V4/CatalogBrowseController.cs:27`, the projection in `CatalogBrowseProjection`
-- Test: `RelistenApiTests/V4/TestV4ArtistContractsHttp.cs`
+- Create: `RelistenApi/Services/Catalog/ArtistVisibility.cs`
+- Modify: `RelistenApi/Services/Catalog/CatalogBrowseReader.cs:17-31`, `RelistenApi/Services/Catalog/CatalogCollectionReader.cs:370` (GraphQL artist candidates), `RelistenApi/Models/Api/V4/CatalogBrowseResources.cs:13`, `CatalogBrowseProjection`, the enum serialization alongside `CatalogEnums.cs`, `RelistenApi/appsettings.json`
+- Test: `RelistenApiTests/V4/TestV4ArtistContractsHttp.cs` (part of the `TestV4CatalogHttp` fixture), `RelistenApiTests/V4/TestV4GraphQLHttp.cs:543`
 
 **Interfaces:**
-- Consumes: Task 1's columns.
-- Produces: `enum ArtistVisibility { Featured, Listed, SearchOnly }`, serialized as `featured`, `listed`, `search_only`; `static ArtistVisibility ArtistVisibilityRules.For(int featuredFlags, bool listed)`; `ArtistResource.Visibility`.
+- Consumes: `CatalogArtist.listed`.
+- Produces: `enum ArtistVisibility { Featured, Listed, SearchOnly }` with wire values `featured`, `listed`, `search_only`, following `CatalogEnums.cs`. `static ArtistVisibility ArtistVisibilityRules.For(int featuredFlags, bool listed)`. `const string ArtistVisibilityRules.BrowseSqlPredicate = "(a.featured <> 2 OR a.listed)"`. `ArtistResource.Visibility`. Option `Catalog:V4ArtistListMode` with values `complete` (default) and `browse`.
 
-- [ ] **Step 1: Write the failing tests.**
-  - `ArtistListReturnsFeaturedAndListedArtists`: seed a non-`AutoCreated` artist, an `AutoCreated` artist with `listed = true`, and an `AutoCreated` artist with `listed = false`. `GET /api/v4/artists` returns the first two, with `visibility` `featured` and `listed`. The result is the same with `include_autocreated=true`.
-  - `SingleArtistReturnsSearchOnlyArtist`: `GET /api/v4/artists/{id}` for the third returns 200 with `visibility = "search_only"`.
-  - `ResolveReturnsSearchOnlyArtistWithVisibility`: `POST /api/v4/catalog/resolve` with that artist's ID returns it in `entities.artists` with `visibility = "search_only"`.
-- [ ] **Step 2: Run** `./test-local.sh --filter TestV4ArtistContractsHttp` and expect FAIL.
-- [ ] **Step 3: Implement.** `ReadArtists` filters `(a.featured & 2) = 0 OR a.listed`; `include_autocreated` stays accepted and has no effect. Keep the current ordering. Add `Visibility` to `ArtistResource` and set it in the projection from `ArtistVisibilityRules.For`. (D1)
-- [ ] **Step 4: Run** the tests and expect PASS. Run `TestSwaggerGeneration` too, since the resource changes.
-- [ ] **Step 5: Commit** `Return featured and listed artists from the v4 list`.
+- [ ] **Step 1: Write the failing tests.** Seed artists with flags 0, 1, 3, 2 with `listed = true`, and 2 with `listed = false`, each with a show.
+  - `ArtistVisibilityFollowsFlagsAndListing`: the five map to `featured`, `featured`, `featured`, `listed`, `search_only`.
+  - `BrowseModeReturnsFeaturedAndListedArtists`: with the mode set to `browse`, `GET /api/v4/artists` returns the first four, with or without `include_autocreated=true`.
+  - `CompleteModeKeepsTodaysList`: with the mode at its default, the list matches today's for both parameter values.
+  - `SearchOnlyArtistStillResolves`: single artist, resolve and search return the fifth with `visibility = "search_only"`.
+  - Extend the GraphQL parity test so GraphQL browse matches REST in both modes.
+- [ ] **Step 2: Run** `./test-local.sh --filter TestV4CatalogHttp` and the GraphQL test, and expect FAIL.
+- [ ] **Step 3: Implement.** Both REST `ReadArtists` and GraphQL browse candidates use `BrowseSqlPredicate` in `browse` mode and today's predicate in `complete` mode; search, single-artist and resolve reads stay unfiltered. Add `Visibility` to the projection. (D1, D4)
+- [ ] **Step 4: Run** and expect PASS. Run `TestSwaggerGeneration`.
+- [ ] **Step 5: Commit** `Add artist visibility and a browse mode for the v4 list`.
 
-Deploy only after the app OTA (Task 8–11) is out. (D3)
-
-### Task 3: v2 and v3 artist lists respect the legacy list
-
-**Files:**
-- Modify: `RelistenApi/Services/Data/ArtistService.cs:47-65`
-- Test: `RelistenApiTests/Controllers/TestArtistsController.cs` (create)
-
-**Interfaces:**
-- Consumes: `artists.in_legacy_list`.
-
-- [ ] **Step 1: Write the failing test** `IncludeAutoCreatedListLeavesOutArtistsOutsideTheLegacyList`. Seed artist A with a show and `in_legacy_list = true`, artist B with a show and `in_legacy_list = false`, and artist C with `in_legacy_list = true` but no shows or sources. `GET /api/v3/artists?include_autocreated=true` returns A only. `GET /api/v3/artists` (default) returns the same set as before the change for non-`AutoCreated` artists. `GET /api/v3/artists/{B.slug}` still returns B.
-- [ ] **Step 2: Run** `./test-local.sh --filter TestArtistsController` and expect FAIL.
-- [ ] **Step 3: Implement.** Add `AND a.in_legacy_list` to both list branches in `AllWithCounts` and keep the existing count predicate. The ID/slug branch stays unfiltered.
-- [ ] **Step 4: Run** and expect PASS.
-- [ ] **Step 5: Commit** `Limit v2 and v3 artist lists to legacy artists`.
-
-### Task 4: The listing pass
+### Task 3: The listing pass
 
 **Files:**
 - Create: `RelistenApi/Migrations/31_ArtistListingPass.cs`, `RelistenApi/Migrations/Sql/031_artist_listing_pass.sql`
 - Test: `RelistenApiTests/Services/TestArtistListingMigration.cs`
 
 **Interfaces:**
-- Consumes: Task 1's columns, `artist_popularity.plays_1y`.
+- Consumes: Task 1's columns; `artist_popularity.plays_1y` (`RelistenApi/Migrations/Sql/017_popularity.sql:4`).
 
-- [ ] **Step 0: Get the promotion list approved.** Alec reviews the "Promote" and "Check" rows for existing artists in `docs/design/2026-12-03-artist-promotion-sheet.md`. The approved slugs go into the SQL file as a literal array. This step blocks the rest of the task.
-- [ ] **Step 1: Write the failing test** `ListingPassListsPopularAndPromotedArtists`. Seed `AutoCreated` artists with `plays_1y` of 150, 99 and 40, the last one promoted by slug. After migration 31, `listed` is `true`, `false`, `true` respectively. A non-`AutoCreated` artist with 0 plays keeps `listed = false` and is still featured.
+- [ ] **Step 0: Get the promotion list approved.** Alec reviews the "Promote" and "Check" rows for existing artists in `docs/design/2026-12-03-artist-promotion-sheet.md`. The approved slugs go into the SQL file as a literal array. Check that `artist_popularity` was refreshed within the last day before deploying. This step blocks the rest of the task.
+- [ ] **Step 1: Write the failing test** `ListingPassListsPopularAndPromotedArtists`. Use `CreateBeforeAsync<ArtistListingPass>()`. Seed artists with flags 2 and `plays_1y` of 150, 99, 40 (promoted by slug), and one with no popularity row; one artist with flags 2 created after migration 30 (`auto_listing = true`) with 150 plays. After migration 31, `listed` is `true`, `false`, `true`, `false`, `false`.
 - [ ] **Step 2: Run** and expect FAIL.
-- [ ] **Step 3: Implement** migration 31: `UPDATE artists a SET listed = true WHERE (a.featured & 2) <> 0 AND (EXISTS (SELECT 1 FROM artist_popularity p WHERE p.uuid = a.uuid AND p.plays_1y >= 100) OR a.slug = ANY(<approved slugs>))`. Record the before and after counts in the migration log.
-- [ ] **Step 4: Run** and expect PASS. On the production replica, run the same predicate as a `SELECT count(*)` and compare it with the design's estimate of about 941 existing artists plus promotions.
+- [ ] **Step 3: Implement** migration 31: `UPDATE artists a SET listed = true WHERE NOT a.auto_listing AND a.featured = 2 AND (EXISTS (SELECT 1 FROM artist_popularity p WHERE p.uuid = a.uuid AND p.plays_1y >= 100) OR a.slug = ANY(<approved slugs>))`. Log the number of rows changed.
+- [ ] **Step 4: Run** and expect PASS. On the production replica, run the same predicate as `SELECT count(*)` and compare it with the design's estimate of about 941 plus promotions.
 - [ ] **Step 5: Commit** `Run the one-time artist listing pass`.
+
+### Task 4: v2 and v3 artist lists respect the legacy list
+
+**Files:**
+- Modify: `RelistenApi/Services/Data/ArtistService.cs:47-65`
+- Test: `RelistenApiTests/Controllers/TestArtistsController.cs` (create)
+
+- [ ] **Step 1: Write the failing test** `ArtistListsLeaveOutArtistsOutsideTheLegacyList`. Seed artist A (flags 2, a show, legacy), B (flags 2, a show, `in_legacy_list = false`), C (flags 2, legacy, no shows or sources), D (flags 0, `in_legacy_list = false`). `GET /api/v3/artists?include_autocreated=true` and `/api/v2/artists?include_autocreated=true` return A only. `GET /api/v3/artists` returns neither B nor D. `GET /api/v3/artists/{B.slug}` still returns B.
+- [ ] **Step 2: Run** `./test-local.sh --filter TestArtistsController` and expect FAIL.
+- [ ] **Step 3: Implement.** Add `AND a.in_legacy_list` to both list branches in `AllWithCounts`, keeping the existing count predicate. The ID/slug branch stays unfiltered.
+- [ ] **Step 4: Run** and expect PASS.
+- [ ] **Step 5: Commit** `Limit v2 and v3 artist lists to legacy artists`.
 
 ### Task 5: v2 and v3 global endpoints respect the legacy list
 
 **Files:**
-- Modify: `RelistenApi/Services/Data/ShowService.cs:142` (`ShowsForCriteriaWithArtists`), its callers in `RelistenApi/Controllers/ShowsController.cs:33-90` and `RelistenApi/Controllers/RecentController.cs:67-110`; `RelistenApi/Services/Data/SourceTrackPlayService.cs:98` and `RelistenApi/Controllers/LiveController.cs:105`; `RelistenApi/Services/Data/SearchService.cs:13`; the SQL behind `PopularityService.GetPopularArtists`, `GetTrendingArtists`, `GetPopularShows`, `GetTrendingShows`, `GetPopularYears`, `GetTrendingYears` and the `v3/shows/popular-trending` and `v3/shows/momentum` handlers in `RelistenApi/Controllers/PopularityController.cs`
+- Create: `RelistenApi/Services/Data/LegacyArtistScope.cs`
+- Modify: `RelistenApi/Services/Data/ShowService.cs:142` and its global callers in `ShowsController.cs:33-90` (today, on-date, recently performed, recently updated) and `RecentController.cs:67` and `:86` (both recently-added routes); `SourceTrackPlayService.cs:98` and `:188` with `LiveController.cs:105` and `LiveSummaryService.cs:43`; `SearchService.cs:13`; the queries behind `PopularityService` popular and trending artists, shows and years, and the `v3/shows/popular-trending` and `v3/shows/momentum` handlers; the Redis keys in `PopularityService.cs:350` and `PopularityCacheService.cs:69`
 - Test: `RelistenApiTests/Controllers/TestLegacyGlobalEndpoints.cs` (create)
 
 **Interfaces:**
-- Produces: `static class LegacyArtistScope { public const string Predicate = "a.in_legacy_list"; }` in `RelistenApi/Services/Data/LegacyArtistScope.cs`, for SQL that aliases artists as `a`. `ShowsForCriteriaWithArtists(string where, object? parms, int? limit = null, string? orderBy = null, bool legacyArtistsOnly = false)`. `PlayedTracksSince(..., bool legacyArtistsOnly = false)`.
+- Produces: `static class LegacyArtistScope { public const string Predicate = "a.in_legacy_list"; }` for SQL that aliases artists as `a`. `ShowsForCriteriaWithArtists(string where, object? parms, int? limit = null, string? orderBy = null, bool legacyArtistsOnly = false)`. `PlayedTracksSince(..., bool legacyArtistsOnly = false)`. A `legacyArtistsOnly` parameter on the live summary aggregation.
 
-- [ ] **Step 1: Write the failing tests.** Seed legacy artist L and non-legacy artist N, each with a show today, a recent source, plays and a searchable name.
-  - `TodayAndOnDateLeaveOutNonLegacyArtists`: `/api/v2/shows/today` and `/api/v2/shows/on-date` return L's show only.
-  - `RecentEndpointsLeaveOutNonLegacyArtists`: the recently performed, updated and added routes return L only.
-  - `RecentlyPlayedFiltersBeforeItsLimit`: record 25 plays of N's tracks after 1 play of L's. `/api/v2/live/history` returns L's play.
-  - `SearchLeavesOutNonLegacyArtistsAndTheirChildren`: `/api/v3/search?q=<shared term>` returns no artist, show, source or venue result belonging only to N.
-  - `PopularityListsLeaveOutNonLegacyArtists`: each popular and trending route returns no entry for N.
-  - `ArtistScopedRoutesStillServeNonLegacyArtists`: `/api/v2/artists/{N.slug}/shows/today` still works.
+Fixtures must make the non-legacy result the one that would win: seed legacy artist L and non-legacy artist N so that N ranks first on every endpoint, and call each with `limit=1` where the route accepts it.
+
+- [ ] **Step 1: Write the failing tests.**
+  - `DateRoutesLeaveOutNonLegacyArtists`: shows today and on a date, with the derived source-information rows the queries join, return L's show only.
+  - `RecentRoutesLeaveOutNonLegacyArtists`: both recently-added URLs, recently performed and recently updated return L only.
+  - `RecentlyPlayedFiltersBeforeItsLimit`: 25 plays of N after 1 play of L; `/api/v2/live/history` returns L's play.
+  - `LiveSummaryIgnoresNonLegacyActivity`: heavy N activity changes neither the ranked shows and artists nor the totals of `/api/v3/live/summary`.
+  - `SearchLeavesOutNonLegacyResultsOfEveryKind`: N's artist, show, source, song, tour and venue results all match the query and outrank L's; none appear.
+  - `PopularityListsLeaveOutNonLegacyArtists`: each popular and trending route, called with a cold cache and again warm, returns no entry for N.
+  - `ArtistScopedRoutesStillServeNonLegacyArtists`: `/api/v2/artists/{N.slug}/shows/today` and artist-scoped search still work.
 - [ ] **Step 2: Run** `./test-local.sh --filter TestLegacyGlobalEndpoints` and expect FAIL.
-- [ ] **Step 3: Implement.** Pass `legacyArtistsOnly: true` from each global route. Apply the predicate in the SQL `WHERE`, before `LIMIT`. For popularity lists cached in Redis, apply it in the query that builds the list and change the cache key prefix so old entries expire.
-- [ ] **Step 4: Run** and expect PASS. Run the existing `Search`, `Live` and `Popularity` test folders to catch regressions.
+- [ ] **Step 3: Implement.** Pass `legacyArtistsOnly: true` from each global v2/v3 route and apply the predicate before aggregation and `LIMIT`. Version the Redis key prefixes of the legacy popularity and live-summary caches so readers and refresh jobs share the new keys, and give the new keys a TTL. v4 reads and the v4 live cursor keep their current population.
+- [ ] **Step 4: Run** and expect PASS. Run the `Search`, `Live` and `Popularity` test folders.
 - [ ] **Step 5: Commit** `Limit v2 and v3 global endpoints to legacy artists`.
 
-### Task 6: Automatic listing and legacy admission for new artists
+### Task 6: Automatic listing at 20 shows
 
 **Files:**
 - Create: `RelistenApi/Services/Data/ArtistListing.cs`
-- Modify: the per-artist rebuild in `RelistenApi/Services/Data/CatalogRebuildService.cs`; `RelistenApi/Services/Indexing/ArchiveOrgArtistIndexer.cs` (artist creation)
+- Modify: the per-artist rebuild in `RelistenApi/Services/Data/CatalogRebuildService.cs`, after its commit (`:598`)
 - Test: `RelistenApiTests/Services/TestArtistListing.cs`
 
 **Interfaces:**
-- Produces: `Task ArtistListing.ApplyAutomaticListing(IDbConnection connection, int artistId, IDbTransaction? transaction = null)`. Sets `listed = true, in_legacy_list = true` when `auto_listing AND NOT listed AND (featured & 2) <> 0 AND show_count >= 20`. Constant `ArtistListing.ShowsToList = 20`.
+- Produces: `Task<bool> ArtistListing.ApplyAutomaticListing(IDbConnection connection, int artistId)`. It counts the artist's shows in `shows` and sets `listed = true` when `auto_listing AND NOT listed AND featured = 2 AND show_count >= ArtistListing.ShowsToList`. `const int ShowsToList = 20`. Returns whether it changed the artist.
 
-- [ ] **Step 1: Write the failing tests.**
-  - `NewArtistIsListedAtTwentyShows`: an artist with `auto_listing = true` and 19 shows stays unlisted after rebuild; at 20 shows it becomes listed and joins the legacy list.
+- [ ] **Step 1: Write the failing tests.** Seed shows with playable sources, because the rebuild deletes shows without them.
+  - `NewArtistIsListedAtTwentyShows`: an `auto_listing` artist stays unlisted after a rebuild at 19 shows and is listed after a rebuild at 20.
   - `ExistingArtistIsNeverListedByShowCount`: an artist with `auto_listing = false` and 300 shows stays unlisted. (D2)
-  - `IndexerAdmitsNewArchiveArtistsToTheLegacyList`: an artist the Archive indexer creates from a collection with 5 items has `in_legacy_list = true`.
 - [ ] **Step 2: Run** `./test-local.sh --filter TestArtistListing` and expect FAIL.
-- [ ] **Step 3: Implement.** Call `ApplyAutomaticListing` at the end of the per-artist rebuild, inside its transaction. The indexer sets `in_legacy_list = true` when it creates an artist, because its floor is still 5 items. Phase 6 changes this to a per-run check of the collection's item count.
+- [ ] **Step 3: Implement.** Call `ApplyAutomaticListing` after the rebuild commits, so it counts the shows that survived.
 - [ ] **Step 4: Run** and expect PASS.
 - [ ] **Step 5: Commit** `List new artists at twenty shows`.
 
 ### Task 7: Phish.net enriches phish.in sources only
 
 **Files:**
-- Modify: `RelistenApi/Services/Data/SourceService.cs` (add two methods near `:272` and `:293`), `RelistenApi/Services/Importers/PhishNetImporter.cs:63`, `RelistenApi/Services/Importers/PhishNetImporter.Ingestion.cs:28`
+- Modify: `RelistenApi/Services/Data/SourceService.cs` (near `:272` and `:293`), `PhishNetImporter.cs:63`, `PhishNetImporter.Ingestion.cs:28`, `RelistenApiTests/Ingestion/ProviderFixtures.cs:46`, `RelistenApiTests/Ingestion/TestIngestionPersistence.cs:1132`
 - Test: `RelistenApiTests/Ingestion/TestIngestionPersistence.cs`
 
 **Interfaces:**
-- Produces: `Task<IEnumerable<Source>> SourceService.AllForArtistWithLink(Artist artist, int upstreamSourceId)` and `AllForArtistWithLinkFromPrimary(Artist artist, int upstreamSourceId)`. Both select the artist's sources with `EXISTS (SELECT 1 FROM links l WHERE l.source_id = s.id AND l.upstream_source_id = @upstreamSourceId)`. A constant `UpstreamSourceIds.PhishIn = 3`, if no constant exists already.
+- Produces: `SourceService.AllForArtistWithLinkFrom(Artist artist, string providerName)` and `AllForArtistWithLinkFromPrimary(Artist artist, string providerName)`, selecting the artist's sources with a link whose `upstream_sources.name` equals the provider name. Phish.net calls them with `"phish.in"`. Selecting by name matters because the test fixtures number providers differently from production, where phish.in is 3.
 
-- [ ] **Step 1: Write the failing test** `PhishNetLeavesArchiveSourcesUntouched`. Give Phish a phish.in source and an Archive source with only an archive.org link (`upstream_source_id = 1`) on the same date. The Archive source has `avg_rating = 4.2`, 3 reviews and a description. Run a full Phish.net refresh through the Temporal path with synthetic Phish.net responses. The Archive source's rating, review count, reviews and description are unchanged, and the phish.in source has the Phish.net rating. Add a second case for the legacy `ImportDataForArtist` path.
-- [ ] **Step 2: Run** `./test-local.sh --filter PhishNetLeavesArchiveSourcesUntouched` and expect FAIL: today's code overwrites the Archive source.
-- [ ] **Step 3: Implement** the two methods and use them with `UpstreamSourceIds.PhishIn` in both Phish.net paths.
-- [ ] **Step 4: Run** and expect PASS. Run the other Phish.net tests in `TestIngestionPersistence` and `TestIngestionHttp`.
+- [ ] **Step 1: Write the failing test** `PhishNetLeavesArchiveSourcesUntouched`, run through both the Temporal path and the legacy `ImportDataForArtist`. Phish has a phish.in source and an Archive source with only an archive.org link on the same date; the Archive source has `avg_rating = 4.2`, 3 review rows and a description. After a full Phish.net refresh with synthetic responses, the phish.in source has the Phish.net rating and reviews, and the Archive source's columns and review rows are identical to before.
+- [ ] **Step 2: Run** `./test-local.sh --filter PhishNetLeavesArchiveSourcesUntouched` and expect FAIL.
+- [ ] **Step 3: Implement** both methods and use them in both Phish.net paths. Retag the existing positive enrichment fixtures, which enrich an Archive recording, with a phish.in link.
+- [ ] **Step 4: Run** and expect PASS, then the rest of `TestIngestionPersistence` and `TestIngestionHttp`.
 - [ ] **Step 5: Commit** `Scope Phish.net enrichment to phish.in sources`.
+
+Before the first Phish tape publishes in phase 4, let any open Phish.net workflow finish, because its recorded selection predates this change.
 
 ## Part A · App OTA (`../relisten-mobile`)
 
-These tasks ship together as one OTA, before Task 2 deploys. They work against the current server as well.
+Tasks 8–12 ship together as one OTA. Every one works against the server as it is today.
 
-### Task 8: Batch unknown artists through resolve
+### Task 8: Phish.in first
 
 **Files:**
-- Modify: `relisten/realm/models/artist_repo.ts:74` (`ensureCatalogArtist`), `relisten/realm/models/shows/show_with_venues_behavior.ts:26`, `relisten/realm/models/shows/venue_shows_repo.ts:129`, `relisten/pages/explore/use_live_listeners.ts:129`, `relisten/realm/resolver_artists.ts:28`, `relisten/realm/models/artist_repo.ts:192` (UUID `useArtist`), and the single-ID callers in `song_repo.ts`, `tour_repo.ts`, `venue_repo.ts`, `year_repo.ts`, `show_repo.ts`, `song_shows_repo.ts`, `tour_shows_repo.ts`, `relisten/search/use_open_search_result.ts`
+- Modify: `relisten/realm/models/show_repo.ts:35` (initial source ordering)
+- Test: `relisten/realm/models/show_repo.test.ts` (create)
+
+**Interfaces:**
+- Consumes: `links[].provider` on v4 sources (`RelistenApi/Models/Api/V4/CatalogResources.cs:140`), stored on Realm sources by `catalog_apply.ts:771`.
+
+- [ ] **Step 1: Write the failing tests** through the resource-to-Realm mapping. A Phish show with a higher-rated Archive source and a phish.in source sorts the phish.in source first. A favorited or downloaded Archive source still wins, matching the existing priority.
+- [ ] **Step 2: Run** `yarn test relisten/realm/models/show_repo.test.ts` and expect FAIL.
+- [ ] **Step 3: Implement:** after favorites and downloads, a source with a link whose `provider === 'phish.in'` ranks first.
+- [ ] **Step 4: Run** and expect PASS. On the simulator, open a multi-source Phish show through the initial-source route and the picker.
+- [ ] **Step 5: Commit** `Sort the phish.in source first`.
+
+### Task 9: Fetch unknown artists in batches
+
+**Files:**
+- Modify: `relisten/realm/models/artist_repo.ts:74` (`ensureCatalogArtist`) and `:192` (UUID `useArtist`), `relisten/realm/models/shows/show_with_venues_behavior.ts:26`, `relisten/realm/models/shows/venue_shows_repo.ts:129`, `relisten/pages/explore/use_live_listeners.ts:129`, `relisten/realm/resolver_artists.ts:28`, and the single-ID callers in `song_repo.ts`, `tour_repo.ts`, `venue_repo.ts`, `year_repo.ts`, `show_repo.ts`, `song_shows_repo.ts`, `tour_shows_repo.ts`, `relisten/search/use_open_search_result.ts`
 - Test: `relisten/realm/models/artist_repo.test.ts` (create)
 
 **Interfaces:**
-- Produces: `ensureCatalogArtists(realm: Realm, api: RelistenApiClient, artistUuids: Iterable<string>): Promise<void>`. It skips stored, non-deleted artists, deduplicates, splits into requests of at most 500 references and under 128 KiB, posts each to `/catalog/resolve` with `kind: 'artist'`, and applies the returned `entities.artists`. It marks an artist answered `unavailable` as deleted. `ensureCatalogArtist(realm, api, uuid)` becomes a one-element call of it and throws only when the artist is still missing afterwards.
+- Produces:
+  ```ts
+  type ArtistFetchOutcome = 'stored' | 'fetched' | 'unavailable' | 'failed';
+  function ensureCatalogArtists(
+    realm: Realm, api: RelistenApiClient, artistUuids: Iterable<string>,
+    options?: { refetch?: boolean }
+  ): Promise<Map<string, ArtistFetchOutcome>>;
+  ```
+  It deduplicates, skips stored active artists unless `refetch`, splits requests at 500 references and under 128 KiB, posts each to `/catalog/resolve`, and applies `entities.artists` through the existing resolution validation. An `unavailable` answer marks the artist deleted. A transport or parse failure marks the batch's IDs `failed` and changes nothing. `ensureCatalogArtist(realm, api, uuid)` throws unless the outcome is `stored` or `fetched`.
 
 - [ ] **Step 1: Write the failing tests.**
-  - `fetches only missing artists in one request`: three UUIDs, one stored. One resolve request carries the other two.
-  - `splits more than 500 artists`: 1,201 UUIDs produce 3 requests, none over 500 references.
-  - `marks unavailable artists deleted`: a resolve answer of `unavailable` sets `deletedAt`.
-  - `does not refetch the artist list`: no call to the artist list endpoint.
-- [ ] **Step 2: Run** `yarn jest relisten/realm/models/artist_repo.test.ts` and expect FAIL.
-- [ ] **Step 3: Implement** `ensureCatalogArtists`. Replace the per-artist `Promise.all` in `show_with_venues_behavior.ts` with one call carrying every artist ID in the response. Do the same in venue pages, Live listeners and resolver parent hydration. Single-ID callers keep `ensureCatalogArtist`.
-- [ ] **Step 4: Run** the test file and the existing `catalog_resolution`, `favorite_metadata_hydrator` and `catalog_apply` tests. Expect PASS.
+  - `fetches only missing artists in one request`.
+  - `splits 1,201 artists into three requests`.
+  - `marks unavailable artists deleted and reports them`.
+  - `a transport failure deletes nothing`.
+  - `a show feed keeps its other shows when one owner is unavailable`: a Today in History response with shows by artists X and Y, where Y is unavailable, stores X's show and drops Y's.
+- [ ] **Step 2: Run** `yarn test relisten/realm/models/artist_repo.test.ts` and expect FAIL.
+- [ ] **Step 3: Implement.** Feed callers pass every artist in the response at once and apply only the shows whose artist came back `stored` or `fetched`. Venue pages, Live listeners and resolver parent hydration do the same. Single-entity callers keep `ensureCatalogArtist`.
+- [ ] **Step 4: Run** the file and the existing `catalog_resolution`, `favorite_metadata_hydrator` and `catalog_apply` tests. Expect PASS.
 - [ ] **Step 5: Commit** `Fetch unknown artists in batches through resolve`.
 
-### Task 9: Browse membership replaces list-based deletion
+### Task 10: Browse membership replaces list-based deletion
 
 **Files:**
-- Modify: `relisten/realm/catalog_apply.ts:805` (`applyArtistList`, `reconcileExactMembership` use for artists), `relisten/realm/models/artist_repo.ts`, `relisten/carplay/artists.ts:43`, the random-show pool, `relisten/pages/legacy_migration.tsx:345`
-- Create: a Realm object `ArtistBrowseMembership { artistUuid: string; position: number }` in `relisten/realm/models/artist_browse_membership.ts`, registered in the schema
+- Create: Realm object `ArtistBrowseMembership { artistUuid: string; position: number }` in `relisten/realm/models/artist_browse_membership.ts`, registered with a schema migration in `relisten/realm/schema.ts:93`
+- Modify: `relisten/realm/catalog_apply.ts:805`, `relisten/realm/models/artist_repo.ts`, `relisten/carplay/artists.ts:43` and `:577`, `relisten/pages/explore/random_show_menu.tsx:31`, `relisten/pages/legacy_migration.tsx:345`
 - Test: `relisten/realm/catalog_apply.test.ts`
 
 **Interfaces:**
-- Produces: `applyArtistList(realm, resources)` upserts artists and replaces `ArtistBrowseMembership` rows; it never sets `deletedAt` on artists. `browseArtists(realm): Realm.Results<Artist>` for All Artists, CarPlay and the random-show pool.
+- Produces: `applyArtistList(realm, resources)` upserts artists and replaces the membership rows; it never sets `deletedAt` on artists. `browseArtists(realm): Realm.Results<Artist>` returns members in order, and falls back to today's query (non-deleted artists) while the membership is empty, so an upgraded device shows All Artists before its first list fetch.
 
 - [ ] **Step 1: Write the failing tests.**
-  - `artist missing from the list is not deleted`: store artists A and B, apply a list with A only. B has `deletedAt == null` and is absent from `browseArtists`.
-  - `favorited artist leaves browse but stays in favorites`: B is a favorite. After the list without B, the favorites query still returns B.
-  - `artist returning to the list rejoins browse`.
-- [ ] **Step 2: Run** `yarn jest relisten/realm/catalog_apply.test.ts` and expect FAIL.
-- [ ] **Step 3: Implement.** Stop calling `reconcileExactMembership` for artists. Point All Artists, CarPlay browse and the random-show pool at `browseArtists`. The legacy favorites migration looks artists up by ID, fetching missing ones through `ensureCatalogArtists`.
+  - `artist missing from the list is not deleted`.
+  - `favorited artist leaves browse but stays in favorites`.
+  - `upgraded device with no membership shows its stored artists`.
+  - `CarPlay browse shows a listed AutoCreated artist`.
+- [ ] **Step 2: Run** `yarn test relisten/realm/catalog_apply.test.ts` and expect FAIL.
+- [ ] **Step 3: Implement.** Stop reconciling artist membership by deletion. All Artists, CarPlay browse (dropping its second `AutoCreated` filter for listed artists) and Random by Any Artist read `browseArtists`. Random by Favorite keeps reading favorites from stored artists. The legacy favorites migration looks artists up by ID through `ensureCatalogArtists`.
 - [ ] **Step 4: Run** the catalog tests and expect PASS.
 - [ ] **Step 5: Commit** `Keep artists that leave the browse list`.
 
-### Task 10: Slug links and stored-artist revalidation
+### Task 11: Slug links and revalidation of saved artists
 
 **Files:**
-- Modify: `relisten/api/catalog/resolve.ts:21-28` (allow `scheme: 'legacy_slug'` for `kind: 'artist'`) and its validator; `relisten/realm/models/artist_repo.ts:246` (`useArtistBySlug`); `app/web/[artistSlug]/[year]/[month]/[day]/[trackSlug]/index.tsx:21`; the artist-list refresh schedule
-- Test: `relisten/api/catalog/resolve.test.ts`, `relisten/realm/models/artist_repo.test.ts`
+- Modify: `relisten/api/catalog/resolve.ts:21-28` request and response types, `relisten/realm/catalog_resolution.ts:95` (validator), `relisten/realm/models/artist_repo.ts:246` (`useArtistBySlug`), `app/web/[artistSlug]/[year]/[month]/[day]/[trackSlug]/index.tsx:21`
+- Test: `relisten/realm/catalog_resolution.test.ts`, `relisten/realm/models/artist_repo.test.ts`
 
 **Interfaces:**
-- Consumes: `ensureCatalogArtists` (Task 8).
-- Produces: `ensureCatalogArtistBySlug(realm, api, slug): Promise<Artist | null>`; `revalidateStoredArtists(realm, api): Promise<void>`, which sends every stored, non-deleted artist outside `browseArtists` through `ensureCatalogArtists` with a refetch flag.
+- Consumes: `ensureCatalogArtists` (Task 9).
+- Produces: `ensureCatalogArtistBySlug(realm, api, slug): Promise<Artist | null>`. `revalidateSavedArtists(realm, api): Promise<void>`: at most once a day, it refetches favorited artists and artists with downloads that aren't in the browse membership, at most 500 per run.
 
 - [ ] **Step 1: Write the failing tests.**
-  - `resolves an artist by legacy slug`: the request carries `scheme: 'legacy_slug'`, and the returned artist is stored.
-  - `revalidation deletes a merged-away favorite`: a stored favorite outside browse comes back `unavailable` and gets `deletedAt`; its downloaded tracks stay playable.
-- [ ] **Step 2: Run** the two test files and expect FAIL.
-- [ ] **Step 3: Implement.** Widen the resolve request type and validator. Use the slug path in `useArtistBySlug` and the web track route. Run `revalidateStoredArtists` after each successful artist-list refresh.
-- [ ] **Step 4: Run** and expect PASS.
-- [ ] **Step 5: Commit** `Open artist links by slug and revalidate stored artists`.
+  - `resolves an artist by legacy slug`: the request carries `scheme: 'legacy_slug'`; the response's echoed scheme matches; the artist is stored.
+  - `revalidation deletes a merged-away favorite and keeps its downloads playable`.
+  - `revalidation runs at most once a day`.
+- [ ] **Step 2: Run** both files and expect FAIL.
+- [ ] **Step 3: Implement.** Widen the request and response types and the validator. Use the slug path in `useArtistBySlug` and the web track route. Schedule `revalidateSavedArtists` after a successful artist-list refresh.
+- [ ] **Step 4: Run** and expect PASS. Open a cold slug link on the simulator against the production server, which already supports it.
+- [ ] **Step 5: Commit** `Open artist links by slug and revalidate saved artists`.
 
-### Task 11: phish.in first, and the compact artist page
+### Task 12: The compact artist page
 
 **Files:**
-- Modify: `relisten/realm/models/show_repo.ts:35` (initial source ordering); the artist page route that chooses between the year list and the compact page
-- Create: `relisten/pages/artist/compact_artist_page.tsx`
-- Test: `relisten/realm/models/show_repo.test.ts`
+- Create: `relisten/pages/artist/compact_artist_page.tsx`, a client method `artistShows(artistId)` in `relisten/api/client.ts:84` with its Realm apply path
+- Modify: the artist page route that chooses between the year list and the compact page
+- Test: `relisten/pages/artist/compact_artist_page.test.tsx`
 
 **Interfaces:**
-- Consumes: `SourceResource.links[].upstreamSourceId` from v4 (`RelistenApi/Models/Api/V4/CatalogResources.cs:78`); `GET /api/v4/artists/{artistId}/shows`.
-- Produces: `COMPACT_ARTIST_PAGE_MAX_SHOWS = 25`. (D4)
+- Consumes: `GET /api/v4/artists/{artistId}/shows`.
+- Produces: `COMPACT_ARTIST_PAGE_MAX_SHOWS = 25`. (D5)
 
-- [ ] **Step 1: Write the failing test** `phish.in source sorts first`: a Phish show with an Archive source rated higher and a phish.in source. The phish.in source sorts first. A favorited Archive source still wins, matching the existing favorite rule.
-- [ ] **Step 2: Run** `yarn jest relisten/realm/models/show_repo.test.ts` and expect FAIL.
-- [ ] **Step 3: Implement** the ordering rule: a source with a phish.in link (`upstreamSourceId === 3`) ranks before other sources after favorites. Build the compact page as one screen of shows grouped by year, used when the artist's `showCount < COMPACT_ARTIST_PAGE_MAX_SHOWS`.
-- [ ] **Step 4: Run** and expect PASS. Check the compact page on the simulator with an artist under 25 shows.
-- [ ] **Step 5: Commit** `Put phish.in first and add the compact artist page`.
+- [ ] **Step 1: Write the failing tests:** an artist with 24 shows opens the compact page with shows grouped by year; one with 25 opens the year list.
+- [ ] **Step 2: Run** and expect FAIL.
+- [ ] **Step 3: Implement** the client method, its Realm apply path and the page.
+- [ ] **Step 4: Run** and expect PASS. On the simulator, open a small artist cold and play a show.
+- [ ] **Step 5: Commit** `Add the compact artist page`.
 
 ## Part A · Release order
 
-1. Tasks 1, 3, 5, 6 and 7 deploy as soon as they pass. They change nothing for App Store builds, because every existing artist is in the legacy list.
-2. Tasks 8–11 ship as one OTA to TestFlight.
-3. Task 2 deploys once testers have the OTA. Then Task 4 runs.
-4. The v4 TestFlight build can go to the App Store after step 3.
+Each step is a separate deploy.
+
+1. **Server: Tasks 1, 4, 5, 6, 7.** Every artist is still in the legacy list and `Catalog:V4ArtistListMode` is `complete`, so neither App Store builds nor testers see a change.
+2. **Server: Task 2** with the mode still `complete`. Testers see a new `visibility` field and nothing else.
+3. **Server: Task 3,** once its promotion list is approved. Check the listed count on the replica.
+4. **App: Tasks 8–12** as one OTA to TestFlight.
+5. **Server: set `Catalog:V4ArtistListMode` to `browse`** once testers have the OTA. A tester still on the old bundle loses artists from their All Artists list until they update, which is accepted for the beta. Setting the mode back to `complete` reverses it.
+6. **App Store:** submit the v4 build containing the OTA's bundle.
 
 ## Part B · Later phases
 
@@ -262,8 +293,8 @@ Each phase gets its own plan when it starts.
 | Phase | Builds | Blocked on |
 |---|---|---|
 | 2. Aadam collection from existing recordings | The collection resource and its v4 read; the collection with the 437 uniquely matched recordings | Part A |
-| 3. Intake and label review | Capture, resolver, artist-assignment review items in `norm`, the admin review queue, the first label pass, the move and merge workflow, publication receipts, the one-publication-per-Archive-item check, the rule that intake never publishes to an artist with an Archive collection link | Part A; a design pass on the `norm` subject type and evidence scope |
-| 4. Taper's Section publication | Batched publication with rebuilds coalesced per artist | Your permission decision; search ranking by level; Task 7; the popularity refresh's skip rule |
+| 3. Intake and label review | Capture; the resolver; artist-assignment review items in `norm` with evidence scope; the admin queue; the first label pass; the move and merge workflow; publication receipts and pending rebuild and reindex records; the one-publication-per-Archive-item check; the rule that intake never publishes to an artist with an Archive collection link; intake-created artists with `in_legacy_list = false`; manual promotion requiring 5 shows | Part A; a design pass on the `norm` subject type |
+| 4. Taper's Section publication | Batched publication with rebuilds and reindexes coalesced per artist | Your permission decision; search ranking by level, tested against `/v1/search`; Task 7 and a drained Phish.net run; the popularity refresh's skip rule |
 | 5. Aadam's remaining recordings | Publication through phase 3's path | Phase 4 |
-| 6. Small Live Music Archive collections | Floor from 5 to 1, bounded discovery pages, per-run legacy admission at 5 items | Phase 4's job timings |
+| 6. Small Live Music Archive collections | Floor from 5 to 1, bounded discovery pages, new collections under 5 items created with `in_legacy_list = false` and admitted per run once they reach 5 | Phase 4's job timings |
 | 7. App pages | The Aadam page and family pages | Phases 2 and 5 |

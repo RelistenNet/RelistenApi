@@ -42,12 +42,12 @@ The counts come from running these rules over the production catalog and the Oct
 
 **Fields.** Two fields carry this, because App Store builds and the new app read different lists.
 
-- `visibility` holds featured, listed or search only. It drives the v4 list and search ranking. The featured level mirrors today's flags: an artist without `AutoCreated` is featured.
+- `visibility` holds featured, listed or search only. It drives the v4 list and search ranking. The featured level mirrors the app's main tab: every artist whose flags aren't exactly `AutoCreated` is featured, including artists flagged both `Featured` and `AutoCreated`.
 - `in_legacy_list` marks the artists App Store builds may see. It is true for every artist that exists when the migration runs. It becomes true when an artist is first listed or featured, and when a Live Music Archive collection reaches 5 items, matching today's discovery floor. The discovery run checks that threshold every time, so a collection that grows from 4 items to 5 is included. The flag never becomes false. The v2 and v3 artist lists keep their current filters and also require this flag.
 
 Existing artists below 100 plays leave the v4 list but stay in the legacy list. JGB shows how visible an `AutoCreated` artist already is. It came from the Live Music Archive's `JGB` collection through the Archive artist indexer, so it is absent from the main tab. It is still on the All Artists screen and in every API response. It has 377 shows and 2,503 plays in the last year, so it stays listed.
 
-**Becoming listed.** After the listing pass, a search-only artist is listed when it reaches 20 shows or is promoted by hand. **Proposal:** it is also listed when it reaches 100 plays in a year, so an artist people find through search can earn its place. Promotion happens in two places:
+**Becoming listed.** After the listing pass, an artist created by this project or later is listed when it reaches 20 shows, and any artist can be promoted by hand. Existing artists aren't listed by show count, because most of them have 20 or more shows and the rule would undo the 100-plays line. **Proposal:** it is also listed when it reaches 100 plays in a year, so an artist people find through search can earn its place. Promotion happens in two places:
 
 - **Before import.** Earlier work produced promotion lists for existing artists below 100 plays and for Taper's Section and Aadam performer labels (`2026-12-03-artist-promotion-sheet.md`). Tyler Childers and Mt. Joy are in this group. The first label pass records these as decisions, so the artist is listed when it's created, provided it has at least 5 shows.
 - **Ongoing.** An admin page ranks search-only artists by plays and shows, and a moderator promotes from it.
