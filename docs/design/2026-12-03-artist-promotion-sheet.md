@@ -1,6 +1,6 @@
 # Artist promotion sheet
 
-Model-judged first pass for the one-time listing pass, December 3, 2026. "Promote" puts an artist in All Artists regardless of plays or show count. "Check" rows need a person: mid-tier acts near the bar, or names a different act could share. Reasons are the model's and unverified. Show counts for new labels come from the October corpus.
+Model-judged first pass for the one-time listing pass, December 3, 2026. "Promote" puts an artist in All Artists regardless of plays. A new artist still needs at least 5 shows. "Check" rows need a person: mid-tier acts near the bar, or names a different act could share. Reasons are the model's and unverified. Show counts for new labels come from the October corpus.
 
 | Group | Promote | Check | Existing or variant | Not a performer |
 |---|--:|--:|--:|--:|
