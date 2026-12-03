@@ -34,7 +34,7 @@ The [Archive collections design](2026-12-03-archive-collections.md) describes ca
 
 | Level | Where it appears | After the listing pass |
 |---|---|---|
-| **Featured** | The app's main Artists tab | The same 230 artists as today |
+| **Featured** | Eligible for the app's main Artists tab | The same 230 artists as today. The tab's own selection, favorites plus the 50 most-played eligible artists and the separate `Featured` bit, doesn't change. |
 | **Listed** | The All Artists screen | About 1,127 artists: existing artists with at least 100 plays, new artists with 20+ shows, and promotions |
 | **Search only** | Search, direct links, the Aadam page and family pages | About 16,000 artists, nearly all of them new |
 
@@ -62,7 +62,12 @@ Existing artists below 100 plays leave the v4 list but stay in the legacy list. 
 - search, including shows, sources and venues nested in results;
 - shows on a date and Today in History;
 - recently added and recently performed;
-- popular and trending artists and shows.
+- popular and trending artists and shows;
+- the Recently Played feed (`/v2/live/history`).
+
+The filter applies before each endpoint's limit. The Recently Played feed returns the latest 20 plays, so filtering afterwards would let 20 plays of new artists blank it.
+
+**Recommendation: v2 and v3 also leave out sources published by intake.** Only two existing artists receive intake tapes: Phish, about 10,900, and Trey Anastasio, 117. App Store builds sort a show's sources on the device, so an Archive tape could become the default on a Phish show for listeners who can't get the phish.in-first fix. Leaving intake sources out of v2 and v3 show and source responses keeps the promise that App Store builds see no change. The cost is that those listeners don't get the extra Phish tapes until they update.
 
 Endpoints scoped to one artist, show or source stay unfiltered. They can't reach a new artist without its ID.
 
@@ -79,10 +84,10 @@ Endpoints scoped to one artist, show or source stay unfiltered. They can't reach
 
 ## App changes, in one OTA
 
-1. **Fetch missing artists in one batch.** `ensureCatalogArtist` refetches the whole list and throws when the artist isn't in it (`relisten-mobile/relisten/realm/models/artist_repo.ts:74`). It should take a set of artist IDs, skip the ones already stored, and fetch the rest with one `POST /api/v4/catalog/resolve`. Show lists such as Today in History pass every artist in the response at once; they currently call `ensureCatalogArtist` per artist inside a `Promise.all` (`show_with_venues_behavior.ts:26`), so one new artist fails the whole refresh. Search, links and the Aadam page pass a single ID through the same function.
-2. **Stop treating the artist list as the catalog.** `applyArtistList` marks every artist missing from the response as deleted (`relisten-mobile/relisten/realm/catalog_apply.ts:805`). It should upsert the returned artists and store the list's membership separately, so All Artists drops an artist that was delisted while favorites, downloads and search-only artists stay.
-3. **Open slug links without the list.** `useArtistBySlug` and the web track route look the slug up in the artist list. They should use the slug lookup above.
-4. **Treat an unavailable artist as deleted.** When resolve answers `unavailable` for an artist, the app marks it deleted and keeps its downloads playable, as it does for deleted artists today. This is how a merged-away artist leaves the app.
+1. **Fetch missing artists in batches.** `ensureCatalogArtist` refetches the whole list and throws when the artist isn't in it (`relisten-mobile/relisten/realm/models/artist_repo.ts:74`). It should take a set of artist IDs, skip the ones already stored, and fetch the rest with one `POST /api/v4/catalog/resolve`. Show lists such as Today in History pass every artist in the response at once; they currently call `ensureCatalogArtist` per artist inside a `Promise.all` (`show_with_venues_behavior.ts:26`), so one new artist fails the whole refresh. Search, links and the Aadam page pass a single ID through the same function. Requests are deduplicated and split at resolve's limits of 500 references and 128 KB. The same batching serves venue pages that span artists, the Live screen (which drops listeners whose artist isn't stored, `use_live_listeners.ts:129`), the UUID `useArtist` hook, and resolver hydration for favorites, playlists, history, Sonos and Rewind; resolve returns shows and tracks without their parent artists, so the client fetches the missing parents before applying them.
+2. **Stop treating the artist list as the catalog.** `applyArtistList` marks every artist missing from the response as deleted (`relisten-mobile/relisten/realm/catalog_apply.ts:805`). It should upsert the returned artists and replace a separate browse membership from each successful response. All Artists, CarPlay's artist browse and the random-show pool read that membership; favorites and downloads read stored artists. The legacy favorites migration looks artists up by ID, so a delisted favorite isn't reported missing.
+3. **Open slug links without the list.** `useArtistBySlug` and the web track route look the slug up in the artist list. The server's resolver already accepts artist references by `legacy_slug`, but the app's resolve request type and validator accept only `v4` IDs; widen both.
+4. **Revalidate stored artists, and treat an unavailable artist as deleted.** The app trusts any stored artist and never asks about it again, so a merged-away artist would stay active forever. On the same schedule as the artist list, it sends the IDs of stored artists outside the browse list, mainly favorites and downloads, through resolve. When resolve answers `unavailable` for an artist, the app marks it deleted and keeps its downloads playable, as it does for deleted artists today. This is how a merged-away artist leaves the app.
 5. **Put the phish.in tape first.** Initial source ordering looks at favorites, downloads, soundboard status and rating (`relisten-mobile/relisten/realm/models/show_repo.ts:35`). For Phish it should rank the phish.in source first. Phish shows then offer the source picker like any multi-source show.
 6. **The compact artist page** for artists under about 20–30 shows.
 
@@ -104,13 +109,15 @@ Each source handles step 2 differently:
 
 **What a label decision covers.** Labels are grouped after normalizing case, punctuation and a leading "The". A decision records the label and the evidence it was accepted on, such as the collection and date range. A later item that matches the label but falls outside that evidence, like a same-name act decades later, goes back to review instead of inheriting the decision. Decisions live in the `norm` schema next to song and venue aliases. That schema's review items accept only songs and venues today, so artist assignment is a new subject type.
 
-**Why approve first.** Source IDs are derived from the artist (`md5(artist_id || '::source::' || upstream_identifier)`, `SourceService.cs:461`), and show and year IDs also include it. Fixing a wrong artist after publication therefore changes IDs. Fixing it before publication means editing one decision. The cost is a delay for recordings with a new label. After the first pass, the queue grows only with new labels, a small share of the roughly 1,300 items Taper's Section gained since the October capture. Each arrives with a model proposal, so most reviews are one click.
+**Why approve first.** Source IDs are derived from the artist (`md5(artist_id || '::source::' || upstream_identifier)`, `SourceService.cs:461`), and show and year IDs also include it. Fixing a wrong artist after publication therefore changes IDs. Fixing it before publication means editing one decision. The cost is a delay for recordings with a new label. After the first pass, the queue grows with new labels and with known labels on items outside their accepted evidence, a small share of the roughly 1,300 items Taper's Section gained since the October capture. Each arrives with a model proposal, so most reviews are one click.
 
 **The first label pass.** About 8,200 Taper's Section labels and 1,800 Aadam labels have no exact match today. A model proposes a decision for each group: an existing artist, a new artist with a clean name, or not a performer. The `norm` schema already records model proposals with confidence and provenance, as the song and venue matchers do. You review low-confidence proposals, groups the model can't place, and the promotions, and accept the rest in bulk.
 
-**Taper's Section tapes for Live Music Archive artists.** Only 397 Taper's Section items, about 1%, carry the exact name of an artist that has a Live Music Archive collection, spread over 240 artists. Most are a handful of tapes per artist from uploaders who used the general collection. Some are a different act with the same name, such as "The Kings" or "Loop". Grateful Dead has three, and two of them aren't Grateful Dead shows: a 2015 item and a 2025 radio tribute. Adding these to the artist would also need ownership rules, because today the Archive refresh treats every source under an artist as part of its collection (`ArchiveOrgImporter.Ingestion.cs:74`). The tapes would look missing from the collection and count toward the deletion limit of 5. **Proposal:** hold these items in the first release instead of building ownership rules. They stay in intake, labeled as matching a Live Music Archive artist. If they prove worth adding, ownership comes then; the earlier design describes it. For the same reason, a Live Music Archive collection whose name matches an artist created from Taper's Section labels stays a separate artist until ownership exists.
+**Taper's Section tapes for Live Music Archive artists.** Only 397 Taper's Section items, about 1%, carry the exact name of an artist that has a Live Music Archive collection, spread over 240 artists. Most are a handful of tapes per artist from uploaders who used the general collection. Some are a different act with the same name, such as "The Kings" or "Loop". Grateful Dead has three, and two of them aren't Grateful Dead shows: a 2015 item and a 2025 radio tribute. Adding these to the artist would need ownership rules, because the Archive refresh treats every source under an artist as part of its collection (`ArchiveOrgImporter.Ingestion.cs:74`). The tapes would look missing from the collection, and six of them would trip the deletion limit of 5.
 
-**Phish.** Phish has no Archive collection link, and the native Archive refresh requires one. Phish tapes publish through the intake path like any other approved item, never by adding an Archive link to Phish.
+**Proposal: intake never publishes to an artist with a Live Music Archive collection in the first release.** The rule follows the resolved artist, not the label, so aliases, Aadam items and admin moves obey it too. The publish step rechecks the artist's Archive link when it commits. These items stay in intake, marked as matching a Live Music Archive artist; ownership rules come later if they prove worth adding. Separately, an Archive item publishes once across all of Archive: intake skips an item that is already a source anywhere, and the native refresh skips one intake already published. Source lookup and IDs are scoped to an artist, so without this check the same tape could appear under two artists. Trey Anastasio's sources come from the local importer, which keys them by date (`LocalImporter.cs:517`); confirm Archive identifiers can't collide with them before publishing to Trey.
+
+**Phish.** Phish has no Archive collection link, and the native Archive refresh requires one. Phish tapes publish through the intake path like any other approved item, never by adding an Archive link to Phish. The Phish.net importer enriches every Phish source with ratings, reviews and descriptions (`PhishNetImporter.Ingestion.cs:28`). Before Phish tapes publish, both its paths must be limited to phish.in sources, or a full refresh will overwrite Archive metadata on about 10,900 tapes.
 
 ## Fixing a wrong artist
 
@@ -133,14 +140,14 @@ v4 browse responses gain a collection entry type, so a list can show artists and
 ## How we get there
 
 1. **Groundwork, server and app together.** Add `visibility` and `in_legacy_list`, filter the v2 and v3 global endpoints, change the v4 list, add the slug lookup, and add a v4 response for the compact page. Ship the app OTA in the same window. Run the listing pass. This lands before the v4 TestFlight build is released to the App Store.
-2. **Aadam with existing recordings.** Create the Aadam collection from the recordings already in the catalog that match exactly one source: 437 items. The 16 items that match several sources need a person to choose. This creates no artists, so it tests the collection page and exact-tape playback on their own.
+2. **Aadam with existing recordings.** Create the Aadam collection from the recordings already in the catalog that match exactly one source: 437 items. The 16 items that match several sources need a person to choose. This creates no artists, so it tests the collection data and exact-tape playback through the API and admin before any app page exists.
 3. **Intake and label review.** Build capture, the resolver, the label review queue in the admin, and the move and merge workflow. Run the first label pass.
 4. **Taper's Section publication.** Publish Phish tapes and accepted labels in batches, watching failures, search quality and the nightly jobs between batches.
 5. **Aadam's remaining recordings.**
 6. **Small Live Music Archive collections.** Lower the discovery floor (`ArchiveOrgArtistIndexer.cs:120`) from 5 items to 1.
 7. **Later app versions.** The Aadam page, then family pages, starting with Jerry Garcia.
 
-New workflow behavior follows the repository's Temporal rules: network and database work stays in activities, and changed workflows use versioning or drain open histories before deploy.
+New workflow behavior follows the repository's Temporal rules: network and database work stays in activities, and changed workflows use versioning or drain open histories before deploy. Publication keeps the earlier design's durable receipt and pending-rebuild record, so a retry after commit resumes instead of writing twice. Rebuilds and reindexes are coalesced per artist, so a batch of 500 Phish tapes rebuilds Phish once. Phase 6 commits discovery in bounded pages instead of one 10,000-collection transaction, and reconciles existing mappings before the indexer skips them, so a collection that grows to 5 items joins the legacy list.
 
 ## Scale
 
