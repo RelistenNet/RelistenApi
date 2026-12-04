@@ -542,20 +542,36 @@ public sealed partial class TestV4CatalogHttp
 
     [TestCase(false)]
     [TestCase(true)]
-    public async Task GraphQL_artist_browse_keeps_rest_autocreated_policy(bool includeAuto)
+    public async Task GraphQL_artist_browse_matches_rest_and_keeps_search_unfiltered(
+        bool includeAuto
+    )
     {
+        var hidden = visibilityArtists.Single(artist => artist.Visibility == "search_only");
+        var listed = visibilityArtists.Single(artist => artist.Listed);
         var data = await Graph(
-            "query($include: Boolean!) { artists(first:500,filter:{includeAutoCreated:$include}) { nodes { id } } }",
-            new { include = includeAuto }
+            """
+            query($include: Boolean!, $hidden: String!) {
+              browse: artists(first:500,filter:{includeAutoCreated:$include}) { nodes { id } }
+              search: artists(first:10,filter:{search:$hidden}) { nodes { id } }
+            }
+            """,
+            new { include = includeAuto, hidden = hidden.Slug }
         );
         var rest = await GetJson(
             "/api/v4/artists?include_autocreated=" + includeAuto.ToString().ToLowerInvariant()
         );
-        data["artists"]!["nodes"]!
+
+        var browseIds = data["browse"]!["nodes"]!
             .AsArray()
-            .Select(n => n!["id"]!.GetValue<string>())
+            .Select(n => (string)n!["id"]!)
+            .ToArray();
+        browseIds.Should().Equal(rest.AsArray().Select(n => (string)n!["id"]!));
+        browseIds.Should().Contain(listed.Id).And.NotContain(hidden.Id);
+        data["search"]!["nodes"]!
+            .AsArray()
+            .Select(n => (string)n!["id"]!)
             .Should()
-            .Equal(rest.AsArray().Select(n => n!["id"]!.GetValue<string>()));
+            .Equal(hidden.Id);
     }
 
     [TestCase("/api/v4/graphql")]

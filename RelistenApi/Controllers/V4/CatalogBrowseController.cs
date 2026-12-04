@@ -24,6 +24,7 @@ public sealed class CatalogBrowseController(
     ILogger<CatalogBrowseController> logger
 ) : CatalogControllerBase(logger, refresh)
 {
+    // Accept the old query argument so clients can send it during the rollout.
     [HttpGet]
     [ProducesResponseType(typeof(ArtistResource[]), 200)]
     public Task<IActionResult> Artists(
@@ -31,7 +32,7 @@ public sealed class CatalogBrowseController(
         CancellationToken cancellationToken = default
     ) =>
         Execute(async () =>
-            (await reader.ReadArtists(includeAutoCreated, cancellationToken))
+            (await reader.ReadArtists(cancellationToken))
                 .Select(CatalogBrowseProjection.Artist)
                 .ToArray()
         );

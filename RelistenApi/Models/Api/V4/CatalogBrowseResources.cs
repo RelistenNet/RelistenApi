@@ -20,6 +20,10 @@ public record ArtistResource
 
     /// <summary>Existing featured/auto-created flags, preserved as a bitmask.</summary>
     public int Featured { get; init; }
+
+    /// <summary>Controls artist browsing. Search and direct reads include search-only artists.</summary>
+    public ArtistVisibility Visibility { get; init; }
+
     public int ShowCount { get; init; }
     public int SourceCount { get; init; }
 

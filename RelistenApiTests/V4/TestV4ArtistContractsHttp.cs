@@ -2,12 +2,98 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Dapper;
 using FluentAssertions;
+using Npgsql;
 using Relisten.Api.Models.Api.V4;
+using Relisten.Identifiers;
 
 namespace RelistenApiTests.V4;
 
 public sealed partial class TestV4CatalogHttp
 {
+    private sealed record VisibilityArtist(int Flags, bool Listed, string Suffix, string Visibility)
+    {
+        public Guid Uuid { get; } = Guid.NewGuid();
+        public string Id => new ArtistId(Uuid).ToString();
+        public string Slug => $"visibility-{Suffix}";
+    }
+
+    private readonly VisibilityArtist[] visibilityArtists =
+    [
+        new(0, false, "default", "featured"),
+        new(1, false, "featured", "featured"),
+        new(3, false, "combined", "featured"),
+        new(2, true, "listed", "listed"),
+        new(2, false, "search-only", "search_only"),
+    ];
+
+    private async Task SeedVisibilityArtists(NpgsqlConnection connection)
+    {
+        await connection.ExecuteAsync(
+            """
+            WITH seeded AS (
+                INSERT INTO artists (uuid, name, slug, featured, listed, updated_at)
+                VALUES (@Uuid, @Slug, @Slug, @Flags, @Listed, now())
+                RETURNING id
+            )
+            INSERT INTO shows (artist_id, uuid, date, display_date, updated_at)
+            SELECT id, gen_random_uuid(), DATE '2001-02-03', '2001-02-03', now() FROM seeded;
+            """,
+            visibilityArtists
+        );
+    }
+
+    [Test]
+    public async Task ArtistVisibilityFollowsFlagsAndListing()
+    {
+        foreach (var expected in visibilityArtists)
+        {
+            var artist = await GetJson($"/api/v4/artists/{expected.Id}");
+            ((string?)artist["visibility"]).Should().Be(expected.Visibility, expected.Slug);
+        }
+
+        var document = await GetJson("/api-docs/v4/swagger.json");
+        EnumValues(document, "ArtistResource", "visibility")
+            .Should()
+            .BeEquivalentTo("featured", "listed", "search_only");
+    }
+
+    [TestCase("")]
+    [TestCase("?include_autocreated=true")]
+    public async Task ArtistListReturnsFeaturedAndListedArtists(string query)
+    {
+        var artists = (await GetJson("/api/v4/artists" + query)).AsArray();
+        var fixtureIds = visibilityArtists.Select(artist => artist.Id).ToHashSet();
+        artists
+            .Select(artist => (string)artist!["id"]!)
+            .Where(fixtureIds.Contains)
+            .Should()
+            .BeEquivalentTo(
+                visibilityArtists
+                    .Where(artist => artist.Visibility != "search_only")
+                    .Select(artist => artist.Id)
+            );
+    }
+
+    [Test]
+    public async Task SearchOnlyArtistStillResolves()
+    {
+        var expected = visibilityArtists.Single(artist => artist.Visibility == "search_only");
+        var direct = await GetJson($"/api/v4/artists/{expected.Id}");
+        var resolved = await Resolve(
+            Reference("artist", "v4", expected.Id),
+            Reference("artist", "legacy_slug", expected.Slug)
+        );
+
+        resolved["references"]!
+            .AsArray()
+            .Select(reference => (string)reference!["availability"]!)
+            .Should()
+            .Equal("available", "available");
+        var artist = resolved["entities"]!["artists"]!.AsArray().Should().ContainSingle().Subject!;
+        JsonNode.DeepEquals(artist, direct).Should().BeTrue();
+        ((string?)artist["visibility"]).Should().Be("search_only");
+    }
+
     [Test]
     public async Task Artist_feature_mask_serializes_strings_and_revalidates_changes()
     {

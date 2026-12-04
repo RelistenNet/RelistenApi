@@ -46,6 +46,7 @@ public sealed partial class TestV4CatalogHttp
         MigratedTestDatabase.RequireLocalDatabase();
         await using var connection = await MigratedTestDatabase.OpenAsync();
         await V4CatalogFixture.EnsureLoaded(connection);
+        await SeedVisibilityArtists(connection);
         previousPrimary = DbService.ConnStr;
         previousReplica = DbService.ReadOnlyConnStr;
         var db = new DbService(
@@ -431,15 +432,6 @@ public sealed partial class TestV4CatalogHttp
             .Select(field => field.Key)
             .Should()
             .BeEquivalentTo("provider", "upstream_identifier");
-
-        var includingAutoCreated = (
-            await GetJson("/api/v4/artists?include_autocreated=true")
-        ).AsArray();
-        includingAutoCreated
-            .Where(artist => fixtureArtistIds.Contains(artist!["id"]!.GetValue<string>()))
-            .Select(artist => artist!["name"]!.GetValue<string>())
-            .Should()
-            .Equal("Disabled Artist", "Raw Artist", "Matched Artist", "Partial Artist");
     }
 
     [Test]

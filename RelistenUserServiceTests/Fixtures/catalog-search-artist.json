@@ -59,7 +59,8 @@
               "provider": null,
               "upstream_identifier": "matched-upstream"
             }
-          ]
+          ],
+          "visibility": "featured"
         },
         "key": "artist:artist_0000000000000000000000000m",
         "match": {

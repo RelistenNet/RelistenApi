@@ -19,6 +19,7 @@ public static class CatalogBrowseProjection
             SortName = value.sort_name,
             MusicbrainzId = value.musicbrainz_id,
             Featured = value.featured,
+            Visibility = ArtistVisibilityRules.For(value.featured, value.listed),
             ShowCount = value.show_count,
             SourceCount = value.source_count,
             Popularity = value.Popularity is { } metrics

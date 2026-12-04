@@ -19,6 +19,8 @@ public sealed class CatalogGraphFilter
     public bool? Soundboard { get; set; }
     public bool? Flac { get; set; }
     public string? Search { get; set; }
+
+    // Accepted for older clients. Artist visibility no longer depends on this input.
     public bool IncludeAutoCreated { get; set; }
 
     internal CatalogFilters Read()
@@ -43,8 +45,7 @@ public sealed class CatalogGraphFilter
             SongId,
             Soundboard,
             Flac,
-            Search,
-            IncludeAutoCreated
+            Search
         );
     }
 }
@@ -158,6 +159,7 @@ internal static class CatalogGraphFields
                     includeFallback
                 );
                 ValidateCollection(collection);
+
                 if (selectedFilters.Search is { Length: < 3 })
                 {
                     return new CatalogGraphPage(
@@ -215,10 +217,6 @@ internal static class CatalogGraphFields
             throw new FormatException(
                 "Recording filters require a show, source, or track collection."
             );
-        }
-        if (f.IncludeAutoCreated && collection.Kind != CatalogReferenceKind.Artist)
-        {
-            throw new FormatException("includeAutoCreated applies only to artist browsing.");
         }
         if (
             f.Search is not null

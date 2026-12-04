@@ -14,9 +14,8 @@ public sealed class CatalogBrowseReader(
     CatalogPopularityMetadataReader popularity
 )
 {
-    /// <summary>Preserves the legacy autocreated filter and featured/name ordering.</summary>
+    /// <summary>Returns artists eligible for browsing, in featured flag and name order.</summary>
     public async Task<IReadOnlyList<CatalogArtist>> ReadArtists(
-        bool includeAutoCreated = false,
         CancellationToken cancellationToken = default
     )
     {
@@ -25,12 +24,11 @@ public sealed class CatalogBrowseReader(
             await session.Connection.QueryAsync<CatalogArtist>(
                 session.Command(
                     ArtistSelect
-                        + """
-                         WHERE (NOT @includeAutoCreated AND (a.featured & 2)=0)
-                            OR (@includeAutoCreated AND (COALESCE(sh.show_count,0)>0 OR COALESCE(src.source_count,0)>0))
+                        + $"""
+                         WHERE {ArtistVisibilityRules.BrowseSqlPredicate}
                          ORDER BY a.featured DESC,a.name,a.uuid
                         """,
-                    new { includeAutoCreated },
+                    null,
                     cancellationToken
                 )
             )

@@ -5,6 +5,19 @@ using Newtonsoft.Json.Converters;
 namespace Relisten.Api.Models.Api.V4;
 
 [JsonConverter(typeof(StringEnumConverter))]
+public enum ArtistVisibility
+{
+    [EnumMember(Value = "featured")]
+    Featured,
+
+    [EnumMember(Value = "listed")]
+    Listed,
+
+    [EnumMember(Value = "search_only")]
+    SearchOnly,
+}
+
+[JsonConverter(typeof(StringEnumConverter))]
 public enum SongEntryKind
 {
     [EnumMember(Value = "song")]

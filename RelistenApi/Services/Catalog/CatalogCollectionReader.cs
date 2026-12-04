@@ -207,7 +207,7 @@ public sealed class CatalogCollectionReader(CatalogSongMatchReader songMatches)
               SELECT * FROM jsonb_to_recordset(@inputs::jsonb) AS r(
                 ordinal int, owner text, owner_uuid uuid, owner_kind text, artist uuid, artists uuid[], date_from timestamp,
                 date_through timestamp, venue text, song text, soundboard boolean, flac boolean,
-                search text, include_auto boolean, include_fallback boolean, sort text, page_size int, has_after boolean,
+                search text, include_fallback boolean, sort text, page_size int, has_after boolean,
                 after_score float8, after_label text, after_id text, after_secondary float8, after_descending_label text, need_count boolean,
                 month int,day int,recency text,recent_days int,require_sources boolean,show_uuid uuid,top_source_only boolean)
             )
@@ -309,7 +309,6 @@ public sealed class CatalogCollectionReader(CatalogSongMatchReader songMatches)
             recency = f.Recency?.ToString(),
             recent_days = f.RecentDays,
             require_sources = f.RequireSources,
-            include_auto = f.IncludeAutoCreated,
             include_fallback = collection.IncludeFallback,
             sort = collection.Sort.ToString(),
             page_size = page.First,
@@ -370,15 +369,13 @@ public sealed class CatalogCollectionReader(CatalogSongMatchReader songMatches)
     private static string BaseCandidates(CatalogCollection collection, bool matchSongs) =>
         collection.Kind switch
         {
-            CatalogReferenceKind.Artist => """
+            CatalogReferenceKind.Artist => $$"""
                 SELECT a.uuid::text key,'Artist' kind,
                   CASE WHEN r.sort='Popularity' THEN COALESCE(p.hot_score_30d,0)
                     WHEN r.search IS NOT NULL THEN (SELECT count(*) FROM shows sh WHERE sh.artist_id=a.id)
                     ELSE a.featured END::float8 score,a.name label
                 FROM artists a LEFT JOIN artist_popularity p ON p.uuid=a.uuid
-                WHERE (r.search IS NOT NULL OR NOT r.include_auto AND (a.featured & 2)=0
-                  OR r.include_auto AND (EXISTS(SELECT 1 FROM shows sh WHERE sh.artist_id=a.id)
-                                     OR EXISTS(SELECT 1 FROM sources src WHERE src.artist_id=a.id)))
+                WHERE (r.search IS NOT NULL OR {{ArtistVisibilityRules.BrowseSqlPredicate}})
                   AND (r.artist IS NULL OR a.uuid=r.artist)
                   AND (r.search IS NULL OR a.name ILIKE r.search)
                 """,

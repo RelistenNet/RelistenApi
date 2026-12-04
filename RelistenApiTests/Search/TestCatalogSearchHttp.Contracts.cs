@@ -132,6 +132,19 @@ public sealed partial class TestCatalogSearchHttp
     }
 
     [Test]
+    public async Task SearchOnlyArtistRemainsInSearchWithVisibility()
+    {
+        var reply = await GetSearch("?q=disabled%20artist&scope=artists");
+        var match = Results(reply)
+            .Should()
+            .ContainSingle(row =>
+                row!["artist"] != null && (string?)row["artist"]!["id"] == Id("artist", 12)
+            )
+            .Subject;
+        ((string?)match!["artist"]!["visibility"]).Should().Be("search_only");
+    }
+
+    [Test]
     public async Task CapturedCatalogReplyMatchesTheUserServiceFixture()
     {
         var reply = await GetCandidates(

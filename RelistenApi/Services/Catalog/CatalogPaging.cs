@@ -31,7 +31,6 @@ public sealed record CatalogFilters(
     bool? Soundboard = null,
     bool? Flac = null,
     string? Search = null,
-    bool IncludeAutoCreated = false,
     int? Month = null,
     int? Day = null,
     CatalogRecency? Recency = null,
