@@ -79,9 +79,10 @@ The design spans several subsystems that ship separately. This plan details **Pa
   - `SearchOnlyArtistStillResolves`: single artist, resolve and search return the fifth with `visibility = "search_only"`.
   - Extend the GraphQL parity test so GraphQL browse matches REST.
 - [ ] **Step 2: Run** `./test-local.sh --filter TestV4CatalogHttp` and the GraphQL test, and expect FAIL.
-- [ ] **Step 3: Implement.** Both REST `ReadArtists` and GraphQL browse candidates use `BrowseSqlPredicate`; `include_autocreated` is still accepted and has no effect. Search, single-artist and resolve reads stay unfiltered. Add `Visibility` to the projection. (D1, D4)
+- [ ] **Step 3: Implement.** Both REST `ReadArtists` and GraphQL browse candidates use `BrowseSqlPredicate`; the GraphQL `search` branch in the same SQL (`CatalogCollectionReader.cs:373`) stays unfiltered. `include_autocreated` is still accepted and has no effect. Search, single-artist and resolve reads stay unfiltered. Add `Visibility` to the projection. (D1, D4)
 - [ ] **Step 4: Run** and expect PASS. Run `TestSwaggerGeneration`.
 - [ ] **Step 5: Commit** `Return featured and listed artists from the v4 list`.
+- [ ] **Step 6: After deploy, rebuild the search generation.** Search responses return the display JSON stored in Typesense (`CatalogSearchDisplay.cs:24`), so artist results lack `visibility` until a new generation is built and the alias cut over. Run that after Task 3, then check that v4 search returns `visibility` for a featured, a listed and a search-only artist.
 
 ### Task 3: The listing pass
 
@@ -90,20 +91,24 @@ The design spans several subsystems that ship separately. This plan details **Pa
 - Test: `RelistenApiTests/Services/TestArtistListingMigration.cs`
 
 **Interfaces:**
-- Consumes: Task 1's columns; `artist_popularity.plays_1y` (`RelistenApi/Migrations/Sql/017_popularity.sql:4`).
+- Consumes: Task 1's columns; `artist_popularity.plays_1y` (added in `RelistenApi/Migrations/Sql/021_yearly_popularity.sql:103`; build the test database before migration 31, which includes 21).
 
 - [ ] **Step 0: Get the promotion list approved.** Alec reviews the "Promote" and "Check" rows for existing artists in `docs/design/2026-12-03-artist-promotion-sheet.md`. The approved slugs go into the SQL file as a literal array. Check that `artist_popularity` was refreshed within the last day before deploying. This step blocks the rest of the task.
 - [ ] **Step 1: Write the failing test** `ListingPassListsPopularAndPromotedArtists`. Use `CreateBeforeAsync<ArtistListingPass>()`. Seed artists with flags 2 and `plays_1y` of 150, 99, 40 (promoted by slug), and one with no popularity row; one artist with flags 2 created after migration 30 (`predates_long_tail = false`) with 150 plays. After migration 31, `listed` is `true`, `false`, `true`, `false`, `false`.
 - [ ] **Step 2: Run** and expect FAIL.
 - [ ] **Step 3: Implement** migration 31: `UPDATE artists a SET listed = true WHERE a.predates_long_tail AND a.featured = 2 AND (EXISTS (SELECT 1 FROM artist_popularity p WHERE p.uuid = a.uuid AND p.plays_1y >= 100) OR a.slug = ANY(<approved slugs>))`. Log the number of rows changed.
 - [ ] **Step 4: Run** and expect PASS. On the production replica, run the same predicate as `SELECT count(*)` and compare it with the design's estimate of about 941 plus promotions.
-- [ ] **Step 5: Commit** `Run the one-time artist listing pass`.
+- [ ] **Step 5: Commit** `Run the one-time artist listing pass` on a branch, and merge it only for release step 2. The API and the ingestion worker both migrate to the latest version at startup (`Startup.cs:227`, `RelistenIngestionWorker/Program.cs:244`), so any image built with migration 31 runs the listing pass when it starts.
 
 ### Task 4: v2 and v3 artist lists leave out new search-only artists
 
 **Files:**
+- Create: `RelistenApi/Services/Data/LegacyArtistScope.cs`
 - Modify: `RelistenApi/Services/Data/ArtistService.cs:47-65`
 - Test: `RelistenApiTests/Controllers/TestArtistsController.cs` (create)
+
+**Interfaces:**
+- Produces: `static class LegacyArtistScope { public const string Predicate = "(a.predates_long_tail OR a.featured <> 2 OR a.listed)"; }` for SQL that aliases artists as `a`.
 
 - [ ] **Step 1: Write the failing test** `ArtistListsLeaveOutNewSearchOnlyArtists`. Seed artist A (flags 2, a show, predates, not listed), B (flags 2, a show, new, not listed), C (flags 2, predates, no shows or sources), D (flags 2, a show, new, listed). `GET /api/v3/artists?include_autocreated=true` and `/api/v2/artists?include_autocreated=true` return A and D. `GET /api/v3/artists` returns the same non-`AutoCreated` set as before. `GET /api/v3/artists/{B.slug}` still returns B.
 - [ ] **Step 2: Run** `./test-local.sh --filter TestArtistsController` and expect FAIL.
@@ -114,14 +119,14 @@ The design spans several subsystems that ship separately. This plan details **Pa
 ### Task 5: v2 and v3 global endpoints leave out new search-only artists
 
 **Files:**
-- Create: `RelistenApi/Services/Data/LegacyArtistScope.cs`
 - Modify: `RelistenApi/Services/Data/ShowService.cs:142` and its global callers in `ShowsController.cs:33-90` (today, on-date, recently performed, recently updated) and `RecentController.cs:67` and `:86` (both recently-added routes); `SourceTrackPlayService.cs:98` and `:188` with `LiveController.cs:105` and `LiveSummaryService.cs:43`; `SearchService.cs:13`; the queries behind `PopularityService` popular and trending artists, shows and years, and the `v3/shows/popular-trending` and `v3/shows/momentum` handlers; the Redis keys in `PopularityService.cs:350` and `PopularityCacheService.cs:69`
 - Test: `RelistenApiTests/Controllers/TestLegacyGlobalEndpoints.cs` (create)
 
 **Interfaces:**
-- Produces: `static class LegacyArtistScope { public const string Predicate = "(a.predates_long_tail OR a.featured <> 2 OR a.listed)"; }` for SQL that aliases artists as `a`. `ShowsForCriteriaWithArtists(string where, object? parms, int? limit = null, string? orderBy = null, bool legacyArtistsOnly = false)`. `PlayedTracksSince(..., bool legacyArtistsOnly = false)`. A `legacyArtistsOnly` parameter on the live summary aggregation.
+- Consumes: `LegacyArtistScope.Predicate` (Task 4).
+- Produces: `ShowsForCriteriaWithArtists(string where, object? parms, int? limit = null, string? orderBy = null, bool legacyArtistsOnly = false)`. `PlayedTracksSince(..., bool legacyArtistsOnly = false)`. A `legacyArtistsOnly` parameter on the live summary aggregation.
 
-Fixtures must make the non-legacy result the one that would win: seed legacy artist L and non-legacy artist N so that N ranks first on every endpoint, and call each with `limit=1` where the route accepts it.
+Fixtures must make the non-legacy result the one that would win: seed legacy artist L and non-legacy artist N so that N ranks first on every endpoint, and call each with its real limit parameter: `limit=1` where the route takes one, `shows=1` for recently performed and updated (`ShowsController.cs:66`). Momentum and multi-artist popularity return nothing without `artistUuids`; pass both artists explicitly, and keep that empty-input behavior. Legacy search caps each result kind at 20 (`SearchService.cs:27`), so seed 20 matching N hits that outrank L's, which fails a filter applied after the cap.
 
 - [ ] **Step 1: Write the failing tests.**
   - `DateRoutesLeaveOutNonLegacyArtists`: shows today and on a date, with the derived source-information rows the queries join, return L's show only.
@@ -144,14 +149,15 @@ Fixtures must make the non-legacy result the one that would win: seed legacy art
 - Test: `RelistenApiTests/Services/TestArtistListing.cs`
 
 **Interfaces:**
-- Produces: `Task<bool> ArtistListing.ApplyAutomaticListing(IDbConnection connection, int artistId, int showCountBefore)`. It counts the artist's shows in `shows` and sets `listed = true` when `NOT predates_long_tail AND NOT listed AND featured = 2 AND showCountBefore < ArtistListing.ShowsToList AND show_count >= ArtistListing.ShowsToList`. `const int ShowsToList = 20`. Returns whether it changed the artist. Firing on the crossing keeps an artist a moderator unlisted (Task 13) unlisted.
+- Produces: `Task<bool> ArtistListing.ApplyAutomaticListing(IDbConnection connection, IDbTransaction transaction, int artistId, int showCountBefore)`. It counts the artist's shows in `shows` and sets `listed = true` when `NOT predates_long_tail AND NOT listed AND featured = 2 AND showCountBefore < ArtistListing.ShowsToList AND show_count >= ArtistListing.ShowsToList`. `const int ShowsToList = 20`. Returns whether it changed the artist. Firing on the crossing keeps an artist a moderator unlisted (Task 13) unlisted.
 
 - [ ] **Step 1: Write the failing tests.** Seed shows with playable sources, because the rebuild deletes shows without them.
   - `NewArtistIsListedAtTwentyShows`: a new artist stays unlisted after a rebuild at 19 shows and is listed after a rebuild at 20.
   - `ExistingArtistIsNeverListedByShowCount`: an artist that predates the long tail with 300 shows stays unlisted. (D2)
   - `UnlistedArtistStaysUnlistedAboveTwenty`: a new artist at 25 shows with `listed = false` stays unlisted after a rebuild that adds a show.
 - [ ] **Step 2: Run** `./test-local.sh --filter TestArtistListing` and expect FAIL.
-- [ ] **Step 3: Implement.** Read the show count before the rebuild and call `ApplyAutomaticListing` after it commits, so it counts the shows that survived.
+  - `ListingSurvivesARetryAfterCommit`: a rebuild that commits the 20th show and then fails, retried, leaves the artist listed. A retry after a moderator unlisted the artist leaves it unlisted.
+- [ ] **Step 3: Implement.** Read the show count before the rebuild and apply the crossing in the same transaction that writes the shows, under the artist lock the Listing page also takes. Applying it after commit would miss the crossing on a Temporal retry, because the retry starts at 20 (`CatalogRebuildService.cs:598`, `CatalogSteps.cs:25`). An artist that falls below 20 and comes back crosses again and is listed again; shows rarely disappear, so that's accepted.
 - [ ] **Step 4: Run** and expect PASS.
 - [ ] **Step 5: Commit** `List new artists at twenty shows`.
 
@@ -188,7 +194,9 @@ Tasks 8–12 ship together as one OTA. Every one works against the server as it 
 - [ ] **Step 1: Write the failing tests** through the resource-to-Realm mapping. A Phish show with a higher-rated Archive source and a phish.in source sorts the phish.in source first. A favorited or downloaded Archive source still wins, matching the existing priority.
 - [ ] **Step 2: Run** `yarn test relisten/realm/models/show_repo.test.ts` and expect FAIL.
 - [ ] **Step 3: Implement:** after favorites and downloads, a source with a link whose `provider === 'phish.in'` ranks first.
-- [ ] **Step 4: Run** and expect PASS. On the simulator, open a multi-source Phish show through the initial-source route and the picker.
+- [ ] **Step 4: Run** and expect PASS. On the simulator, open a multi-source Phish show through the initial-source route.
+
+Phish has `features.multiple_sources = false` in production (Trey has `true`), so the app opens the first source and never shows the picker (`push_show.tsx:106`). Phase 4 turns the flag on for Phish when its Archive tapes publish; until then this sort only decides which tape plays.
 - [ ] **Step 5: Commit** `Sort the phish.in source first`.
 
 ### Task 9: Fetch unknown artists in batches
@@ -206,13 +214,14 @@ Tasks 8–12 ship together as one OTA. Every one works against the server as it 
     options?: { refetch?: boolean }
   ): Promise<Map<string, ArtistFetchOutcome>>;
   ```
-  It deduplicates, skips stored active artists unless `refetch`, splits requests at 500 references and under 128 KiB, posts each to `/catalog/resolve`, and applies `entities.artists` through the existing resolution validation. An `unavailable` answer marks the artist deleted. A transport or parse failure marks the batch's IDs `failed` and changes nothing. `ensureCatalogArtist(realm, api, uuid)` throws unless the outcome is `stored` or `fetched`.
+  It deduplicates, skips stored active artists unless `refetch`, splits requests at 500 references and under 128 KiB, posts each to `/catalog/resolve`, and applies `entities.artists` through the existing resolution validation. An `unavailable` answer marks the artist deleted. A transport or parse failure marks the batch's IDs `failed`, changes nothing and stays retryable. Resolver callers that hydrate parents apply only branches whose artist came back `stored` or `fetched`, and in the same Realm write record the dropped branches' reference outcomes as `unavailable` only when the server said so; a `failed` parent leaves those references unresolved, never `available` without a stored entity (`catalog_resolution.ts:42`, `catalog_apply.ts:860`). `ensureCatalogArtist(realm, api, uuid)` throws unless the outcome is `stored` or `fetched`.
 
 - [ ] **Step 1: Write the failing tests.**
   - `fetches only missing artists in one request`.
   - `splits 1,201 artists into three requests`.
   - `marks unavailable artists deleted and reports them`.
   - `a transport failure deletes nothing`.
+  - `a resolve batch with one unavailable parent stores the rest and reports that branch unavailable`.
   - `a show feed keeps its other shows when one owner is unavailable`: a Today in History response with shows by artists X and Y, where Y is unavailable, stores X's show and drops Y's.
 - [ ] **Step 2: Run** `yarn test relisten/realm/models/artist_repo.test.ts` and expect FAIL.
 - [ ] **Step 3: Implement.** Feed callers pass every artist in the response at once and apply only the shows whose artist came back `stored` or `fetched`. Venue pages, Live listeners and resolver parent hydration do the same. Single-entity callers keep `ensureCatalogArtist`.
@@ -227,13 +236,15 @@ Tasks 8–12 ship together as one OTA. Every one works against the server as it 
 - Test: `relisten/realm/catalog_apply.test.ts`
 
 **Interfaces:**
-- Produces: `applyArtistList(realm, resources)` upserts artists and replaces the membership rows; it never sets `deletedAt` on artists. `browseArtists(realm): Realm.Results<Artist>` returns members in order, and falls back to today's query (non-deleted artists) while the membership is empty, so an upgraded device shows All Artists before its first list fetch.
+- Produces: `applyArtistList(realm, resources)` upserts artists and replaces the membership rows; it never sets `deletedAt` on artists. `browseArtists(realm): Realm.Results<Artist>` returns members in order, and falls back to today's query (non-deleted artists) until a list has been applied, so an upgraded device shows All Artists before its first list fetch. A persisted `ArtistBrowseState { listAppliedAt: Date | null }` records that, so an empty successful list doesn't trigger the fallback. Screens observe the membership objects, not a snapshot of their IDs.
 
 - [ ] **Step 1: Write the failing tests.**
   - `artist missing from the list is not deleted`.
   - `favorited artist leaves browse but stays in favorites`.
   - `upgraded device with no membership shows its stored artists`.
   - `CarPlay browse shows a listed AutoCreated artist`.
+  - `CarPlay keeps a delisted favorite`: the favorites section, Random by Favorite and favorite On This Day read stored favorited artists, not the browse list (`carplay/artists.ts:107`).
+  - `an empty applied list does not fall back to stored artists`.
 - [ ] **Step 2: Run** `yarn test relisten/realm/catalog_apply.test.ts` and expect FAIL.
 - [ ] **Step 3: Implement.** Stop reconciling artist membership by deletion. All Artists, CarPlay browse (dropping its second `AutoCreated` filter for listed artists) and Random by Any Artist read `browseArtists`. Random by Favorite keeps reading favorites from stored artists. The legacy favorites migration looks artists up by ID through `ensureCatalogArtists`.
 - [ ] **Step 4: Run** the catalog tests and expect PASS.
@@ -280,28 +291,30 @@ Follow that repository's `AGENTS.md` and README write contract (`writeAs`, `need
 
 **Files:**
 - Create: `src/app/(admin)/artists/listing/page.tsx`, `src/app/(admin)/artists/listing/queries.ts`, `src/app/(admin)/artists/listing/actions.ts`
-- Modify: `sql/relisten_admin_roles.sql` (grant), `src/lib/db/types.ts` (regenerate for `listed`, `predates_long_tail`), the `/artists` page's nav link
+- Modify: `sql/relisten_admin_roles.sql` (grant), the type-generation table allowlist in `package.json` (add `artist_popularity`) and `src/lib/db/types.ts` (regenerate for `listed`, `predates_long_tail`), `scripts/test-db.mjs` (build test databases at migration 30 or later), the `/artists` page's nav link
 - Test: `tests/unit/norm-writes.test.ts` (database writes); a case in `tests/e2e/venues-artists.spec.ts` for the page
 
 **Interfaces:**
 - Consumes: Task 1's columns; `artist_popularity.plays_1y`.
-- Produces: `setListed({ artist: number, value: 'on' | 'off', back, confirmed })`, an `adminAction` like `toggleFlag` in `src/app/(admin)/artists/actions.ts`. It refuses `on` for an artist that doesn't predate the long tail and has fewer than 5 shows, refuses featured artists, and writes `UPDATE artists SET listed = $value WHERE id = $artist AND listed IS DISTINCT FROM $value` in one `writeAs` run whose note is `artists.listed <on|off> for <slug>`.
+- Produces: `setListed({ artist: number, value: 'on' | 'off', back, confirmed })`, an `adminAction` like `toggleFlag` in `src/app/(admin)/artists/actions.ts`. Inside one `writeAs` run it locks the artist row on the primary (`SELECT ... FOR UPDATE`, the lock Task 6 also takes), rechecks the rules there rather than on the replica read the confirm page used, and refuses `on` for an artist that doesn't predate the long tail and has fewer than 5 shows, and any featured artist. When `listed` already has the requested value it commits nothing and says so. Otherwise it updates the row, and the run's note records the artist id, slug, and old and new value.
 
 - [ ] **Step 1: Write the failing tests.**
   - `listsAPromotedArtist`: an artist with flags 2 and 6 shows becomes listed; `norm.runs` has one row with the moderator's login and the note.
   - `refusesANewArtistBelowFiveShows`: a new artist with 4 shows stays unlisted and the action returns `REFUSED`.
   - `unlistsWithoutTouchingFeatured`: unlisting leaves `featured` unchanged.
+  - `rechecksShowCountOnPrimary`: a confirm with a stale 5-show count is refused when the primary has 4.
+  - `noOpWritesNoRun`: listing an already-listed artist leaves `norm.runs` unchanged.
 - [ ] **Step 2: Run** `pnpm test tests/unit/norm-writes.test.ts` and expect FAIL.
 - [ ] **Step 3: Implement** the grant `GRANT UPDATE (listed) ON public.artists TO relisten_admin;`, the action, and the page. The page has two tables behind a typed `?view=` param: search-only artists ordered by `plays_1y DESC, show_count DESC`, and listed non-featured artists with `plays_1y < 100`, each with a List or Unlist button. Show `show_count`, `plays_1y`, whether the artist predates the long tail, and its Archive collection if any.
-- [ ] **Step 4: Run** and expect PASS. Apply the grant on production after Task 1 deploys.
+- [ ] **Step 4: Run** and expect PASS. Rerun the role script on production after Task 3 deploys; its `GRANT SELECT ON ALL TABLES` covers only tables that exist when it runs, so it is rerun after every API migration the admin reads.
 - [ ] **Step 5: Commit** in `../relisten-admin`: `Add the artist Listing page`.
 
 ## Part A · Release order
 
-1. **Server: Tasks 1, 4, 5, 6, 7.** Every existing artist predates the long tail, so neither App Store builds nor testers see a change.
-2. **Server: Task 3,** once its promotion list is approved. Check the listed count on the replica. **Admin: Task 13** can deploy any time after Task 1.
-3. **App: Tasks 8–12** as one OTA to TestFlight. Each works against the server before and after step 4.
-4. **Server: Task 2.** The v4 list narrows. Testers still on the old bundle lose artists from All Artists until they take the OTA.
+1. **Server: Tasks 1, 4, 5, 6, 7,** with API and worker images built from the same commit, which excludes migration 31. Every existing artist predates the long tail, so neither App Store builds nor testers see a change.
+2. **Server: Task 3,** once its promotion list is approved. Check the listed count on the replica. Then rerun the admin role script and deploy **Admin: Task 13**; before Task 3, a moderator's unlist could be undone by the listing pass.
+3. **App: Tasks 8–12** as one OTA to TestFlight. Before publishing, confirm the channel and runtime version the distributed TestFlight binary reports (the checkout pins `testflight` and `6.2.0+ios.6063`; `build_releases.sh:403` hard-codes `6052` for another channel), then check that a device boots the new bundle and opens a cold search-only artist. Each works against the server before and after step 4.
+4. **Server: Task 2,** then the search generation rebuild in its Step 6. The v4 list narrows. Testers still on the old bundle lose artists from All Artists until they take the OTA.
 5. **App Store:** submit the v4 build containing the OTA's bundle.
 
 ## Part B · Later phases
