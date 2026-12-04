@@ -268,10 +268,58 @@ COMMIT;
     /// <summary>Refreshes shows, recording aggregates, and derived counts for one artist.</summary>
     public async Task RebuildShows(Artist artist)
     {
+        var rebuildSql = BuildShowRebuildSql(artist.features.reviews_have_ratings);
+        await db.WithWriteConnection(async connection =>
+        {
+            bool listedAutomatically;
+            using (var transaction = connection.BeginTransaction())
+            {
+                // The admin takes this same lock before changing listing. Count in a
+                // separate statement so a rebuild that waited sees the previous commit.
+                await connection.ExecuteAsync(
+                    "SELECT id FROM artists WHERE id = @id FOR UPDATE",
+                    new { artist.id },
+                    transaction
+                );
+                var showCountBefore = await connection.ExecuteScalarAsync<int>(
+                    "SELECT count(*)::int FROM shows WHERE artist_id = @id",
+                    new { artist.id },
+                    transaction
+                );
+
+                await connection.ExecuteAsync(rebuildSql, new { artist.id }, transaction);
+                listedAutomatically = await ArtistListing.ApplyAutomaticListing(
+                    connection,
+                    transaction,
+                    artist.id,
+                    showCountBefore
+                );
+                transaction.Commit();
+            }
+
+            if (listedAutomatically)
+            {
+                logger.LogInformation(
+                    "Artist {ArtistId} ({ArtistSlug}) listed at {ShowThreshold} shows (automatic threshold)",
+                    artist.id,
+                    artist.slug,
+                    ArtistListing.ShowsToList
+                );
+            }
+
+            // A retry after this refresh fails sees the committed show count, so it
+            // can refresh the aggregates without repeating the listing crossing.
+            await connection.ExecuteAsync(
+                IncrementalShowVenueRefreshSql + IncrementalSourceReviewRefreshSql,
+                new { artist.id }
+            );
+        });
+    }
+
+    private static string BuildShowRebuildSql(bool reviewsHaveRatings)
+    {
         var sql =
             @"
-BEGIN;
-
 -- Update durations
 WITH durs AS (
 	SELECT
@@ -395,7 +443,7 @@ WHERE
 ;
 			";
 
-        if (artist.features.reviews_have_ratings)
+        if (reviewsHaveRatings)
         {
             sql +=
                 @"
@@ -608,12 +656,8 @@ WHERE
 		FROM shows s
 		WHERE s.id = ssi.show_id
 	);
-
-COMMIT;
 ";
 
-        sql += IncrementalShowVenueRefreshSql + IncrementalSourceReviewRefreshSql;
-
-        await db.WithWriteConnection(con => con.ExecuteAsync(sql, new { artist.id }));
+        return sql;
     }
 }

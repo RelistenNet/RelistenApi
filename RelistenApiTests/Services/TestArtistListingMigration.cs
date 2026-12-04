@@ -2,10 +2,10 @@ using Dapper;
 using FluentAssertions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
-using Migrations;
 using Relisten;
 using Relisten.Api.Models;
 using Relisten.Data;
+using ArtistListingMigration = Migrations.ArtistListing;
 
 namespace RelistenApiTests.Services;
 
@@ -16,7 +16,8 @@ public sealed class TestArtistListingMigration
     public async Task ExistingArtistsPredateTheLongTail()
     {
         MigratedTestDatabase.RequireLocalDatabase();
-        await using var database = await MigrationTestDatabase.CreateBeforeAsync<ArtistListing>();
+        await using var database =
+            await MigrationTestDatabase.CreateBeforeAsync<ArtistListingMigration>();
         var connection = database.Connection;
         await connection.ExecuteAsync(
             """

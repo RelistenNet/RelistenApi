@@ -24,12 +24,10 @@ public class TestCatalogRebuildDates
     private string? previousRead;
 
     [OneTimeSetUp]
-    public void Start()
+    public async Task Start()
     {
-        if (Environment.GetEnvironmentVariable("RELISTEN_LOCAL_INGESTION_TESTS") != "1")
-        {
-            Assert.Ignore("Run ./test-local.sh to include local integration tests.");
-        }
+        MigratedTestDatabase.RequireLocalDatabase();
+        await using var catalog = await MigratedTestDatabase.OpenAsync();
 
         previousWrite = DbService.ConnStr;
         previousRead = DbService.ReadOnlyConnStr;
