@@ -145,7 +145,7 @@ Fixtures must make the non-legacy result the one that would win: seed legacy art
 
 **Files:**
 - Create: `RelistenApi/Services/Data/ArtistListing.cs`
-- Modify: the per-artist rebuild in `RelistenApi/Services/Data/CatalogRebuildService.cs`, after its commit (`:598`)
+- Modify: the per-artist rebuild transaction in `RelistenApi/Services/Data/CatalogRebuildService.cs` (commits at `:598`)
 - Test: `RelistenApiTests/Services/TestArtistListing.cs`
 
 **Interfaces:**
@@ -155,9 +155,9 @@ Fixtures must make the non-legacy result the one that would win: seed legacy art
   - `NewArtistIsListedAtTwentyShows`: a new artist stays unlisted after a rebuild at 19 shows and is listed after a rebuild at 20.
   - `ExistingArtistIsNeverListedByShowCount`: an artist that predates the long tail with 300 shows stays unlisted. (D2)
   - `UnlistedArtistStaysUnlistedAboveTwenty`: a new artist at 25 shows with `listed = false` stays unlisted after a rebuild that adds a show.
-- [ ] **Step 2: Run** `./test-local.sh --filter TestArtistListing` and expect FAIL.
   - `ListingSurvivesARetryAfterCommit`: a rebuild that commits the 20th show and then fails, retried, leaves the artist listed. A retry after a moderator unlisted the artist leaves it unlisted.
-- [ ] **Step 3: Implement.** Read the show count before the rebuild and apply the crossing in the same transaction that writes the shows, under the artist lock the Listing page also takes. Applying it after commit would miss the crossing on a Temporal retry, because the retry starts at 20 (`CatalogRebuildService.cs:598`, `CatalogSteps.cs:25`). An artist that falls below 20 and comes back crosses again and is listed again; shows rarely disappear, so that's accepted.
+- [ ] **Step 2: Run** `./test-local.sh --filter TestArtistListing` and expect FAIL.
+- [ ] **Step 3: Implement.** Read the show count before the rebuild and apply the crossing in the same transaction that writes the shows, after locking the artist row with `SELECT ... FROM artists WHERE id = @id FOR UPDATE`, the lock the Listing page also takes. Applying it after commit would miss the crossing on a Temporal retry, because the retry starts at 20 (`CatalogRebuildService.cs:598`, `CatalogSteps.cs:25`). An artist that falls below 20 and comes back crosses again and is listed again; shows rarely disappear, so that's accepted.
 - [ ] **Step 4: Run** and expect PASS.
 - [ ] **Step 5: Commit** `List new artists at twenty shows`.
 
