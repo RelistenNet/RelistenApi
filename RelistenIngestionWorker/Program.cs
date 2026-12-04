@@ -32,6 +32,13 @@ if (purgeAccount && (args is not [_, "--user", var user] || !UserId.TryParse(use
     return;
 }
 
+if (MissingArtistLabelReaskValue(args) is { } reaskOption)
+{
+    Console.Error.WriteLine($"Expected a value after {reaskOption}.");
+    Environment.ExitCode = 1;
+    return;
+}
+
 var registerSchedules = args.Contains("--register-schedules");
 var migrate = args.Contains("--migrate");
 var builder = CreateWorkerBuilder(purgeAccount ? [] : args);
@@ -65,6 +72,7 @@ var operations = new[]
     "cancel",
     "rebuild-artist",
     "norm-songs",
+    "norm-artist-labels",
     "norm-venues",
     "repair-jerry-venues",
     "search-build",
@@ -154,7 +162,9 @@ static HostApplicationBuilder CreateWorkerBuilder(string[] arguments)
             .Where(argument => argument != "--register-schedules" && argument != "--migrate")
             // A bare flag has no value for configuration: --rematch reads as --rematch=true.
             .Select(argument =>
-                argument is "--rematch" or "--intake" ? argument + "=true" : argument
+                argument is "--rematch" or "--intake" or "--norm-artist-labels"
+                    ? argument + "=true"
+                    : argument
             )
             .ToArray()
     );
@@ -210,6 +220,41 @@ static HostApplicationBuilder CreateWorkerBuilder(string[] arguments)
     return builder;
 }
 
+// The configuration provider drops a trailing option without a value. For a paid artist
+// label run, dropping a re-ask option would change a targeted request to the entire queue.
+static string? MissingArtistLabelReaskValue(string[] arguments)
+{
+    if (
+        !arguments.Any(argument =>
+            argument.Equals("--norm-artist-labels", StringComparison.OrdinalIgnoreCase)
+            || argument.StartsWith("--norm-artist-labels=", StringComparison.OrdinalIgnoreCase)
+        )
+    )
+    {
+        return null;
+    }
+
+    for (var i = 0; i < arguments.Length; i++)
+    {
+        var argument = arguments[i];
+        if (
+            (
+                argument.Equals("--reask", StringComparison.OrdinalIgnoreCase)
+                || argument.Equals("--reask-file", StringComparison.OrdinalIgnoreCase)
+            )
+            && (
+                i + 1 == arguments.Length
+                || arguments[i + 1].StartsWith("--", StringComparison.Ordinal)
+            )
+        )
+        {
+            return argument;
+        }
+    }
+
+    return null;
+}
+
 static bool ValidateOperationSelection(
     IConfiguration configuration,
     string[] operations,
@@ -232,6 +277,12 @@ static bool ValidateOperationSelection(
     )
     {
         Console.Error.WriteLine("Provider, item, and year options require --import.");
+        return false;
+    }
+
+    if (configuration["norm-artist-labels"] == null && configuration["from-decisions"] != null)
+    {
+        Console.Error.WriteLine("--from-decisions requires --norm-artist-labels.");
         return false;
     }
 

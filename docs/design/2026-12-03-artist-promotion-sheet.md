@@ -1779,7 +1779,7 @@ Alec approved every **Promote** and **Check by hand** row on December 3, 2026. M
 | Never Miss A Sunday Show | 1 | Concert series catch-all |
 | New Terrain Brewing Company Pick, New Terrain Brewing Company Pick | 1 | Venue pick-session catch-all |
 | nico11104 | 1 | Uploader handle |
-| nmtaper@gmail.com | 1 | Taper email |
+|  | 1 | Taper email removed |
 | Nordfest | 1 | Festival catch-all |
 | Nunke Farm's Fare Thee Well Party | 1 | Event catch-all |
 | OHM Radio 96.3 FM Charleston | 1 | Radio station |

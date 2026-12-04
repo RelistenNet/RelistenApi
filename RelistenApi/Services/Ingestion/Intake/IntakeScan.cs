@@ -9,6 +9,7 @@ using Dapper;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Relisten.Normalization;
+using Relisten.Normalization.Artists;
 using Relisten.Vendor.ArchiveOrg;
 
 namespace Relisten.Ingestion.Intake;

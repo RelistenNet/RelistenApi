@@ -7,6 +7,7 @@ using Relisten.Data;
 using Relisten.Ingestion;
 using Relisten.Ingestion.Workflows;
 using Relisten.Normalization;
+using Relisten.Normalization.Artists;
 using Relisten.Normalization.Temporal;
 using Relisten.Search;
 using RelistenIngestionWorker.PlaylistSearch;
@@ -83,6 +84,11 @@ internal sealed class IngestionOperatorCommands(
             );
         }
 
+        if (operation == "norm-artist-labels")
+        {
+            return await ProposeArtistLabelsAsync();
+        }
+
         // Venues run only for the artists switched on (features.norm_venues): --norm-venues=all
         // is every one of them; one artist must be switched on first.
         if (operation == "norm-venues")
@@ -144,6 +150,32 @@ internal sealed class IngestionOperatorCommands(
         };
     }
 
+    private async Task<string> ProposeArtistLabelsAsync()
+    {
+        var maxChunks = MaxChunks();
+        var reask = ReaskTitles(rejectEmpty: true)
+            ?.Select(ArtistLabel.NormalizeDisplay)
+            .Distinct()
+            .ToArray();
+        if (configuration["from-decisions"] is not { } path)
+        {
+            var workflow = await normalization.ProposeArtistLabelsAsync(new(maxChunks, reask));
+            return workflow.Id;
+        }
+
+        if (maxChunks != null || reask != null)
+        {
+            throw new InvalidImportRequest(
+                "--from-decisions cannot be combined with --max-chunks or --reask."
+            );
+        }
+
+        using var source = File.OpenText(path);
+        var rows = ArtistLabelDecisionCsv.Read(source).ToArray();
+        var reviewed = await normalization.ProposeArtistLabelsAsync(new(Reviewed: rows));
+        return JsonSerializer.Serialize(await reviewed.GetResultAsync());
+    }
+
     /// --max-chunks caps a run's model calls; a value that isn't a positive number is an error,
     /// never an uncapped run.
     private int? MaxChunks()
@@ -166,12 +198,19 @@ internal sealed class IngestionOperatorCommands(
 
     /// --reask="A|B" or --reask-file=path (one per line): titles to ask about again, or for
     /// venues "Name@Location" rows ("The Greek Theatre@Redlands, CA"; a bare name is any town).
-    private IReadOnlyList<string>? ReaskTitles()
+    private IReadOnlyList<string>? ReaskTitles(bool rejectEmpty = false)
     {
-        var titles = configuration["reask-file"] is { } file
-            ? File.ReadAllLines(file)
-            : (configuration["reask"] ?? "").Split('|');
+        var file = configuration["reask-file"];
+        var reask = configuration["reask"];
+        var titles = file != null ? File.ReadAllLines(file) : (reask ?? "").Split('|');
         var list = titles.Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
+        if (rejectEmpty && list.Count == 0 && (file != null || reask != null))
+        {
+            throw new InvalidImportRequest(
+                "--reask and --reask-file must specify at least one artist label."
+            );
+        }
+
         return list.Count == 0 ? null : list;
     }
 

@@ -12,6 +12,7 @@ COPY RelistenApi/ RelistenApi/
 COPY Relisten.Normalization/ Relisten.Normalization/
 COPY Relisten.Identifiers/ Relisten.Identifiers/
 COPY Relisten.Search.Contracts/ Relisten.Search.Contracts/
+COPY docs/design/2026-12-03-artist-promotion-sheet.md docs/design/2026-12-03-artist-promotion-sheet.md
 RUN dotnet publish RelistenApi/RelistenApi.csproj -c Release -o /app/publish --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

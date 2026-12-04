@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace Relisten.Ingestion.Intake;
+namespace Relisten.Normalization.Artists;
 
 /// <summary>Derives a stable review key from Archive's free-text creator values.</summary>
 public static class ArtistLabel
@@ -22,6 +22,9 @@ public static class ArtistLabel
 
         return normalized.Length == 0 ? Missing : normalized;
     }
+
+    public static string NormalizeDisplay(string label) =>
+        label == Missing ? Missing : Normalize(label.Split(';'));
 
     public static string Display(IReadOnlyList<string> creators) =>
         creators.Count == 0 ? Missing : RawCreator(creators);

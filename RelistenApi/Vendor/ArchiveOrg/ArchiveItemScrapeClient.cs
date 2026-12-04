@@ -5,10 +5,10 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Relisten.Import;
+using Relisten.Normalization.Artists;
 
 namespace Relisten.Vendor.ArchiveOrg;
 
@@ -24,7 +24,7 @@ public sealed record IntakeItem(
 
 public sealed record ArchiveItemPage(IReadOnlyList<IntakeItem> Items, string? Cursor, int Total);
 
-public sealed partial class ArchiveItemScrapeClient(HttpClient http)
+public sealed class ArchiveItemScrapeClient(HttpClient http)
 {
     public const string TapersSection = "taperssection";
     public const string AadamJacobs = "aadamjacobs";
@@ -129,7 +129,10 @@ public sealed partial class ArchiveItemScrapeClient(HttpClient http)
     private static IntakeItem ReadItem(JsonElement item, string collection)
     {
         var identifier = Text(item, "identifier");
-        if (string.IsNullOrWhiteSpace(identifier) || EmailPattern().IsMatch(identifier))
+        if (
+            string.IsNullOrWhiteSpace(identifier)
+            || ArtistLabelText.RemoveEmail(identifier) != identifier
+        )
         {
             throw new InvalidDataException("Archive returned an invalid intake identifier.");
         }
@@ -170,21 +173,5 @@ public sealed partial class ArchiveItemScrapeClient(HttpClient http)
     private static string? Text(JsonElement value) =>
         value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
-    internal static string? RemoveEmail(string? text)
-    {
-        if (text == null)
-        {
-            return null;
-        }
-
-        // Allowed evidence fields are free text, so they can still contain emails.
-        var cleaned = EmailPattern().Replace(text, "");
-        return string.IsNullOrWhiteSpace(cleaned) ? null : cleaned;
-    }
-
-    [GeneratedRegex(
-        @"[^\s<>""(),;:@]+@[^\s<>""(),;:@]+\.[^\s<>""(),;:@]+",
-        RegexOptions.CultureInvariant
-    )]
-    private static partial Regex EmailPattern();
+    internal static string? RemoveEmail(string? text) => ArtistLabelText.RemoveEmail(text);
 }

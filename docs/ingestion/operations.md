@@ -103,6 +103,11 @@ dotnet run --project RelistenIngestionWorker -- --import=grateful-dead --item=UP
 # Scan the intake collections and sync decisions without running collection discovery.
 dotnet run --project RelistenIngestionWorker -- --intake
 
+# Propose answers for open intake labels (workflow norm/artist-labels).
+dotnet run --project RelistenIngestionWorker -- --norm-artist-labels --max-chunks=2
+dotnet run --project RelistenIngestionWorker -- --norm-artist-labels --reask="Act A|Act B"
+dotnet run --project RelistenIngestionWorker -- --norm-artist-labels --from-decisions=docs/ingestion/artist-label-decisions.csv
+
 # Preserve the legacy provider-specific year filters.
 dotnet run --project RelistenIngestionWorker -- --import=grateful-dead --year=2026
 
@@ -146,6 +151,25 @@ dotnet run --project RelistenIngestionWorker -- purge-account --user user_XXXXXX
 # Build playlist search from the accounts and catalog databases, then publish its alias.
 dotnet run --project RelistenIngestionWorker -- --playlist-search-build=true
 ```
+
+The label pass first writes exact-name and promotion-sheet dismissal proposals. It then asks
+OpenAI about remaining open labels in batches of up to 50. Set `OpenAI:Model` and `OpenAI:ApiKey`
+on the worker. `--max-chunks` caps model calls only. A failed model activity counts against the cap
+and the workflow moves to the next batch. Run the command again to revisit labels still missing
+proposals. Three consecutive failed model activities fail the workflow. Open the
+`norm/artist-labels` execution result in the Temporal UI for `FailedChunks`, `InputTokens`, and
+`OutputTokens`. Token totals cover completed activities with a model reply. Failed attempts can
+still incur provider charges.
+
+Use `--reask` with pipe-separated labels, or `--reask-file` with one label per line, to revisit a
+specific set of labels with existing proposals. The old proposal remains available until there's a
+valid replacement. The command rejects a missing option value or an empty list. It skips
+moderator-owned review items. All proposals wait for moderator review.
+
+Use `--from-decisions` for a local review export. That run writes the reviewed proposals without a
+model call and prints the slugs it skipped because they were missing or mapped to a native Archive
+collection. It also reports labels whose proposed new artist name matches an existing artist
+with its own Archive collection. Run the ordinary pass afterward for labels the export did not cover.
 
 Playlist search writes use the `user-data` worker and both database connections.
 The User Service signals the playlist's workflow after saving changes. That

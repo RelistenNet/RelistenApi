@@ -10,6 +10,7 @@ using Relisten.Ingestion.Intake;
 using Relisten.Ingestion.Providers.Archive;
 using Relisten.Ingestion.Workflows;
 using Relisten.Normalization;
+using Relisten.Normalization.Artists;
 using Temporalio.Client;
 using Temporalio.Testing;
 
@@ -60,6 +61,72 @@ public partial class TestIngestionPersistence
         await SyncIntake();
 
         (await SyncedArtists(first)).Should().ContainSingle().Which.Id.Should().Be(sharedArtist);
+    }
+
+    [Test, Category("ArchiveIntake")]
+    public async Task SyncCannotCreateAnArtistWithAnExistingNativeArchiveName()
+    {
+        var name = $"Native Archive Act {artistId}";
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                "UPDATE artists SET name = @name WHERE id = @artistId",
+                new { name, artistId }
+            )
+        );
+        var label = $"archive act misspelling {artistId}";
+        var proposed = $"The Native Archive Act {artistId}.";
+        await AddIntakeDecision(label, "new_artist", name: proposed);
+
+        await SyncIntake();
+
+        (await SyncedArtists(label)).Should().BeEmpty();
+        (
+            await db.WithWriteConnection(c =>
+                c.ExecuteScalarAsync<bool>(
+                    "SELECT EXISTS (SELECT 1 FROM artists WHERE name = @proposed)",
+                    new { proposed }
+                )
+            )
+        )
+            .Should()
+            .BeFalse();
+    }
+
+    [Test, Category("ArchiveIntake")]
+    public async Task SameNameArchiveArtistDoesNotEvictAnExistingIntakeLabel()
+    {
+        var name = $"The Riverbank Quartet {artistId}.";
+        var label = $"riverbank quartet {artistId}";
+        await AddIntakeDecision(label, "new_artist", name: name);
+        await SyncIntake();
+        var original = (await SyncedArtists(label)).Should().ContainSingle().Subject;
+
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                """
+                WITH native AS (
+                    INSERT INTO artists (uuid, name, slug, updated_at)
+                    VALUES (@uuid, @name, @slug, now()) RETURNING id
+                )
+                INSERT INTO artists_upstream_sources (artist_id, upstream_source_id, upstream_identifier)
+                SELECT id, 1, @collection FROM native
+                """,
+                new
+                {
+                    uuid = Guid.NewGuid(),
+                    name = $"Riverbank Quartet {artistId}",
+                    slug = $"native-riverbank-{artistId}",
+                    collection = $"RiverbankQuartet{artistId}",
+                }
+            )
+        );
+        var sibling = $"river-bank quartet {artistId}";
+        await AddIntakeDecision(sibling, "new_artist", name: name);
+
+        await SyncIntake();
+
+        (await SyncedArtists(label)).Should().Equal(original);
+        (await SyncedArtists(sibling)).Should().BeEmpty();
     }
 
     [Test, Category("ArchiveIntake")]

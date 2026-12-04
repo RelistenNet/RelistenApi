@@ -9,6 +9,7 @@ using Dapper;
 using Microsoft.Extensions.Logging;
 using Relisten.Api.Models;
 using Relisten.Data;
+using Relisten.Normalization.Artists;
 using Relisten.Services.Indexing;
 using Relisten.Vendor.ArchiveOrg;
 
@@ -50,6 +51,12 @@ public sealed class IntakeLabelSync(
         foreach (var decision in state.Decisions)
         {
             token.ThrowIfCancellationRequested();
+            if (ExistingMappingMatchesDecision(decision, state))
+            {
+                retained.Add(decision.Label);
+                continue;
+            }
+
             var (artist, newArtist) = await ResolveArtistAsync(decision, state);
             if (artist == null)
             {
@@ -57,17 +64,6 @@ public sealed class IntakeLabelSync(
             }
 
             created += newArtist ? 1 : 0;
-            if (
-                state.Labels.TryGetValue(decision.Label, out var current)
-                && current.Decision == decision.Uuid
-                && current.ArtistId == artist.Id
-                && artist.Mapping == Collection
-            )
-            {
-                retained.Add(decision.Label);
-                continue;
-            }
-
             await EnsureMappingAsync(artist, token);
             var creators = decision
                 .Creators.Union(
@@ -89,6 +85,15 @@ public sealed class IntakeLabelSync(
         return new(created, added, removed);
     }
 
+    // Once materialized, the same decision owns the same intake mapping. Finding a separate
+    // artist with its own collection does not revoke that decision on a later sync.
+    private static bool ExistingMappingMatchesDecision(Decision decision, SyncState state) =>
+        state.Labels.TryGetValue(decision.Label, out var current)
+        && current.Decision == decision.Uuid
+        && state.ArtistsById.TryGetValue(current.ArtistId, out var artist)
+        && artist.Mapping == Collection
+        && (decision.ArtistUuid == null || decision.ArtistUuid == artist.Uuid);
+
     private async Task<(ArtistTarget? Artist, bool Created)> ResolveArtistAsync(
         Decision decision,
         SyncState state
@@ -109,6 +114,16 @@ public sealed class IntakeLabelSync(
 
         var name = decision.NewArtistName!;
         var key = ArtistLabel.Normalize([name]);
+        if (state.NativeArtistNames.Contains(key))
+        {
+            // A native artist may have appeared after the moderator approved the name.
+            log.LogWarning(
+                "Archive intake decision {Decision} names an artist with its own collection",
+                decision.Uuid
+            );
+            return (null, false);
+        }
+
         if (state.CreatedArtists.TryGetValue(key, out var previous))
         {
             return (previous, false);
@@ -284,9 +299,14 @@ public sealed class IntakeLabelSync(
 
             return new SyncState(
                 artistRows.ToDictionary(artist => artist.Uuid),
+                byId,
                 artistRows
                     .Select(artist => artist.Slug)
                     .ToHashSet(StringComparer.OrdinalIgnoreCase),
+                artistRows
+                    .Where(artist => artist.HasNativeMapping)
+                    .Select(artist => ArtistLabel.Normalize([artist.Name]))
+                    .ToHashSet(StringComparer.Ordinal),
                 decisions,
                 labels,
                 created
@@ -321,7 +341,9 @@ public sealed class IntakeLabelSync(
 
     private sealed record SyncState(
         Dictionary<Guid, ArtistTarget> Artists,
+        Dictionary<int, ArtistTarget> ArtistsById,
         HashSet<string> Slugs,
+        HashSet<string> NativeArtistNames,
         Decision[] Decisions,
         Dictionary<string, CurrentLabel> Labels,
         Dictionary<string, ArtistTarget> CreatedArtists

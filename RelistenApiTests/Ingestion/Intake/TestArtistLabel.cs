@@ -1,4 +1,4 @@
-using Relisten.Ingestion.Intake;
+using Relisten.Normalization.Artists;
 
 namespace RelistenApiTests.Ingestion.Intake;
 
