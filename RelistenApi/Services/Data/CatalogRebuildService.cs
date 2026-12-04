@@ -271,7 +271,7 @@ COMMIT;
         var rebuildSql = BuildShowRebuildSql(artist.features.reviews_have_ratings);
         await db.WithWriteConnection(async connection =>
         {
-            bool listedAutomatically;
+            int? listingThreshold;
             using (var transaction = connection.BeginTransaction())
             {
                 // The admin takes this same lock before changing listing. Count in a
@@ -288,7 +288,7 @@ COMMIT;
                 );
 
                 await connection.ExecuteAsync(rebuildSql, new { artist.id }, transaction);
-                listedAutomatically = await ArtistListing.ApplyAutomaticListing(
+                listingThreshold = await ArtistListing.ApplyAutomaticListing(
                     connection,
                     transaction,
                     artist.id,
@@ -297,13 +297,13 @@ COMMIT;
                 transaction.Commit();
             }
 
-            if (listedAutomatically)
+            if (listingThreshold.HasValue)
             {
                 logger.LogInformation(
                     "Artist {ArtistId} ({ArtistSlug}) listed at {ShowThreshold} shows (automatic threshold)",
                     artist.id,
                     artist.slug,
-                    ArtistListing.ShowsToList
+                    listingThreshold.Value
                 );
             }
 
