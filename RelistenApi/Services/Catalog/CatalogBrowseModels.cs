@@ -14,6 +14,7 @@ public sealed class CatalogArtist : CatalogTimestamps
     public string? sort_name { get; set; }
     public string? musicbrainz_id { get; set; }
     public int featured { get; set; }
+    public bool listed { get; set; }
     public int show_count { get; set; }
     public int source_count { get; set; }
     public Relisten.Api.Models.PopularityMetrics? Popularity { get; set; }
