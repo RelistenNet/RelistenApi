@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Relisten.Vendor.ArchiveOrg;
@@ -24,6 +25,30 @@ public sealed class IntakeActivities(
             result.Waiting,
             result.Labels,
             result.SkippedModeratorOwned
+        );
+        return result;
+    }
+}
+
+public sealed class IntakeSyncActivities(IntakeLabelSync sync, ILogger<IntakeSyncActivities> log)
+{
+    [Activity("Intake.SyncLabels")]
+    public async Task<IntakeSyncResult> SyncLabels(
+        IngestionExecution execution,
+        Dictionary<string, string[]> observedCreators
+    )
+    {
+        using var heartbeat = new ActivityHeartbeat();
+        var result = await sync.RunAsync(
+            execution.Deadline,
+            ActivityExecutionContext.Current.CancellationToken,
+            observedCreators
+        );
+        log.LogInformation(
+            "Archive intake created {ArtistsCreated} artists, synchronized {LabelsAdded} labels and removed {LabelsRemoved} labels",
+            result.ArtistsCreated,
+            result.LabelsAdded,
+            result.LabelsRemoved
         );
         return result;
     }

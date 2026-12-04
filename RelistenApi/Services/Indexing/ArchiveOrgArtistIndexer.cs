@@ -240,7 +240,24 @@ public class ArchiveOrgArtistIndexer
         PerformContext? context
     )
     {
-        var baseSlug = SlugUtils.Slugify(item.title);
+        var slug = AllocateSlug(item.title, existingSlugs);
+        if (slug != null && context != null)
+        {
+            var baseSlug = SlugUtils.Slugify(item.title);
+            if (slug != baseSlug)
+            {
+                context.WriteLine(
+                    $"archive.org artist slug conflict: base={baseSlug} identifier={item.identifier} resolved={slug}"
+                );
+            }
+        }
+
+        return slug;
+    }
+
+    internal static string? AllocateSlug(string name, HashSet<string> existingSlugs)
+    {
+        var baseSlug = SlugUtils.Slugify(name);
         if (string.IsNullOrWhiteSpace(baseSlug))
         {
             return null;
@@ -257,9 +274,6 @@ public class ArchiveOrgArtistIndexer
             var candidate = $"{baseSlug}-{suffix}";
             if (!existingSlugs.Contains(candidate))
             {
-                context?.WriteLine(
-                    $"archive.org artist slug conflict: base={baseSlug} identifier={item.identifier} resolved={candidate}"
-                );
                 return candidate;
             }
         }

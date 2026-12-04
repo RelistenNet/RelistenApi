@@ -286,6 +286,17 @@ namespace Relisten.Data
             string providerName
         ) => ReadArtistSources(artist, readOnly: false, providerName);
 
+        public Task<IEnumerable<string>> IdentifiersUnderOtherArtists(
+            int artistId,
+            string[] identifiers
+        ) =>
+            db.WithWriteConnection(connection =>
+                connection.QueryAsync<string>(
+                    "SELECT DISTINCT upstream_identifier FROM sources WHERE upstream_identifier = ANY(@identifiers) AND artist_id <> @artistId",
+                    new { artistId, identifiers }
+                )
+            );
+
         private Task<IEnumerable<Source>> ReadArtistSources(
             Artist artist,
             bool readOnly,
@@ -364,7 +375,8 @@ namespace Relisten.Data
         // item can reattach those same track identities on import.
         public async Task<int> RemoveSourcesWithUpstreamIdentifiers(
             int artistId,
-            IEnumerable<string> upstreamIdentifiers
+            IEnumerable<string> upstreamIdentifiers,
+            string? providerName = null
         )
         {
             return await db.WithWriteConnection(con =>
@@ -372,9 +384,13 @@ namespace Relisten.Data
                     @"
                 WITH source_ids AS MATERIALIZED (
                     SELECT id
-                    FROM sources
+                    FROM sources s
                     WHERE upstream_identifier = ANY(@upstreamIdentifiers)
                         AND artist_id = @artistId
+                        AND (@providerName::text IS NULL OR EXISTS (
+                            SELECT 1 FROM links l JOIN upstream_sources u ON u.id = l.upstream_source_id
+                            WHERE l.source_id = s.id AND u.name = @providerName
+                        ))
                 ), deleted_review_counts AS (
                     DELETE FROM source_review_counts
                     WHERE source_id IN (SELECT id FROM source_ids)
@@ -382,7 +398,12 @@ namespace Relisten.Data
                 DELETE FROM sources
                 WHERE id IN (SELECT id FROM source_ids)
             ",
-                    new { artistId, upstreamIdentifiers = upstreamIdentifiers.ToList() }
+                    new
+                    {
+                        artistId,
+                        upstreamIdentifiers = upstreamIdentifiers.ToList(),
+                        providerName,
+                    }
                 )
             );
         }

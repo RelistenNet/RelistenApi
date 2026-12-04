@@ -61,6 +61,7 @@ var operations = new[]
 {
     "import",
     "batch",
+    "intake",
     "cancel",
     "rebuild-artist",
     "norm-songs",
@@ -152,7 +153,9 @@ static HostApplicationBuilder CreateWorkerBuilder(string[] arguments)
         arguments
             .Where(argument => argument != "--register-schedules" && argument != "--migrate")
             // A bare flag has no value for configuration: --rematch reads as --rematch=true.
-            .Select(argument => argument == "--rematch" ? "--rematch=true" : argument)
+            .Select(argument =>
+                argument is "--rematch" or "--intake" ? argument + "=true" : argument
+            )
             .ToArray()
     );
     SqlMapper.AddTypeHandler(new PersistentIdentifierHandler());

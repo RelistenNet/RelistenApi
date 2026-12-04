@@ -280,6 +280,9 @@ namespace Relisten.Vendor.ArchiveOrg
         public DateTime? addeddate { get; set; }
         public DateTime? publicdate { get; set; }
 
+        [JsonConverter(typeof(SingleOrArrayConverter<string>))]
+        public List<string>? creator { get; set; }
+
         [JsonConverter(typeof(SingleOrArrayConverter<DateTime>))]
         public List<DateTime> updatedate { get; set; } = null!;
 

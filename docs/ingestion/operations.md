@@ -61,11 +61,22 @@ Schedules use UTC and skip overlapping runs:
 Thin refresh selection uses `ArtistService.UuidsForImport` and provider-specific
 year rules. A small local seed does not limit a full artist import.
 
-Archive artist discovery finishes with `Intake.Scan` on `ingest-archive`.
+Archive artist discovery finishes with `Intake.Scan` on `ingest-archive` and
+`Intake.SyncLabels` on `ingest-db`.
 The scan logs the number of items listed, items waiting for review, and labels
 waiting per collection. An incomplete listing fails the activity before it
 changes the review queue. Check the activity error and let Temporal retry before
 using the queue counts to assess that day's discovery.
+
+Sync turns active performer-label decisions into artist mappings for
+`taperssection`. The next full catalog refresh lists each artist's approved
+labels and imports eligible tapes. Targeted imports apply the same label and
+existing-source checks. Each item rechecks its label before writing so a tape
+queued before a decision ended cannot import after sync removes the label.
+Deletion checks keep the five-candidate default and
+count only Archive-linked sources for these mappings. A mapping with no labels
+skips listing and deletion checks. A tape whose MP3s all lack the fields needed
+to build tracks is logged and skipped before any write.
 
 `--register-schedules` creates `relisten-search-build` paused. Enable it after
 the production index and endpoint have been verified. Manual and scheduled
@@ -88,6 +99,9 @@ dotnet run --project RelistenIngestionWorker -- --import=grateful-dead
 # Refresh only Archive or import one of its recordings.
 dotnet run --project RelistenIngestionWorker -- --import=grateful-dead --provider=archive.org
 dotnet run --project RelistenIngestionWorker -- --import=grateful-dead --item=UPSTREAM_IDENTIFIER
+
+# Scan the intake collections and sync decisions without running collection discovery.
+dotnet run --project RelistenIngestionWorker -- --intake
 
 # Preserve the legacy provider-specific year filters.
 dotnet run --project RelistenIngestionWorker -- --import=grateful-dead --year=2026

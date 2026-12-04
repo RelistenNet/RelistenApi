@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Dapper;
+using Microsoft.Extensions.Logging;
 using Relisten.Ingestion;
+using Relisten.Ingestion.Intake;
 using Relisten.Ingestion.Providers.Archive;
 using Relisten.Vendor;
 using Relisten.Vendor.ArchiveOrg;
@@ -16,10 +19,31 @@ public partial class ArchiveOrgImporter
     /// <summary>Freezes changed items and the complete collection membership used for deletion checks.</summary>
     public async Task<ArchiveSelection> DiscoverRecordingsAsync(ProviderContext context, int? year)
     {
-        var docs = await new ArchiveOrgSearchClient(http).FetchAllAsync(
-            context.Source.upstream_identifier,
-            year
-        );
+        var search = new ArchiveOrgSearchClient(http);
+        IList<SearchDoc> docs;
+        if (IsIntake(context))
+        {
+            var labels = await ReadIntakeLabelsAsync(context.Artist.id);
+            if (labels.Length == 0)
+            {
+                return new([], [], SkipDeletionCheck: true);
+            }
+
+            var creators = labels
+                .SelectMany(label => label.Creators)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            var found = await search.FetchByCreatorsAsync(
+                ArchiveItemScrapeClient.TapersSection,
+                creators,
+                year
+            );
+            docs = await FilterIntakeListingAsync(context.Artist.id, labels, found);
+        }
+        else
+        {
+            docs = await search.FetchAllAsync(context.Source.upstream_identifier, year);
+        }
 
         await PreloadData(context.Artist);
         var selected = new List<DiscoveredItem<ArchiveItemId, ArchiveSelectedItem>>();
@@ -75,6 +99,20 @@ public partial class ArchiveOrgImporter
         // transaction; the source upsert preserves identity if another attempt committed.
         return await context.CommitAsync(async () =>
         {
+            if (
+                IsIntake(context)
+                && !await LockApprovedLabelAsync(context.Artist.id, item.Input.Document)
+            )
+            {
+                return new(
+                    item.Id,
+                    ItemDisposition.Skipped,
+                    null,
+                    ArchiveSkipReason.LabelNoLongerApproved,
+                    "The selected label no longer belongs to this artist"
+                );
+            }
+
             var source = await _sourceService.ForUpstreamIdentifierFromPrimary(
                 context.Artist,
                 item.Id.Value
@@ -87,6 +125,27 @@ public partial class ArchiveOrgImporter
                     source == null ? null : new CatalogSourceId(source.id),
                     ArchiveSkipReason.NoVbrMp3,
                     "Metadata contains no VBR MP3 files"
+                );
+            }
+
+            if (
+                IsIntake(context)
+                && !metadata.Details.files!.Any(file =>
+                    file?.format == "VBR MP3" && HasRequiredTrackFields(file)
+                )
+            )
+            {
+                log.LogInformation(
+                    ImportEvents.ArchiveItemSkipped,
+                    "Skipping Archive intake item {ItemIdentifier}: every VBR MP3 was filtered out",
+                    item.Id.Value
+                );
+                return new(
+                    item.Id,
+                    ItemDisposition.Skipped,
+                    null,
+                    ArchiveSkipReason.NoPlayableTracks,
+                    "All VBR MP3 files lack a name or duration"
                 );
             }
 
@@ -120,7 +179,12 @@ public partial class ArchiveOrgImporter
         int deletionLimit = RefreshArchiveArtist.DefaultDeletionLimit
     )
     {
-        var existing = await _sourceService.AllForArtistFromPrimary(context.Artist);
+        if (selection.SkipDeletionCheck)
+        {
+            return new(ArchiveDeletionDisposition.NotApplicable, []);
+        }
+
+        var existing = await SourcesForDeletionAsync(context);
         var observed = selection.ObservedIdentifiers.Select(id => id.Value);
         var ineligible = noMp3.Select(id => id.Value).ToHashSet();
         var candidates = existing
@@ -181,11 +245,12 @@ public partial class ArchiveOrgImporter
             {
                 await _sourceService.RemoveSourcesWithUpstreamIdentifiers(
                     context.Artist.id,
-                    approved
+                    approved,
+                    IsIntake(context) ? "archive.org" : null
                 );
             }
 
-            var current = (await _sourceService.AllForArtistFromPrimary(context.Artist))
+            var current = (await SourcesForDeletionAsync(context))
                 .Select(s => s.upstream_identifier)
                 .ToHashSet();
 
@@ -213,12 +278,13 @@ public partial class ArchiveOrgImporter
             throw new ArgumentException("Unknown Archive item input.", nameof(input));
         }
 
-        // A targeted request must belong to this artist's collection. Ordinary
-        // refreshes already carry this evidence in their frozen discovery result.
+        // A shared intake collection alone does not establish a targeted tape's artist.
+        var intake = IsIntake(context);
         var document =
             await new ArchiveOrgSearchClient(http).FetchItemAsync(
                 context.Source.upstream_identifier,
-                requested.Item.Value
+                requested.Item.Value,
+                includeCreators: intake
             )
             ?? throw new ApplicationFailureException(
                 "The requested Archive item was not found in its collection.",
@@ -226,7 +292,77 @@ public partial class ArchiveOrgImporter
                 nonRetryable: true
             );
 
+        if (intake)
+        {
+            var labels = await ReadIntakeLabelsAsync(context.Artist.id);
+            var eligible = await FilterIntakeListingAsync(context.Artist.id, labels, [document]);
+            if (eligible.Count == 0)
+            {
+                throw new ApplicationFailureException(
+                    "The Archive tape has no approved label for this artist or is already under another artist.",
+                    "ArchiveIntakeItemIneligible",
+                    nonRetryable: true
+                );
+            }
+        }
+
         return new(requested.Item, new(document, "targeted_show"));
+    }
+
+    private static bool IsIntake(ProviderContext context) =>
+        context.Source.upstream_identifier == ArchiveItemScrapeClient.TapersSection;
+
+    private Task<IEnumerable<Relisten.Api.Models.Source>> SourcesForDeletionAsync(
+        ProviderContext context
+    ) =>
+        IsIntake(context)
+            ? _sourceService.AllForArtistWithLinkFromPrimary(context.Artist, "archive.org")
+            : _sourceService.AllForArtistFromPrimary(context.Artist);
+
+    private Task<IntakeLabel[]> ReadIntakeLabelsAsync(int artistId) =>
+        db.WithWriteConnection(async connection =>
+            (
+                await connection.QueryAsync<IntakeLabel>(
+                    "SELECT normalized_label AS label, creators FROM intake_labels WHERE artist_id = @artistId",
+                    new { artistId }
+                )
+            ).ToArray()
+        );
+
+    // Discovery is a snapshot. Serialize this write with a sync that removes or
+    // reassigns the same label, even if the item was selected hours earlier.
+    private Task<bool> LockApprovedLabelAsync(int artistId, SearchDoc doc) =>
+        db.WithWriteConnection(async connection =>
+            await connection.QuerySingleOrDefaultAsync<bool>(
+                "SELECT true FROM intake_labels WHERE artist_id = @artistId AND normalized_label = @label FOR SHARE",
+                new { artistId, label = ArtistLabel.Normalize(doc.creator ?? []) }
+            )
+        );
+
+    private async Task<IList<SearchDoc>> FilterIntakeListingAsync(
+        int artistId,
+        IntakeLabel[] labels,
+        IList<SearchDoc> docs
+    )
+    {
+        var approved = labels.Select(row => row.Label).ToHashSet(StringComparer.Ordinal);
+        var matching = docs.Where(doc =>
+                approved.Contains(ArtistLabel.Normalize(doc.creator ?? []))
+            )
+            .ToArray();
+        var alreadyOwned = (
+            await _sourceService.IdentifiersUnderOtherArtists(
+                artistId,
+                matching.Select(doc => doc.identifier).ToArray()
+            )
+        ).ToHashSet(StringComparer.Ordinal);
+        return matching.Where(doc => !alreadyOwned.Contains(doc.identifier)).ToArray();
+    }
+
+    private sealed class IntakeLabel
+    {
+        public string Label { get; init; } = null!;
+        public string[] Creators { get; init; } = [];
     }
 }
 

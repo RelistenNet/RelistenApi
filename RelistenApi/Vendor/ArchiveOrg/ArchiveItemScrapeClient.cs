@@ -170,7 +170,7 @@ public sealed partial class ArchiveItemScrapeClient(HttpClient http)
     private static string? Text(JsonElement value) =>
         value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
-    private static string? RemoveEmail(string? text)
+    internal static string? RemoveEmail(string? text)
     {
         if (text == null)
         {

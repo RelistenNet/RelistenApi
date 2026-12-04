@@ -70,6 +70,86 @@ public class TestIngestionHttp
         await list.Should().ThrowAsync<InvalidDataException>().WithMessage("*1 of 2*");
     }
 
+    [Test, Category("ArchiveIntake")]
+    public async Task CreatorSearchFollowsPagesAndKeepsCreatorArrays()
+    {
+        const int count = 1001;
+        var requests = new List<string>();
+        using var server = new FixtureHttpServer
+        {
+            Respond = uri =>
+            {
+                var query = QueryHelpers.ParseQuery(uri.Query);
+                requests.Add(query["q"].ToString());
+                query.TryGetValue("page", out var page);
+                var start = page == "2" ? 1000 : 0;
+                var length = page == "1" ? 1000 : 1;
+                return System.Text.Json.JsonSerializer.Serialize(
+                    new
+                    {
+                        responseHeader = new { status = 0 },
+                        response = new
+                        {
+                            numFound = count,
+                            start,
+                            docs = Enumerable
+                                .Range(start, length)
+                                .Select(i => new
+                                {
+                                    identifier = $"tape-{i:0000}",
+                                    creator = new[] { "Jerry Garcia", "David Grisman" },
+                                }),
+                        },
+                    }
+                );
+            },
+        };
+        using var http = new HttpClient(new FixtureRedirectHandler(server.Address));
+
+        var docs = await new ArchiveOrgSearchClient(http).FetchByCreatorsAsync(
+            "taperssection",
+            ["Jerry Garcia; David Grisman"]
+        );
+
+        docs.Should().HaveCount(count).And.Contain(doc => doc.identifier == "tape-1000");
+        docs[0].creator.Should().Equal("Jerry Garcia", "David Grisman");
+        requests
+            .Should()
+            .OnlyContain(query =>
+                query.Contains("\"Jerry Garcia\"") && query.Contains("\"David Grisman\"")
+            );
+    }
+
+    [Test, Category("ArchiveIntake")]
+    public async Task CreatorSearchBatchesVariantsAndIncludesMissingCreators()
+    {
+        var creators = Enumerable
+            .Range(0, 50)
+            .Select(i => $"Variant {i:00} {new string('x', 60)}")
+            .Append("")
+            .ToArray();
+        var queries = new List<string>();
+        using var server = new FixtureHttpServer
+        {
+            Respond = uri =>
+            {
+                queries.Add(QueryHelpers.ParseQuery(uri.Query)["q"].ToString());
+                return """{"responseHeader":{"status":0},"response":{"numFound":0,"start":0,"docs":[]}}""";
+            },
+        };
+        using var http = new HttpClient(new FixtureRedirectHandler(server.Address));
+
+        await new ArchiveOrgSearchClient(http).FetchByCreatorsAsync("taperssection", creators);
+
+        queries.Should().HaveCountGreaterThan(2);
+        queries.Should().OnlyContain(query => Uri.EscapeDataString(query).Length < 2000);
+        queries.Should().Contain(query => query.Contains("-creator:[* TO *]"));
+        foreach (var creator in creators.Where(name => name.Length > 0))
+        {
+            queries.Should().ContainSingle(query => query.Contains(creator));
+        }
+    }
+
     [Test]
     public async Task ActivityCancellationAndDisposalDoNotAffectTheNextClient()
     {

@@ -94,6 +94,7 @@ public static class TemporalIngestionRegistration
             .AddWorkflow<LocalWorkflow>()
             .AddWorkflow<RefreshBatchWorkflow>()
             .AddWorkflow<ArchiveArtistDiscoveryWorkflow>()
+            .AddWorkflow<ArchiveIntakeWorkflow>()
             .AddWorkflow<ArtistSearchReindexWorkflow>()
             .AddWorkflow<SearchBuildWorkflow>()
             .AddWorkflow<ScheduledSearchBuildWorkflow>()
@@ -105,6 +106,7 @@ public static class TemporalIngestionRegistration
             .AddScopedActivities<CatalogActivities>()
             .AddNormalizationActivities()
             .AddScopedActivities<IngestionBatchActivities>()
+            .AddScopedActivities<IntakeSyncActivities>()
             .AddScopedActivities<SearchBuildActivities>()
             .ConfigureOptions(o =>
             {

@@ -48,6 +48,7 @@ public static class IngestionServiceRegistration
         );
         services.AddScoped<IArchiveOrgCollectionIndexClient, ArchiveOrgCollectionIndexClient>();
         services.AddScoped<IntakeScan>();
+        services.AddScoped<IntakeLabelSync>();
         services.AddScoped<IArchiveOrgArtistIndexRepository, ArchiveOrgArtistIndexRepository>();
         services.AddScoped<ArchiveOrgArtistIndexer, ArchiveOrgArtistIndexer>();
         services.AddScoped<PopularityCacheService, PopularityCacheService>();

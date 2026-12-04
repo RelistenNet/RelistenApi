@@ -27,7 +27,7 @@ namespace RelistenApiTests.Ingestion;
 
 /// <summary>Opt-in tests use a disposable catalog database and a Temporal server owned by this fixture.</summary>
 [TestFixture, NonParallelizable, Category("LocalIngestion")]
-public class TestIngestionPersistence
+public partial class TestIngestionPersistence
 {
     private readonly IngestionLogCapture logs = new();
     private readonly RecordingNotifier notifications = new();

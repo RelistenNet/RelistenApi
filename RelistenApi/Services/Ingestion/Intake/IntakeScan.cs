@@ -18,7 +18,11 @@ public sealed record IntakeScanResult(
     int Waiting,
     int Labels,
     int SkippedModeratorOwned
-);
+)
+{
+    public Dictionary<string, string[]> UnmappedCreators { get; init; } =
+        new(StringComparer.Ordinal);
+}
 
 public sealed class IntakeScan(INormalizationDatabase database, ILogger<IntakeScan> log)
 {
@@ -91,20 +95,44 @@ public sealed class IntakeScan(INormalizationDatabase database, ILogger<IntakeSc
         );
         await run.FinishAsync();
 
+        ReportWaitingByCollection(classified.Waiting, log);
+        return new(items.Count, classified.Waiting.Count, questions.Length, moderatorOwned)
+        {
+            UnmappedCreators = CreatorsForNewMappings(classified.Decided, state.MaterializedLabels),
+        };
+    }
+
+    private static void ReportWaitingByCollection(IReadOnlyList<LabeledTape> waiting, ILogger? log)
+    {
         foreach (var collection in Collections)
         {
-            var waiting = classified
-                .Waiting.Where(tape => tape.Item.Collection == collection)
-                .ToArray();
+            var tapes = waiting.Where(tape => tape.Item.Collection == collection).ToArray();
             log?.LogInformation(
                 "Archive intake has {Waiting} items waiting in {Collection} across {Labels} labels",
-                waiting.Length,
+                tapes.Length,
                 collection,
-                waiting.Select(tape => tape.Label).Distinct().Count()
+                tapes.Select(tape => tape.Label).Distinct().Count()
             );
         }
-        return new(items.Count, classified.Waiting.Count, questions.Length, moderatorOwned);
     }
+
+    // Sync needs variants from this scan even before a just-approved label has a mapping.
+    private static Dictionary<string, string[]> CreatorsForNewMappings(
+        IReadOnlyList<LabeledTape> decided,
+        HashSet<string> materializedLabels
+    ) =>
+        decided
+            .Where(tape => !materializedLabels.Contains(tape.Label))
+            .GroupBy(tape => tape.Label, StringComparer.Ordinal)
+            .ToDictionary(
+                group => group.Key,
+                group =>
+                    group
+                        .Select(tape => ArtistLabel.RawCreator(tape.Item.Creators))
+                        .Distinct(StringComparer.Ordinal)
+                        .ToArray(),
+                StringComparer.Ordinal
+            );
 
     private static async Task<CatalogState> ReadCatalogAsync(
         NpgsqlConnection connection,
@@ -122,6 +150,9 @@ public sealed class IntakeScan(INormalizationDatabase database, ILogger<IntakeSc
                 WHERE mapping.upstream_source_id = 1 AND mapping.upstream_identifier IS DISTINCT FROM @intake;
 
                 SELECT normalized_label FROM norm.artist_label_decisions WHERE ended_at IS NULL;
+
+                SELECT l.normalized_label FROM intake_labels l
+                JOIN norm.artist_label_decisions d ON d.uuid = l.decision_uuid WHERE d.ended_at IS NULL;
                 """,
                 new
                 {
@@ -137,7 +168,8 @@ public sealed class IntakeScan(INormalizationDatabase database, ILogger<IntakeSc
             .Select(name => ArtistLabel.Normalize([name]))
             .ToHashSet(StringComparer.Ordinal);
         var decided = (await result.ReadAsync<string>()).ToHashSet(StringComparer.Ordinal);
-        return new(imported, nativeLabels, decided);
+        var materialized = (await result.ReadAsync<string>()).ToHashSet(StringComparer.Ordinal);
+        return new(imported, nativeLabels, decided, materialized);
     }
 
     private static (List<LabeledTape> Waiting, List<LabeledTape> Decided) Classify(
@@ -316,7 +348,8 @@ public sealed class IntakeScan(INormalizationDatabase database, ILogger<IntakeSc
     private sealed record CatalogState(
         HashSet<string> Imported,
         HashSet<string> NativeLabels,
-        HashSet<string> DecidedLabels
+        HashSet<string> DecidedLabels,
+        HashSet<string> MaterializedLabels
     );
 
     private sealed record LabeledTape(string Label, IntakeItem Item);

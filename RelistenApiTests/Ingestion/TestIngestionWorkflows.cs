@@ -47,7 +47,9 @@ public class TestIngestionWorkflows
         );
         using var databaseWorker = new TemporalWorker(
             environment.Client,
-            new TemporalWorkerOptions(IngestionQueues.Database).AddActivity(activities.ApplyPage)
+            new TemporalWorkerOptions(IngestionQueues.Database)
+                .AddActivity(activities.ApplyPage)
+                .AddActivity(activities.Sync)
         );
         using var archiveWorker = new TemporalWorker(
             environment.Client,
@@ -71,12 +73,14 @@ public class TestIngestionWorkflows
         count.Should().Be(2);
         activities.Applied.Should().Equal("first", "second");
         activities.AppliedWhenScanned.Should().Equal("first", "second");
+        activities.SyncRanAfterScan.Should().BeTrue();
     }
 
     private sealed class DiscoveryActivities
     {
         public List<string> Applied { get; } = [];
         public string[]? AppliedWhenScanned { get; private set; }
+        public bool SyncRanAfterScan { get; private set; }
 
         [Activity("Archive.FetchCollectionPage")]
         public ArchiveCollectionPage FetchPage(ArchiveDiscoveryProgress progress) =>
@@ -96,6 +100,16 @@ public class TestIngestionWorkflows
         {
             AppliedWhenScanned = Applied.ToArray();
             return new(0, 0, 0, 0);
+        }
+
+        [Activity("Intake.SyncLabels")]
+        public IntakeSyncResult Sync(
+            IngestionExecution execution,
+            Dictionary<string, string[]> observedCreators
+        )
+        {
+            SyncRanAfterScan = AppliedWhenScanned != null;
+            return new(0, 0, 0);
         }
     }
 

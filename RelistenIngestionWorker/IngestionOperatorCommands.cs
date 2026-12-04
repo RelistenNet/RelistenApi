@@ -62,6 +62,27 @@ internal sealed class IngestionOperatorCommands(
             return await StartBatchAsync(configuration[operation]!);
         }
 
+        if (operation == "intake")
+        {
+            var result = await temporal.ExecuteWorkflowAsync(
+                (ArchiveIntakeWorkflow workflow) => workflow.RunAsync(),
+                new WorkflowOptions(ArchiveIntakeWorkflow.Id, IngestionQueues.Workflows)
+            );
+            return JsonSerializer.Serialize(
+                new
+                {
+                    Scan = new
+                    {
+                        result.Scan.Listed,
+                        result.Scan.Waiting,
+                        result.Scan.Labels,
+                        result.Scan.SkippedModeratorOwned,
+                    },
+                    result.Sync,
+                }
+            );
+        }
+
         // Venues run only for the artists switched on (features.norm_venues): --norm-venues=all
         // is every one of them; one artist must be switched on first.
         if (operation == "norm-venues")
