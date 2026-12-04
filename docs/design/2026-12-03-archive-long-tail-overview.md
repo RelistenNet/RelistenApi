@@ -53,10 +53,12 @@ v2 and v3 return an artist that predates the long tail or isn't search only. Exi
 
 JGB shows how visible an `AutoCreated` artist already is. It came from the Live Music Archive's `JGB` collection through the Archive artist indexer, so it is absent from the main tab. It is still on the All Artists screen and in every API response. It has 377 shows and 2,503 plays in the last year, so it stays listed.
 
-**Becoming listed.** After the listing pass, an artist created by this project or later is listed when it reaches 20 shows, and any artist can be promoted by hand. Existing artists aren't listed by show count, because most of them have 20 or more shows and the rule would undo the 100-plays line. **Proposal:** it is also listed when it reaches 100 plays in a year, so an artist people find through search can earn its place. Promotion happens in two places:
+**Becoming listed.** After the listing pass, an artist created by this project or later is listed when a rebuild takes it from under 20 shows to 20 or more, and any artist can be promoted by hand. Existing artists aren't listed by show count, because most of them have 20 or more shows and the rule would undo the 100-plays line. **Proposal:** it is also listed when it reaches 100 plays in a year, so an artist people find through search can earn its place. Promotion happens in two places:
 
 - **Before import.** Earlier work produced promotion lists for existing artists below 100 plays and for Taper's Section and Aadam performer labels (`2026-12-03-artist-promotion-sheet.md`). Tyler Childers and Mt. Joy are in this group. The first label pass records these as decisions, so the artist is listed when it's created, provided it has at least 5 shows.
-- **Ongoing.** An admin page ranks search-only artists by plays and shows, and a moderator promotes from it.
+- **Ongoing.** The admin's Listing page ranks search-only artists by plays and shows, and a moderator promotes from it (see "The admin").
+
+The rule fires on the crossing, not on the count, so an artist a moderator unlists at 25 shows stays unlisted. Checking the count alone would list it again at the next rebuild, and remembering the moderator's choice would need another column.
 
 **Proposal: promotion is automatic, demotion is manual.** A delisted artist gets fewer plays because listeners stop seeing it while browsing. An automatic yearly cutoff would push an artist down for good once it slipped. Demotion happens only in an occasional pass you review.
 
@@ -127,7 +129,7 @@ Each source handles step 2 differently:
   - the provenance columns every `norm` table carries: `author_type`, `author_ref`, `confidence`, `run_uuid`.
 
   Two decisions may share a label when their date ranges differ, which is how namesakes stay apart.
-- `norm.review_items` gains the subject `artist`. Its `key` is the normalized label, `proposal` holds the model's answer, `refs` holds a few example identifiers and `shows` the number of items waiting, and a moderator's `answer` (`{"action": "artist", "artist": uuid}`, `{"action": "new_artist", "name": "..."}` or `{"action": "not_a_performer"}`) becomes a decision row when applied. The admin's existing review screens and `norm.changes` audit log cover it without a new mechanism.
+- `norm.review_items` gains the subject `artist`. Its `key` is the normalized label, `proposal` holds the model's answer, `refs` holds a few example identifiers and `shows` the number of items waiting, and a moderator's `answer` (`{"action": "artist", "artist": uuid}`, `{"action": "new_artist", "name": "..."}` or `{"action": "not_a_performer"}`) is written with its decision row in the same admin run. The admin's existing review screens and `norm.changes` audit log cover it without a new mechanism.
 
 **The first label pass.** About 8,200 Taper's Section labels and 1,800 Aadam labels have no exact match today. A model proposes a decision for each group: an existing artist, a new artist with a clean name, or not a performer. The `norm` schema already records model proposals with confidence and provenance, as the song and venue matchers do. You review low-confidence proposals, groups the model can't place, and the promotions, and accept the rest in bulk.
 
@@ -139,7 +141,7 @@ Each source handles step 2 differently:
 
 ## Fixing a wrong artist
 
-Approval makes this rare. When it happens, an admin-started worker workflow reassigns the recordings:
+Approval makes this rare. When it happens, a worker workflow reassigns the recordings. The admin previews it and gives the command to start it, as it does for other worker jobs today:
 
 - **Move recordings.** Selected sources are written under the correct artist and get new IDs. The old source IDs stop resolving, so downloads and playlist entries for those tapes break. The decision is recorded on the item, so the next scan doesn't undo it. Example: a tape labeled "Jerry Garcia" that belongs to Legion of Mary.
 - **Merge artist A into B.** All of A's recordings move to B as above. A is deleted, and its label becomes an alias of B. The app learns of the deletion when resolve answers `unavailable` for A.
@@ -180,6 +182,20 @@ Venues, songs, tours and eras stay off collection pages. Songs and eras belong t
 
 Search indexes collections as their own result type, so "Jerry Garcia" and "Aadam Jacobs" return the collection.
 
+## The admin
+
+`../relisten-admin` gains three pages. They follow its existing write contract: every write is one transaction with a `norm.runs` row naming the moderator's Tailscale login, and `norm.changes` logs each `norm` row. The admin records decisions and edits curation; RelistenApi stays the only writer of artists, sources and shows, because it owns their IDs, slugs, rebuilds and search documents. The admin's database role gains only the grants below.
+
+| Page | What a moderator does | What it writes | Grant | Phase |
+|---|---|---|---|---|
+| `/artists/listing` | Sees search-only artists ranked by plays in the last year and shows, and listed artists below the lines. Lists or unlists one. Listing a new artist needs at least 5 shows. | `artists.listed`; the run's note records who changed it, as for the feature switches today | `UPDATE (listed) ON artists` | 1 |
+| `/review?subject=artist`, `/review/<uuid>` | Sees a label's waiting items (identifier, date, venue, title, collection; never uploader emails), the model's proposal, and candidate artists with show counts. An artist with an Archive collection is marked, since intake won't publish to it. Answers `artist`, `new_artist` (name, and whether to promote), `not_a_performer` or `dismiss`, narrows the date range, or decides a single item. Accepts the model's proposals in bulk over a filter. | The answer on `norm.review_items` and a `norm.artist_label_decisions` row | `INSERT, UPDATE ON norm.artist_label_decisions` | 3 |
+| `/collections`, `/collections/<slug>` | Edits a collection's name and description, adds and removes family members, and places Aadam recordings that match more than one source. | `collections`, `collection_artists`, `collection_sources` | `UPDATE (name, description) ON collections`; `INSERT, DELETE ON collection_artists, collection_sources` | 2 |
+
+Decisions take effect at the next intake scan, which creates a `new_artist` artist when its first item publishes. The admin doesn't start workflows, so a page that changes something a workflow must act on shows the worker command, as `/artists` does today. That covers moves and merges: an artist page shows the preview (shows, sources, playlist entries and plays touched) and the command.
+
+The v2 full-artist response is cached in Redis for 24 hours by artist (`ArtistsController.cs:171`), but artist lists aren't, so listing or unlisting shows in v4 and in v2 and v3 lists at once.
+
 ## Data model
 
 | Change | Where | Phase |
@@ -192,6 +208,7 @@ Search indexes collections as their own result type, so "Jerry Garcia" and "Aada
 | `collections`, `collection_sources`, `collection_artists` | Database | 2 |
 | Collection routes; `collections` on the v4 artist | v4 JSON, search | 2 |
 | `norm.artist_label_decisions` and the `artist` subject in `norm.review_items`. No staging tables. | Database, `norm` schema | 3 |
+| Admin grants: `UPDATE (listed)` on `artists` (phase 1); collection edits (phase 2); `norm.artist_label_decisions` (phase 3) | `relisten_admin` role | 1–3 |
 
 ## How we get there
 

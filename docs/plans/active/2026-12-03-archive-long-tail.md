@@ -144,13 +144,14 @@ Fixtures must make the non-legacy result the one that would win: seed legacy art
 - Test: `RelistenApiTests/Services/TestArtistListing.cs`
 
 **Interfaces:**
-- Produces: `Task<bool> ArtistListing.ApplyAutomaticListing(IDbConnection connection, int artistId)`. It counts the artist's shows in `shows` and sets `listed = true` when `NOT predates_long_tail AND NOT listed AND featured = 2 AND show_count >= ArtistListing.ShowsToList`. `const int ShowsToList = 20`. Returns whether it changed the artist.
+- Produces: `Task<bool> ArtistListing.ApplyAutomaticListing(IDbConnection connection, int artistId, int showCountBefore)`. It counts the artist's shows in `shows` and sets `listed = true` when `NOT predates_long_tail AND NOT listed AND featured = 2 AND showCountBefore < ArtistListing.ShowsToList AND show_count >= ArtistListing.ShowsToList`. `const int ShowsToList = 20`. Returns whether it changed the artist. Firing on the crossing keeps an artist a moderator unlisted (Task 13) unlisted.
 
 - [ ] **Step 1: Write the failing tests.** Seed shows with playable sources, because the rebuild deletes shows without them.
   - `NewArtistIsListedAtTwentyShows`: a new artist stays unlisted after a rebuild at 19 shows and is listed after a rebuild at 20.
   - `ExistingArtistIsNeverListedByShowCount`: an artist that predates the long tail with 300 shows stays unlisted. (D2)
+  - `UnlistedArtistStaysUnlistedAboveTwenty`: a new artist at 25 shows with `listed = false` stays unlisted after a rebuild that adds a show.
 - [ ] **Step 2: Run** `./test-local.sh --filter TestArtistListing` and expect FAIL.
-- [ ] **Step 3: Implement.** Call `ApplyAutomaticListing` after the rebuild commits, so it counts the shows that survived.
+- [ ] **Step 3: Implement.** Read the show count before the rebuild and call `ApplyAutomaticListing` after it commits, so it counts the shows that survived.
 - [ ] **Step 4: Run** and expect PASS.
 - [ ] **Step 5: Commit** `List new artists at twenty shows`.
 
@@ -271,10 +272,34 @@ Tasks 8–12 ship together as one OTA. Every one works against the server as it 
 - [ ] **Step 4: Run** and expect PASS. On the simulator, open a small artist cold and play a show.
 - [ ] **Step 5: Commit** `Add the compact artist page`.
 
+## Part A · Admin (`../relisten-admin`)
+
+Follow that repository's `AGENTS.md` and README write contract (`writeAs`, `needsConfirm`, typed search params, server-rendered pages that work without JavaScript).
+
+### Task 13: The Listing page
+
+**Files:**
+- Create: `src/app/(admin)/artists/listing/page.tsx`, `src/app/(admin)/artists/listing/queries.ts`, `src/app/(admin)/artists/listing/actions.ts`
+- Modify: `sql/relisten_admin_roles.sql` (grant), `src/lib/db/types.ts` (regenerate for `listed`, `predates_long_tail`), the `/artists` page's nav link
+- Test: `tests/unit/norm-writes.test.ts` (database writes); a case in `tests/e2e/venues-artists.spec.ts` for the page
+
+**Interfaces:**
+- Consumes: Task 1's columns; `artist_popularity.plays_1y`.
+- Produces: `setListed({ artist: number, value: 'on' | 'off', back, confirmed })`, an `adminAction` like `toggleFlag` in `src/app/(admin)/artists/actions.ts`. It refuses `on` for an artist that doesn't predate the long tail and has fewer than 5 shows, refuses featured artists, and writes `UPDATE artists SET listed = $value WHERE id = $artist AND listed IS DISTINCT FROM $value` in one `writeAs` run whose note is `artists.listed <on|off> for <slug>`.
+
+- [ ] **Step 1: Write the failing tests.**
+  - `listsAPromotedArtist`: an artist with flags 2 and 6 shows becomes listed; `norm.runs` has one row with the moderator's login and the note.
+  - `refusesANewArtistBelowFiveShows`: a new artist with 4 shows stays unlisted and the action returns `REFUSED`.
+  - `unlistsWithoutTouchingFeatured`: unlisting leaves `featured` unchanged.
+- [ ] **Step 2: Run** `pnpm test tests/unit/norm-writes.test.ts` and expect FAIL.
+- [ ] **Step 3: Implement** the grant `GRANT UPDATE (listed) ON public.artists TO relisten_admin;`, the action, and the page. The page has two tables behind a typed `?view=` param: search-only artists ordered by `plays_1y DESC, show_count DESC`, and listed non-featured artists with `plays_1y < 100`, each with a List or Unlist button. Show `show_count`, `plays_1y`, whether the artist predates the long tail, and its Archive collection if any.
+- [ ] **Step 4: Run** and expect PASS. Apply the grant on production after Task 1 deploys.
+- [ ] **Step 5: Commit** in `../relisten-admin`: `Add the artist Listing page`.
+
 ## Part A · Release order
 
 1. **Server: Tasks 1, 4, 5, 6, 7.** Every existing artist predates the long tail, so neither App Store builds nor testers see a change.
-2. **Server: Task 3,** once its promotion list is approved. Check the listed count on the replica.
+2. **Server: Task 3,** once its promotion list is approved. Check the listed count on the replica. **Admin: Task 13** can deploy any time after Task 1.
 3. **App: Tasks 8–12** as one OTA to TestFlight. Each works against the server before and after step 4.
 4. **Server: Task 2.** The v4 list narrows. Testers still on the old bundle lose artists from All Artists until they take the OTA.
 5. **App Store:** submit the v4 build containing the OTA's bundle.
@@ -285,8 +310,8 @@ Each phase gets its own plan when it starts.
 
 | Phase | Builds | Blocked on |
 |---|---|---|
-| 2. Aadam collection from existing recordings | The collection resource and its v4 read; the collection with the 437 uniquely matched recordings | Part A |
-| 3. Intake and label review | The collection scan; an Archive item import under a chosen artist; the resolver; artist-assignment review items in `norm` with evidence scope; the admin queue; the first label pass; the move and merge workflow; publication receipts and pending rebuild and reindex records; the one-publication-per-Archive-item check; the rule that intake never publishes to an artist with an Archive collection link; manual promotion requiring 5 shows | Part A; a design pass on the `norm` subject type |
+| 2. Aadam collection from existing recordings | The collection resource and its v4 read; the collection with the 437 uniquely matched recordings; the admin's `/collections` pages and grants, used to place the 16 ambiguous recordings and to build the Jerry Garcia family | Part A |
+| 3. Intake and label review | The collection scan; an Archive item import under a chosen artist; the resolver; artist-assignment review items in `norm` with evidence scope; the admin queue at `/review?subject=artist` (answers, date-range narrowing, single-item decisions, bulk accept of model proposals) writing `norm.artist_label_decisions`; the move and merge preview and worker command on the admin's artist page; the first label pass; the move and merge workflow; publication receipts and pending rebuild and reindex records; the one-publication-per-Archive-item check; the rule that intake never publishes to an artist with an Archive collection link; manual promotion requiring 5 shows | Part A; a design pass on the `norm` subject type |
 | 4. Taper's Section publication | Batched publication with rebuilds and reindexes coalesced per artist | Your permission decision; search ranking by level, tested against `/v1/search`; Task 7 and a drained Phish.net run; the popularity refresh's skip rule |
 | 5. Aadam's remaining recordings | Publication through phase 3's path | Phase 4 |
 | 6. Small Live Music Archive collections | Floor from 5 to 1, bounded discovery pages, new collections created search only | Phase 4's job timings |
