@@ -2,6 +2,7 @@ using Dapper;
 using FluentAssertions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using Migrations;
 using Relisten;
 using Relisten.Api.Models;
 using Relisten.Data;
@@ -68,5 +69,35 @@ public sealed class TestArtistListingMigration
             DbService.ConnStr = previousPrimary;
             DbService.ReadOnlyConnStr = previousReplica;
         }
+    }
+
+    [Test]
+    public async Task ListingPassListsPopularAndPromotedArtists()
+    {
+        MigratedTestDatabase.RequireLocalDatabase();
+        await using var database =
+            await MigrationTestDatabase.CreateBeforeAsync<ArtistListingPass>();
+        var connection = database.Connection;
+        await connection.ExecuteAsync(
+            """
+            INSERT INTO artists (name, slug, updated_at, uuid, featured, predates_long_tail)
+            SELECT slug, slug, now(), gen_random_uuid(), 2, predates
+            FROM (VALUES ('listing-popular', true), ('listing-under', true), ('12-rods', true),
+                         ('alice-donut', true), ('listing-no-plays', true),
+                         ('listing-new', false)) artists_to_seed(slug, predates);
+
+            INSERT INTO artist_popularity (uuid, plays_1y, generated_at,
+                plays_30d, hours_30d, hot_score_30d, plays_7d, hours_7d, hot_score_7d,
+                plays_48h, hours_48h, hot_score_48h, trend_ratio)
+            SELECT a.uuid, p.plays, now(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+            FROM artists a JOIN (VALUES ('listing-popular', 150), ('listing-under', 99),
+                ('12-rods', 40), ('listing-new', 150)) p(slug, plays) USING (slug);
+            """
+        );
+
+        database.ApplyMigration();
+
+        var listed = await connection.QueryAsync<string>("SELECT slug FROM artists WHERE listed");
+        listed.Should().BeEquivalentTo("listing-popular", "12-rods", "alice-donut");
     }
 }

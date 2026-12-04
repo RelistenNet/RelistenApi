@@ -2,6 +2,8 @@
 
 Model-judged first pass for the one-time listing pass, December 3, 2026. "Promote" puts an artist in All Artists regardless of plays. A new artist still needs at least 5 shows. "Check" rows need a person: mid-tier acts near the bar, or names a different act could share. Reasons are the model's and unverified. Show counts for new labels come from the October corpus.
 
+Alec approved every **Promote** and **Check by hand** row on December 3, 2026. Migration 31 uses the 370 existing-artist slugs. The 1,309 Taper's Section and Aadam Jacobs approvals are inputs to the first label pass.
+
 | Group | Promote | Check | Existing or variant | Not a performer |
 |---|--:|--:|--:|--:|
 | Existing artists under 100 plays | 166 | 204 | 0 | 0 |
