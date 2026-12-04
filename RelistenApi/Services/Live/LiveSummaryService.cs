@@ -69,7 +69,7 @@ namespace Relisten.Services.Live
             DateTime generatedAt
         )
         {
-            var plays = await sourceTrackPlaysService.PlaysInLiveWindow(window);
+            var plays = await sourceTrackPlaysService.PlaysInLegacyLiveWindow(window);
 
             var scoredShows = LiveSummaryRanking.ScoreShows(plays.Shows, request, window);
             var topShows = LiveSummaryRanking.TopShows(scoredShows, request);

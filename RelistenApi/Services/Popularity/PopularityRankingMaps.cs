@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Dapper;
 using Hangfire;
 using Relisten.Api.Models;
+using Relisten.Data;
 
 namespace Relisten.Services.Popularity;
 
@@ -11,24 +12,33 @@ namespace Relisten.Services.Popularity;
 // lists and v4 hydrate their own resources from these inputs; v4 never caches bodies.
 public partial class PopularityService
 {
-    public async Task RefreshGlobalShowPopularityMap() =>
-        await cache.SetAsync(
-            "popularity:shows:map:30d-48h",
-            NewCacheEntry(await ComputeGlobalShowPopularityMap())
-        );
-
-    public async Task RefreshGlobalYearPopularityMap() =>
-        await cache.SetAsync(
-            "popularity:years:map:30d-48h",
-            NewCacheEntry(await ComputeGlobalYearPopularityMap())
-        );
-
-    private async Task<Dictionary<Guid, PopularityMetrics>> ComputeGlobalShowPopularityMap()
+    // Only the complete population can update the shared v4 read models.
+    public async Task RefreshGlobalShowPopularityMap()
     {
         var generatedAt = DateTime.UtcNow;
+        var map = await ComputeGlobalShowPopularityMap();
+        await store.ReplaceGlobalShows(map, generatedAt);
+        await cache.SetAsync("popularity:shows:map:30d-48h", NewCacheEntry(map));
+    }
+
+    public async Task RefreshGlobalYearPopularityMap()
+    {
+        var generatedAt = DateTime.UtcNow;
+        var map = await ComputeGlobalYearPopularityMap();
+        await store.ReplaceYears(null, map, generatedAt);
+        await cache.SetAsync("popularity:years:map:30d-48h", NewCacheEntry(map));
+    }
+
+    private async Task<Dictionary<Guid, PopularityMetrics>> ComputeGlobalShowPopularityMap(
+        bool legacyArtistsOnly = false
+    )
+    {
+        var artistScope = legacyArtistsOnly
+            ? $"JOIN artists a ON a.id = s.artist_id AND {LegacyArtistScope.Predicate}"
+            : "";
         var rows = await db.WithConnection(con =>
             con.QueryAsync<PopularityRow>(
-                @"
+                $@"
                 WITH plays_90d AS (
                     SELECT show_uuid, SUM(plays) AS plays_90d
                     FROM source_track_plays_daily
@@ -73,6 +83,7 @@ public partial class PopularityService
                     , COALESCE(p7.seconds_7d, 0) AS seconds_7d
                     , COALESCE(p48.seconds_48h, 0) AS seconds_48h
                 FROM shows s
+                {artistScope}
                 LEFT JOIN plays_30d p30 ON p30.show_uuid = s.uuid
                 LEFT JOIN plays_7d p7 ON p7.show_uuid = s.uuid
                 LEFT JOIN plays_48h p48 ON p48.show_uuid = s.uuid
@@ -82,17 +93,19 @@ public partial class PopularityService
             "
             )
         );
-        var map = BuildMetricsMap(rows);
-        await store.ReplaceGlobalShows(map, generatedAt);
-        return map;
+        return BuildMetricsMap(rows);
     }
 
-    private async Task<Dictionary<Guid, PopularityMetrics>> ComputeGlobalYearPopularityMap()
+    private async Task<Dictionary<Guid, PopularityMetrics>> ComputeGlobalYearPopularityMap(
+        bool legacyArtistsOnly = false
+    )
     {
-        var generatedAt = DateTime.UtcNow;
+        var artistScope = legacyArtistsOnly
+            ? $"JOIN artists a ON a.id = y.artist_id AND {LegacyArtistScope.Predicate}"
+            : "";
         var rows = await db.WithConnection(con =>
             con.QueryAsync<PopularityRow>(
-                @"
+                $@"
                 WITH plays_90d AS (
                     SELECT s.year_id, SUM(p.plays) AS plays_90d
                     FROM source_track_plays_daily p
@@ -142,6 +155,7 @@ public partial class PopularityService
                     , COALESCE(p7.seconds_7d, 0) AS seconds_7d
                     , COALESCE(p48.seconds_48h, 0) AS seconds_48h
                 FROM years y
+                {artistScope}
                 LEFT JOIN plays_30d p30 ON p30.year_id = y.id
                 LEFT JOIN plays_7d p7 ON p7.year_id = y.id
                 LEFT JOIN plays_48h p48 ON p48.year_id = y.id
@@ -151,8 +165,6 @@ public partial class PopularityService
             "
             )
         );
-        var map = BuildMetricsMap(rows);
-        await store.ReplaceYears(null, map, generatedAt);
-        return map;
+        return BuildMetricsMap(rows);
     }
 }

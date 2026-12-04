@@ -99,7 +99,7 @@ public class TestLiveSummaryContract
         var window = LiveWindow.EndingBefore(Now, 15);
         var baseline = Create().CacheKey(window);
 
-        baseline.Should().StartWith("live:summary:v1:");
+        baseline.Should().StartWith("live:summary:v2:");
         new[]
         {
             Create(minutes: 30).CacheKey(window),

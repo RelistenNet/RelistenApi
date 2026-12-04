@@ -43,7 +43,8 @@ namespace Relisten.Controllers
                 EXTRACT(month from s.date) = {(month != null ? "@month" : "EXTRACT(month from NOW())")}
 	            AND EXTRACT(day from s.date) = {(day != null ? "@day" : "EXTRACT(day from NOW())")}
             ",
-                    new { month, day }
+                    new { month, day },
+                    legacyArtistsOnly: true
                 )
             );
         }
@@ -58,7 +59,8 @@ namespace Relisten.Controllers
                 EXTRACT(month from s.date) = @month
 	            AND EXTRACT(day from s.date) = @day
             ",
-                    new { month, day }
+                    new { month, day },
+                    legacyArtistsOnly: true
                 )
             );
         }
@@ -71,9 +73,20 @@ namespace Relisten.Controllers
             [FromQuery] int? days = null
         )
         {
+            if (artistIds is not { Length: > 0 })
+            {
+                return JsonSuccess(
+                    await _showService.RecentlyPerformed(
+                        shows: shows,
+                        days: days,
+                        legacyArtistsOnly: true
+                    )
+                );
+            }
+
             return await ApiRequest(
-                artistIds ?? [],
-                arts => _showService.RecentlyPerformed(arts, shows, days)
+                artistIds,
+                arts => _showService.RecentlyPerformed(arts, shows, days, legacyArtistsOnly: true)
             );
         }
 
@@ -85,9 +98,20 @@ namespace Relisten.Controllers
             [FromQuery] int? days = null
         )
         {
+            if (artistIds is not { Length: > 0 })
+            {
+                return JsonSuccess(
+                    await _showService.RecentlyUpdated(
+                        shows: shows,
+                        days: days,
+                        legacyArtistsOnly: true
+                    )
+                );
+            }
+
             return await ApiRequest(
-                artistIds ?? [],
-                arts => _showService.RecentlyUpdated(arts, shows, days)
+                artistIds,
+                arts => _showService.RecentlyUpdated(arts, shows, days, legacyArtistsOnly: true)
             );
         }
 
@@ -145,7 +169,7 @@ namespace Relisten.Controllers
         {
             return await ApiRequest(
                 artistIdOrSlug,
-                art => _showService.RecentlyUpdated(new[] { art }, shows, days)
+                art => _showService.RecentlyUpdated([art], shows, days)
             );
         }
 

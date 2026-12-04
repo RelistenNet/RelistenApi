@@ -352,17 +352,19 @@ namespace Relisten.Data
         public async Task<Artist?> FindArtistForImport(string idOrSlug)
         {
             return (
-                await FindArtistsWithIdsOrSlugs(new[] { idOrSlug }, readOnly: false)
+                await ReadArtistsByIdentifier(new[] { idOrSlug }, readOnly: false)
             ).FirstOrDefault();
         }
 
         public Task<IEnumerable<Artist>> FindArtistsWithIdsOrSlugs(
-            IReadOnlyList<string> idsOrSlugs
-        ) => FindArtistsWithIdsOrSlugs(idsOrSlugs, readOnly: true);
-
-        private async Task<IEnumerable<Artist>> FindArtistsWithIdsOrSlugs(
             IReadOnlyList<string> idsOrSlugs,
-            bool readOnly
+            bool legacyArtistsOnly = false
+        ) => ReadArtistsByIdentifier(idsOrSlugs, readOnly: true, legacyArtistsOnly);
+
+        private async Task<IEnumerable<Artist>> ReadArtistsByIdentifier(
+            IReadOnlyList<string> idsOrSlugs,
+            bool readOnly,
+            bool legacyArtistsOnly = false
         )
         {
             var baseSql =
@@ -396,6 +398,11 @@ namespace Relisten.Data
                     else
                     {
                         where = " a.id = ANY(@ids) OR a.slug = ANY(@slugs) OR a.uuid = ANY(@uuids)";
+                    }
+
+                    if (legacyArtistsOnly)
+                    {
+                        where = $"({where}) AND {LegacyArtistScope.Predicate}";
                     }
 
                     var artists = await con.QueryAsync(

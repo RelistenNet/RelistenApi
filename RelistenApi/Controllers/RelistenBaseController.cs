@@ -104,7 +104,8 @@ namespace Relisten.Api
         protected async Task<IActionResult> ApiRequest<T>(
             IReadOnlyList<string> artistIdsOrSlugs,
             Func<IReadOnlyList<Artist>, Task<T>> cb,
-            bool queryAllWhenEmpty = true
+            bool queryAllWhenEmpty = true,
+            bool legacyArtistsOnly = false
         )
         {
             if (!queryAllWhenEmpty && artistIdsOrSlugs.Count == 0)
@@ -118,7 +119,10 @@ namespace Relisten.Api
                 return JsonSuccess(emptyData);
             }
 
-            var art = await _artistService.FindArtistsWithIdsOrSlugs(artistIdsOrSlugs);
+            var art = await _artistService.FindArtistsWithIdsOrSlugs(
+                artistIdsOrSlugs,
+                legacyArtistsOnly
+            );
             if (art != null)
             {
                 var data = await cb(art.ToList());

@@ -66,10 +66,10 @@ namespace Relisten.Services.Popularity
             };
         }
 
-        public Task SetAsync<T>(string key, PopularityCacheEntry<T> entry)
+        public Task SetAsync<T>(string key, PopularityCacheEntry<T> entry, TimeSpan? expiry = null)
         {
             var json = JsonConvert.SerializeObject(entry);
-            return redisService.db.StringSetAsync(key, json);
+            return redisService.db.StringSetAsync(key, json, expiry);
         }
 
         public async Task<PopularityCacheHeaderResult> GetHeaderAsync(string key)

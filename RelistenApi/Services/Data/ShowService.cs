@@ -143,9 +143,15 @@ namespace Relisten.Data
             string where,
             object? parms,
             int? limit = null,
-            string? orderBy = null
+            string? orderBy = null,
+            bool legacyArtistsOnly = false
         )
         {
+            if (legacyArtistsOnly)
+            {
+                where = $"({where}) AND {LegacyArtistScope.Predicate}";
+            }
+
             orderBy = orderBy == null ? "display_date ASC" : orderBy;
             var limitClause = limit == null ? "" : "LIMIT " + limit;
 
@@ -238,137 +244,50 @@ namespace Relisten.Data
             return shows;
         }
 
-        public async Task<IEnumerable<ShowWithArtist>> RecentlyPerformed(
+        public Task<IEnumerable<ShowWithArtist>> RecentlyPerformed(
             IReadOnlyList<Artist>? artists = null,
             int? shows = null,
-            int? days = null
-        )
-        {
-            if (shows == null && days == null)
-            {
-                shows = 25;
-            }
+            int? days = null,
+            bool legacyArtistsOnly = false
+        ) => RecentShows(artists, shows, days, "s.date", "s.display_date DESC", legacyArtistsOnly);
 
-            if (shows > 250)
-            {
-                shows = 250;
-            }
-
-            if (days > 90)
-            {
-                days = 90;
-            }
-
-            if (days.HasValue)
-            {
-                if (artists != null)
-                {
-                    return await ShowsForCriteriaWithArtists(
-                        $@"
-                        s.artist_id = ANY(@artistIds)
-                        AND s.date > (CURRENT_DATE - INTERVAL '{days}' day)
-                    ",
-                        new { artistIds = artists.Select(a => a.id).ToList() },
-                        null,
-                        "s.display_date DESC"
-                    );
-                }
-
-                return await ShowsForCriteriaWithArtists(
-                    $@"
-                    s.date > (CURRENT_DATE - INTERVAL '{days}' day)
-                ",
-                    new { },
-                    null,
-                    "s.display_date DESC"
-                );
-            }
-
-            if (artists != null)
-            {
-                return await ShowsForCriteriaWithArtists(
-                    @"
-                    s.artist_id = ANY(@artistIds)
-                ",
-                    new { artistIds = artists.Select(a => a.id).ToList() },
-                    shows,
-                    "s.display_date DESC"
-                );
-            }
-
-            return await ShowsForCriteriaWithArtists(
-                @"
-            ",
-                new { },
+        public Task<IEnumerable<ShowWithArtist>> RecentlyUpdated(
+            IReadOnlyList<Artist>? artists = null,
+            int? shows = null,
+            int? days = null,
+            bool legacyArtistsOnly = false
+        ) =>
+            RecentShows(
+                artists,
                 shows,
-                "s.display_date DESC"
+                days,
+                "s.updated_at",
+                "s.updated_at DESC",
+                legacyArtistsOnly
             );
-        }
 
-        public async Task<IEnumerable<ShowWithArtist>> RecentlyUpdated(
-            IReadOnlyList<Artist>? artists = null,
-            int? shows = null,
-            int? days = null
+        private Task<IEnumerable<ShowWithArtist>> RecentShows(
+            IReadOnlyList<Artist>? artists,
+            int? shows,
+            int? days,
+            string dateColumn,
+            string orderBy,
+            bool legacyArtistsOnly
         )
         {
-            if (shows == null && days == null)
-            {
-                shows = 25;
-            }
+            // Date-window requests have always ignored the show-count limit.
+            int? limit = days.HasValue ? null : Math.Min(shows ?? 25, 250);
+            var artistIds = artists?.Select(artist => artist.id).ToArray();
+            // Auto-prepared queries need an unconditional artist predicate to use the index.
+            var artistScope = artistIds is null ? "TRUE" : "s.artist_id = ANY(@artistIds)";
+            var dateFilter = days.HasValue ? $" AND {dateColumn} > CURRENT_DATE - @days::int" : "";
 
-            if (shows > 250)
-            {
-                shows = 250;
-            }
-
-            if (days > 90)
-            {
-                days = 90;
-            }
-
-            if (days.HasValue)
-            {
-                if (artists != null)
-                {
-                    return await ShowsForCriteriaWithArtists(
-                        $@"
-                        s.artist_id = ANY(@artistIds)
-                        AND s.updated_at > (CURRENT_DATE - INTERVAL '{days}' day)
-                    ",
-                        new { artistIds = artists.Select(a => a.id).ToList() },
-                        null,
-                        "s.updated_at DESC"
-                    );
-                }
-
-                return await ShowsForCriteriaWithArtists(
-                    $@"
-                    s.updated_at > (CURRENT_DATE - INTERVAL '{days}' day)
-                ",
-                    new { },
-                    null,
-                    "s.updated_at DESC"
-                );
-            }
-
-            if (artists != null)
-            {
-                return await ShowsForCriteriaWithArtists(
-                    @"
-                    s.artist_id = ANY(@artistIds)
-                ",
-                    new { artistIds = artists.Select(a => a.id).ToList() },
-                    shows,
-                    "s.updated_at DESC"
-                );
-            }
-
-            return await ShowsForCriteriaWithArtists(
-                @"
-            ",
-                new { },
-                shows,
-                "s.updated_at DESC"
+            return ShowsForCriteriaWithArtists(
+                artistScope + dateFilter,
+                new { artistIds, days = days.HasValue ? Math.Min(days.Value, 90) : (int?)null },
+                limit,
+                orderBy,
+                legacyArtistsOnly
             );
         }
 

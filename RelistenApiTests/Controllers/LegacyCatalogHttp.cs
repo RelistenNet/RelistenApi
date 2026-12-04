@@ -32,6 +32,7 @@ public abstract class LegacyCatalogHttp
     private string? previousReplica;
 
     protected NpgsqlConnection Database => database!.Connection;
+    protected RedisService Redis => redis!;
 
     [OneTimeSetUp]
     public async Task Start()
@@ -59,6 +60,7 @@ public abstract class LegacyCatalogHttp
             )
         );
         var redisOptions = RedisService.BuildConfiguration("redis://127.0.0.1:16379");
+        // Isolate the legacy fixtures from the development and other test caches.
         redisOptions.DefaultDatabase = 14;
         redis = new RedisService(redisOptions);
         builder.Services.AddSingleton(redis);

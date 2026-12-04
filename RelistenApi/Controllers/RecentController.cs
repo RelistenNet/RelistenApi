@@ -79,7 +79,13 @@ namespace Relisten.Controllers
             var col = SortColumn(sort_by);
 
             return JsonSuccess(
-                await _showService.ShowsForCriteriaWithArtists(@"1 = 1", null, limit, $"{col} DESC")
+                await _showService.ShowsForCriteriaWithArtists(
+                    @"1 = 1",
+                    null,
+                    limit,
+                    $"{col} DESC",
+                    legacyArtistsOnly: true
+                )
             );
         }
 
@@ -105,7 +111,8 @@ namespace Relisten.Controllers
 			",
                     new { previousDays },
                     limit,
-                    $"{col} DESC"
+                    $"{col} DESC",
+                    legacyArtistsOnly: true
                 )
             );
         }

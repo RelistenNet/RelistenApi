@@ -107,7 +107,11 @@ namespace Relisten.Controllers
         public async Task<IActionResult> RecentlyPlayed(int? lastSeenId = null, int limit = 20)
         {
             limit = Math.Min(limit, 2000);
-            var tracksPlays = await _sourceTrackPlaysService.PlayedTracksSince(lastSeenId, limit);
+            var tracksPlays = await _sourceTrackPlaysService.PlayedTracksSince(
+                lastSeenId,
+                limit,
+                legacyArtistsOnly: true
+            );
 
             var tracks = await _sourceTrackService.ForUUIDs(
                 tracksPlays.Select(t => t.source_track_uuid).ToList()

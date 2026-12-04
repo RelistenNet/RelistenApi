@@ -114,7 +114,8 @@ namespace Relisten.Controllers
                         NormalizeShowLimit(limit, maxLimit: MaxMultiArtistShowLimit),
                         sortWindow: window
                     ),
-                queryAllWhenEmpty: false
+                queryAllWhenEmpty: false,
+                legacyArtistsOnly: true
             );
         }
 
@@ -128,7 +129,8 @@ namespace Relisten.Controllers
             return await ApiRequest(
                 artistUuids ?? [],
                 arts => popularityService.GetArtistsMomentumShows(arts, NormalizeShowLimit(limit)),
-                queryAllWhenEmpty: false
+                queryAllWhenEmpty: false,
+                legacyArtistsOnly: true
             );
         }
 

@@ -48,6 +48,7 @@ public class TestLiveSummaryIntegration
     public async Task SeedCatalogAndPlays()
     {
         MigratedTestDatabase.RequireLocalDatabase();
+        await using var catalog = await MigratedTestDatabase.OpenAsync();
 
         // Startup registers these; SlimSourceWithShowAndArtistForIds needs them.
         SqlMapper.AddTypeHandler(new PersistentIdentifierHandler());
@@ -542,8 +543,8 @@ public class TestLiveSummaryIntegration
             connection.QuerySingleAsync<int>(
                 """
                 WITH artist AS (
-                    INSERT INTO artists(name, slug, uuid, updated_at)
-                    VALUES (@name, @slug, @uuid, now())
+                    INSERT INTO artists(name, slug, uuid, updated_at, predates_long_tail)
+                    VALUES (@name, @slug, @uuid, now(), true)
                     RETURNING id
                 ), features AS (
                     INSERT INTO features(artist_id) SELECT id FROM artist

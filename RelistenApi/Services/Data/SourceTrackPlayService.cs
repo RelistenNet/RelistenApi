@@ -100,6 +100,7 @@ namespace Relisten.Data
             int limit = 2000,
             bool publicActivityOnly = false,
             Guid[]? artistUuids = null,
+            bool legacyArtistsOnly = false,
             CancellationToken cancellationToken = default
         )
         {
@@ -117,6 +118,14 @@ namespace Relisten.Data
                     ) eligible ON true
                     """
                 : "";
+            var artistScope = legacyArtistsOnly
+                ? $"""
+                    AND EXISTS (
+                        SELECT 1 FROM source_tracks t JOIN artists a ON a.id = t.artist_id
+                        WHERE t.uuid = p.source_track_uuid AND {LegacyArtistScope.Predicate}
+                    )
+                    """
+                : "";
             var direction = lastSeenId != null ? "" : "DESC";
             var ordering = publicActivityOnly
                 ? $"p.id {direction}"
@@ -127,6 +136,7 @@ namespace Relisten.Data
                     SELECT p.* FROM source_track_plays p
                     {eligibility}
                     WHERE p.created_at > now() - interval '1 hour'
+                      {artistScope}
                       {(lastSeenId != null ? "AND p.id > @lastSeenId" : "")}
                       {(publicActivityOnly ? "AND p.app_type IN (1,2,3,4)" : "")}
                     ORDER BY {ordering}
@@ -152,21 +162,24 @@ namespace Relisten.Data
         /// round trip; each statement repeats the window join because a read replica
         /// cannot hold a temporary table between them.
         /// </summary>
-        public async Task<LiveWindowPlays> PlaysInLiveWindow(LiveWindow window)
+        public async Task<LiveWindowPlays> PlaysInLegacyLiveWindow(LiveWindow window)
         {
-            return await db.WithConnection(con => PlaysInLiveWindow(window, con));
+            return await db.WithConnection(con =>
+                PlaysInLiveWindow(window, con, legacyArtistsOnly: true)
+            );
         }
 
         /// <summary>
         /// Uses the caller's snapshot for native catalog aggregation and hydration.
         /// Public activity excludes unplayable recordings and unsupported app types
-        /// before every aggregate; legacy callers retain their original population.
+        /// before every aggregate. Legacy summaries also filter to visible legacy artists.
         /// </summary>
         public async Task<LiveWindowPlays> PlaysInLiveWindow(
             LiveWindow window,
             IDbConnection connection,
             IDbTransaction? transaction = null,
             bool publicActivityOnly = false,
+            bool legacyArtistsOnly = false,
             CancellationToken cancellationToken = default
         )
         {
@@ -190,7 +203,8 @@ namespace Relisten.Data
                     + PlayableTracks
                     + " AND t.uuid=p.source_track_uuid)"
                 : "";
-            var windowSql = LiveWindowPlaysCte + eligibility + ")";
+            var artistScope = legacyArtistsOnly ? $" AND {LegacyArtistScope.Predicate}" : "";
+            var windowSql = LiveWindowPlaysCte + eligibility + artistScope + ")";
             var sql = string.Join(
                 ";\n",
                 new[] { LiveAppTypesSql, LiveTimelineSql, LiveShowsSql, LiveArtistsSql }.Select(

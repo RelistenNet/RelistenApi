@@ -22,21 +22,25 @@ namespace Relisten.Data
             {
                 var parms = new { searchTerm, artistUuid };
 
+                var artistScope = artistUuid.HasValue
+                    ? "AND a.uuid = @artistUuid"
+                    : $"AND {LegacyArtistScope.Predicate}";
+
                 return new SearchResults
                 {
                     Artists = options.Artists
                         ? await con.QueryAsync<SlimArtist>(
                             $@"
 						SELECT
-							artists.*
+							a.*
 						FROM
-							artists
+							artists a
 							LEFT JOIN (
 								SELECT artist_id, COUNT(*) as show_count FROM shows GROUP BY artist_id
-							) show_counts ON show_counts.artist_id = artists.id
+							) show_counts ON show_counts.artist_id = a.id
 							WHERE
 								name ILIKE '%' || @searchTerm || '%'
-								{(artistUuid.HasValue ? "AND artists.uuid = @artistUuid" : "")}
+								{artistScope}
 						ORDER BY
 							COALESCE(show_counts.show_count, 0) DESC, name
 						LIMIT 20;
@@ -67,7 +71,7 @@ namespace Relisten.Data
 								LEFT JOIN years y ON s.year_id = y.id
 						WHERE
 							s.display_date ILIKE '%' || @searchTerm || '%'
-							{(artistUuid.HasValue ? "AND a.uuid = @artistUuid" : "")}
+							{artistScope}
 						ORDER BY
 							COALESCE(cnt.source_count, 0) DESC, s.display_date DESC
 						LIMIT 20;
@@ -100,7 +104,7 @@ namespace Relisten.Data
 							JOIN artists a ON s.artist_id = a.id
 							WHERE
 								s.name ILIKE '%' || @searchTerm || '%'
-								{(artistUuid.HasValue ? "AND a.uuid = @artistUuid" : "")}
+								{artistScope}
 		                GROUP BY
 		                    a.id, s.id
 		                ORDER BY shows_played_at DESC, s.name
@@ -140,7 +144,7 @@ namespace Relisten.Data
 							OR s.taper ILIKE '%' || @searchTerm || '%'
 							OR s.transferrer ILIKE '%' || @searchTerm || '%'
 							OR s.lineage ILIKE '%' || @searchTerm || '%')
-							{(artistUuid.HasValue ? "AND a.uuid = @artistUuid" : "")}
+							{artistScope}
 						ORDER BY
 							s.avg_rating_weighted DESC, s.duration DESC, s.display_date DESC
 						LIMIT 20;
@@ -166,7 +170,7 @@ namespace Relisten.Data
 							LEFT JOIN shows sh ON sh.tour_id = t.id
 						WHERE
 							t.name ILIKE '%' || @searchTerm || '%'
-							{(artistUuid.HasValue ? "AND a.uuid = @artistUuid" : "")}
+							{artistScope}
 						GROUP BY
 							t.id, a.id
 						ORDER BY
@@ -200,7 +204,7 @@ namespace Relisten.Data
 							(v.name ILIKE '%' || @searchTerm || '%'
 							OR v.location ILIKE '%' || @searchTerm || '%'
 					        OR v.past_names ILIKE '%' || @searchTerm || '%')
-							{(artistUuid.HasValue ? "AND a.uuid = @artistUuid" : "")}
+							{artistScope}
 						GROUP BY
 							v.id, a.id
 						ORDER BY

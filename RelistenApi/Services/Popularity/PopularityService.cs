@@ -20,6 +20,9 @@ namespace Relisten.Services.Popularity
 
     public partial class PopularityService
     {
+        private const string LegacyListPrefix = "popularity:legacy:v2:";
+        private static readonly TimeSpan LegacyListExpiry = TimeSpan.FromHours(2);
+
         internal const int DefaultStaleAfterSeconds = 60 * 60;
         internal const int ArtistTrendingPlays48hFloor = 130;
         internal const int ArtistTrendingPlays30dFloor = 1808;
@@ -98,14 +101,15 @@ namespace Relisten.Services.Popularity
             bool allowStale = true
         )
         {
-            var key = $"popularity:artists:hot:30d:{limit}";
+            var key = $"{LegacyListPrefix}artists:hot:30d:{limit}";
             return await GetOrRefresh(
                 key,
                 DefaultStaleAfterSeconds,
                 () => ComputePopularArtists(limit),
                 () =>
                     backgroundJobs.Enqueue<PopularityJobs>(job => job.RefreshPopularArtists(limit)),
-                allowStale
+                allowStale,
+                expiry: LegacyListExpiry
             );
         }
 
@@ -114,7 +118,7 @@ namespace Relisten.Services.Popularity
             bool allowStale = true
         )
         {
-            var key = $"popularity:artists:trending:48h:{limit}";
+            var key = $"{LegacyListPrefix}artists:trending:48h:{limit}";
             return await GetOrRefresh(
                 key,
                 DefaultStaleAfterSeconds,
@@ -123,7 +127,8 @@ namespace Relisten.Services.Popularity
                     backgroundJobs.Enqueue<PopularityJobs>(job =>
                         job.RefreshTrendingArtists(limit)
                     ),
-                allowStale
+                allowStale,
+                expiry: LegacyListExpiry
             );
         }
 
@@ -133,7 +138,7 @@ namespace Relisten.Services.Popularity
             PopularitySortWindow sortWindow = PopularitySortWindow.Days30
         )
         {
-            var key = GetShowPopularityCacheKey("popularity:shows:hot:30d", limit, sortWindow);
+            var key = GetShowPopularityCacheKey("shows:hot:30d", limit, sortWindow);
             return await GetOrRefresh(
                 key,
                 DefaultStaleAfterSeconds,
@@ -142,7 +147,8 @@ namespace Relisten.Services.Popularity
                     backgroundJobs.Enqueue<PopularityJobs>(job =>
                         job.RefreshPopularShows(limit, sortWindow)
                     ),
-                allowStale
+                allowStale,
+                expiry: LegacyListExpiry
             );
         }
 
@@ -152,7 +158,7 @@ namespace Relisten.Services.Popularity
             PopularitySortWindow sortWindow = PopularitySortWindow.Days30
         )
         {
-            var key = GetShowPopularityCacheKey("popularity:shows:trending:48h", limit, sortWindow);
+            var key = GetShowPopularityCacheKey("shows:trending:48h", limit, sortWindow);
             return await GetOrRefresh(
                 key,
                 DefaultStaleAfterSeconds,
@@ -161,7 +167,8 @@ namespace Relisten.Services.Popularity
                     backgroundJobs.Enqueue<PopularityJobs>(job =>
                         job.RefreshTrendingShows(limit, sortWindow)
                     ),
-                allowStale
+                allowStale,
+                expiry: LegacyListExpiry
             );
         }
 
@@ -297,13 +304,14 @@ namespace Relisten.Services.Popularity
             bool allowStale = true
         )
         {
-            var key = $"popularity:years:hot:30d:{limit}";
+            var key = $"{LegacyListPrefix}years:hot:30d:{limit}";
             return await GetOrRefresh(
                 key,
                 DefaultStaleAfterSeconds,
                 () => ComputePopularYears(limit),
                 () => backgroundJobs.Enqueue<PopularityJobs>(job => job.RefreshPopularYears(limit)),
-                allowStale
+                allowStale,
+                expiry: LegacyListExpiry
             );
         }
 
@@ -312,14 +320,15 @@ namespace Relisten.Services.Popularity
             bool allowStale = true
         )
         {
-            var key = $"popularity:years:trending:48h:{limit}";
+            var key = $"{LegacyListPrefix}years:trending:48h:{limit}";
             return await GetOrRefresh(
                 key,
                 DefaultStaleAfterSeconds,
                 () => ComputeTrendingYears(limit),
                 () =>
                     backgroundJobs.Enqueue<PopularityJobs>(job => job.RefreshTrendingYears(limit)),
-                allowStale
+                allowStale,
+                expiry: LegacyListExpiry
             );
         }
 
@@ -350,13 +359,21 @@ namespace Relisten.Services.Popularity
         public async Task RefreshPopularArtists(int limit)
         {
             var list = await ComputePopularArtists(limit);
-            await cache.SetAsync($"popularity:artists:hot:30d:{limit}", NewCacheEntry(list));
+            await cache.SetAsync(
+                $"{LegacyListPrefix}artists:hot:30d:{limit}",
+                NewCacheEntry(list),
+                expiry: LegacyListExpiry
+            );
         }
 
         public async Task RefreshTrendingArtists(int limit)
         {
             var list = await ComputeTrendingArtists(limit);
-            await cache.SetAsync($"popularity:artists:trending:48h:{limit}", NewCacheEntry(list));
+            await cache.SetAsync(
+                $"{LegacyListPrefix}artists:trending:48h:{limit}",
+                NewCacheEntry(list),
+                expiry: LegacyListExpiry
+            );
         }
 
         public async Task RefreshPopularShows(
@@ -366,8 +383,9 @@ namespace Relisten.Services.Popularity
         {
             var list = await ComputePopularShows(limit, sortWindow);
             await cache.SetAsync(
-                GetShowPopularityCacheKey("popularity:shows:hot:30d", limit, sortWindow),
-                NewCacheEntry(list)
+                GetShowPopularityCacheKey("shows:hot:30d", limit, sortWindow),
+                NewCacheEntry(list),
+                expiry: LegacyListExpiry
             );
         }
 
@@ -378,21 +396,30 @@ namespace Relisten.Services.Popularity
         {
             var list = await ComputeTrendingShows(limit, sortWindow);
             await cache.SetAsync(
-                GetShowPopularityCacheKey("popularity:shows:trending:48h", limit, sortWindow),
-                NewCacheEntry(list)
+                GetShowPopularityCacheKey("shows:trending:48h", limit, sortWindow),
+                NewCacheEntry(list),
+                expiry: LegacyListExpiry
             );
         }
 
         public async Task RefreshPopularYears(int limit)
         {
             var list = await ComputePopularYears(limit);
-            await cache.SetAsync($"popularity:years:hot:30d:{limit}", NewCacheEntry(list));
+            await cache.SetAsync(
+                $"{LegacyListPrefix}years:hot:30d:{limit}",
+                NewCacheEntry(list),
+                expiry: LegacyListExpiry
+            );
         }
 
         public async Task RefreshTrendingYears(int limit)
         {
             var list = await ComputeTrendingYears(limit);
-            await cache.SetAsync($"popularity:years:trending:48h:{limit}", NewCacheEntry(list));
+            await cache.SetAsync(
+                $"{LegacyListPrefix}years:trending:48h:{limit}",
+                NewCacheEntry(list),
+                expiry: LegacyListExpiry
+            );
         }
 
         public void ApplyArtistPopularity(
@@ -531,7 +558,8 @@ namespace Relisten.Services.Popularity
             int staleAfterSeconds,
             Func<Task<T>> factory,
             Action refreshAction,
-            bool allowStale
+            bool allowStale,
+            TimeSpan? expiry = null
         )
         {
             var cached = await cache.GetAsync<T>(key);
@@ -550,7 +578,7 @@ namespace Relisten.Services.Popularity
             }
 
             var fresh = await factory();
-            await cache.SetAsync(key, NewCacheEntry(fresh, staleAfterSeconds));
+            await cache.SetAsync(key, NewCacheEntry(fresh, staleAfterSeconds), expiry);
             return fresh;
         }
 
@@ -847,7 +875,7 @@ namespace Relisten.Services.Popularity
         {
             var rows = await db.WithConnection(con =>
                 con.QueryAsync<PopularityArtistRow>(
-                    @"
+                    $@"
                 WITH plays_90d AS (
                     SELECT artist_uuid, SUM(plays) AS plays_90d
                     FROM source_track_plays_daily
@@ -898,7 +926,7 @@ namespace Relisten.Services.Popularity
                 LEFT JOIN plays_48h p48 ON p48.artist_uuid = a.uuid
                 LEFT JOIN plays_90d p90 ON p90.artist_uuid = a.uuid
                 LEFT JOIN plays_6h p6 ON p6.artist_uuid = a.uuid
-                WHERE p30.plays_30d IS NOT NULL
+                WHERE p30.plays_30d IS NOT NULL AND {LegacyArtistScope.Predicate}
             "
                 )
             );
@@ -957,7 +985,7 @@ namespace Relisten.Services.Popularity
             PopularitySortWindow sortWindow
         )
         {
-            var map = await ComputeGlobalShowPopularityMap();
+            var map = await ComputeGlobalShowPopularityMap(legacyArtistsOnly: true);
             var details = await LoadShowDetailsByUuid(map.Keys, null);
             foreach (var show in details.Values)
             {
@@ -1117,10 +1145,10 @@ namespace Relisten.Services.Popularity
         {
             if (sortWindow == PopularitySortWindow.Days30)
             {
-                return $"{baseKey}:{limit}";
+                return $"{LegacyListPrefix}{baseKey}:{limit}";
             }
 
-            return $"{baseKey}:{limit}:sort:{ToSortWindowToken(sortWindow)}";
+            return $"{LegacyListPrefix}{baseKey}:{limit}:sort:{ToSortWindowToken(sortWindow)}";
         }
 
         private static string ToSortWindowToken(PopularitySortWindow sortWindow)
@@ -1227,7 +1255,7 @@ namespace Relisten.Services.Popularity
 
         private async Task<IReadOnlyList<PopularYearListItem>> ComputePopularYears(int limit)
         {
-            var map = await ComputeGlobalYearPopularityMap();
+            var map = await ComputeGlobalYearPopularityMap(legacyArtistsOnly: true);
             var rows = await db.WithConnection(con =>
                 con.QueryAsync<PopularityYearRow>(
                     "SELECT y.uuid year_uuid,y.year,a.uuid artist_uuid,a.name artist_name FROM years y JOIN artists a ON a.id=y.artist_id WHERE y.uuid=ANY(@ids)",

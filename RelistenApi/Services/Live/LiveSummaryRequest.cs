@@ -78,7 +78,7 @@ namespace Relisten.Services.Live
         public string CacheKey(LiveWindow window) =>
             string.Join(
                 ':',
-                "live:summary:v1",
+                "live:summary:v2",
                 window.End.ToString("yyyyMMddTHHmm", CultureInfo.InvariantCulture),
                 Minutes,
                 ShowsLimit,
