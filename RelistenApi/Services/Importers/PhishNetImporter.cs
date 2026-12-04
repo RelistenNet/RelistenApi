@@ -61,38 +61,43 @@ namespace Relisten.Import
         {
             var stats = new ImportStats();
 
-            var allShows = (await _sourceService.AllForArtist(artist))
+            var allSources = (
+                await _sourceService.AllForArtistWithLinkFrom(
+                    artist,
+                    UpstreamProvider.Phishin.ToValue()
+                )
+            )
                 .OrderBy(s => s.display_date)
                 .ToList();
 
-            var shows = CurrentImportOptions.IsThinScrape
-                ? allShows
+            var sources = CurrentImportOptions.IsThinScrape
+                ? allSources
                     .Where(s =>
                         s.display_date.StartsWith(CurrentImportOptions.OnlyYear.ToString()!)
                     )
                     .ToList()
-                : allShows;
+                : allSources;
 
             var prog = ctx?.WriteProgressBar();
 
             ImportProgress.WriteLine(
                 log,
                 ctx,
-                $"Processing {shows.Count} shows{(CurrentImportOptions.IsThinScrape ? $" (filtered to year {CurrentImportOptions.OnlyYear}, {allShows.Count} total)" : "")}"
+                $"Processing {sources.Count} recordings{(CurrentImportOptions.IsThinScrape ? $" (filtered to year {CurrentImportOptions.OnlyYear}, {allSources.Count} total)" : "")}"
             );
 
             var phishNetApiShows = await phishNetApiClient.Shows(ctx);
 
             if (prog == null)
             {
-                foreach (var dbSource in shows)
+                foreach (var dbSource in sources)
                 {
                     stats += await ProcessSource(artist, src, dbSource, phishNetApiShows, ctx);
                 }
             }
             else
             {
-                await shows.ForEachAsync(
+                await sources.ForEachAsync(
                     async dbSource =>
                     {
                         stats += await ProcessSource(artist, src, dbSource, phishNetApiShows, ctx);

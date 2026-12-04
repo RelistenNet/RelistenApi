@@ -269,43 +269,46 @@ namespace Relisten.Data
             );
         }
 
-        public async Task<IEnumerable<Source>> AllForArtist(Artist artist)
-        {
-            return await db.WithConnection(con =>
-                con.QueryAsync<Source>(
-                    @"
-                SELECT
-                    s.*
-                FROM
-                    sources s
-                WHERE
-                    s.artist_id = @id
-            ",
-                    new { artist.id }
-                )
-            );
-        }
+        public Task<IEnumerable<Source>> AllForArtist(Artist artist) =>
+            ReadArtistSources(artist, readOnly: true);
 
-        /// <summary>
-        /// Same as AllForArtist but reads from the primary database to ensure read-after-write consistency.
-        /// Use this during imports after content has been deleted to avoid read replica lag.
-        /// </summary>
-        public async Task<IEnumerable<Source>> AllForArtistFromPrimary(Artist artist)
-        {
-            return await db.WithWriteConnection(con =>
-                con.QueryAsync<Source>(
-                    @"
-                SELECT
-                    s.*
-                FROM
-                    sources s
-                WHERE
-                    s.artist_id = @id
-            ",
-                    new { artist.id }
-                )
+        /// <summary>Reads the primary so imports see recordings committed by earlier steps.</summary>
+        public Task<IEnumerable<Source>> AllForArtistFromPrimary(Artist artist) =>
+            ReadArtistSources(artist, readOnly: false);
+
+        public Task<IEnumerable<Source>> AllForArtistWithLinkFrom(
+            Artist artist,
+            string providerName
+        ) => ReadArtistSources(artist, readOnly: true, providerName);
+
+        public Task<IEnumerable<Source>> AllForArtistWithLinkFromPrimary(
+            Artist artist,
+            string providerName
+        ) => ReadArtistSources(artist, readOnly: false, providerName);
+
+        private Task<IEnumerable<Source>> ReadArtistSources(
+            Artist artist,
+            bool readOnly,
+            string? providerName = null
+        ) =>
+            db.WithConnection(
+                con =>
+                    con.QueryAsync<Source>(
+                        """
+                        SELECT s.*
+                        FROM sources s
+                        WHERE s.artist_id = @id
+                          AND (@providerName::text IS NULL OR EXISTS (
+                              SELECT 1
+                              FROM links l
+                              JOIN upstream_sources u ON u.id = l.upstream_source_id
+                              WHERE l.source_id = s.id AND u.name = @providerName
+                          ))
+                        """,
+                        new { artist.id, providerName }
+                    ),
+                readOnly: readOnly
             );
-        }
 
         /// <summary>
         /// Same as AllSourceReviewInformationForArtist but reads from the primary database.

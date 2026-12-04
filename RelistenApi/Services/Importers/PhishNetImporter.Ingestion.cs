@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
+using Relisten.Api.Models;
 using Relisten.Import.PhishNet;
 using Relisten.Ingestion;
 using Relisten.Ingestion.Providers.PhishNet;
@@ -25,7 +26,10 @@ public partial class PhishNetImporter
     )
     {
         var shows = await phishNetApiClient.Shows(null);
-        var sources = await _sourceService.AllForArtistFromPrimary(context.Artist);
+        var sources = await _sourceService.AllForArtistWithLinkFromPrimary(
+            context.Artist,
+            UpstreamProvider.Phishin.ToValue()
+        );
 
         return sources
             .Where(source =>

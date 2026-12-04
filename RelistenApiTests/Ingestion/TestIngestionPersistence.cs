@@ -812,10 +812,129 @@ public class TestIngestionPersistence
         tour.end_date.Should().Be(new DateTime(2000, 1, 3));
     }
 
+    [TestCase(false, TestName = "PhishNetLeavesArchiveSourcesUntouched_Legacy")]
+    [TestCase(true, TestName = "PhishNetLeavesArchiveSourcesUntouched_Temporal")]
+    public async Task PhishNetLeavesArchiveSourcesUntouched(bool temporal)
+    {
+        await ImportRecordingForPhishNet();
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                """
+                WITH archive AS (
+                    INSERT INTO sources (artist_id, show_id, display_date, upstream_identifier, uuid,
+                        updated_at, description, avg_rating, num_reviews, is_soundboard, is_remaster, has_jamcharts)
+                    SELECT artist_id, show_id, display_date, 'archive-tape',
+                           md5(artist_id || '::source::archive-tape')::uuid, now(),
+                           'Archive description', 4.2, 3, false, false, false
+                    FROM sources WHERE artist_id = @artistId
+                    RETURNING id, artist_id
+                ), tracks AS (
+                    INSERT INTO source_tracks (source_id, artist_id, uuid, track_position, title, slug,
+                        duration, mp3_url, updated_at)
+                    SELECT id, artist_id, gen_random_uuid(), 1, 'Archive track', 'archive-track',
+                        120, 'https://example.test/audio/archive.mp3', now()
+                    FROM archive
+                ), links_added AS (
+                    INSERT INTO links (source_id, upstream_source_id, for_reviews, for_ratings, for_source,
+                        url, label, updated_at)
+                    SELECT id, 1, true, true, true, 'https://archive.org/details/archive-tape', 'Archive', now()
+                    FROM archive
+                )
+                INSERT INTO source_reviews (source_id, uuid, rating, review, updated_at)
+                SELECT id, gen_random_uuid(), 4, 'Archive review ' || n, now()
+                FROM archive CROSS JOIN generate_series(1, 3) n
+                """,
+                new { artistId }
+            )
+        );
+
+        await ConfigureProvider("phish.net", 3);
+        upstream.Respond = uri => ProviderFixtures.Response("phish.net", uri);
+        upstream.Redirects["/setlists/"] = "/setlists/fixture-canonical.html";
+
+        using var scope = host.Services.CreateScope();
+        var artist = (
+            await scope
+                .ServiceProvider.GetRequiredService<ArtistService>()
+                .FindArtistForImport(artistUuid.ToString())
+        )!;
+        var mapping = artist.upstream_sources.Single();
+        var importer = mapping.upstream_source.importer!;
+        await importer.RebuildShows(artist);
+        var before = await ArchiveTapeSnapshot();
+
+        if (temporal)
+        {
+            var result = await Import();
+            result.FailedItems.Should().Be(0);
+        }
+        else
+        {
+            using var client = new HttpClient(new FixtureRedirectHandler(upstream.Address));
+            importer.UseIngestionHttpClient(client);
+            await importer.ImportDataForArtist(artist, mapping, null);
+        }
+
+        var enriched = await db.WithWriteConnection(c =>
+            c.QuerySingleAsync<(double Rating, string Description, string Review)>(
+                """
+                SELECT s.avg_rating, s.description, r.review
+                FROM sources s JOIN source_reviews r ON r.source_id = s.id
+                WHERE s.artist_id = @artistId AND s.upstream_identifier = 'fixture-2000-01-01'
+                """,
+                new { artistId }
+            )
+        );
+        enriched.Rating.Should().BeApproximately(8.4, 0.001);
+        enriched.Description.Should().Be("Fixture notes");
+        enriched.Review.Should().Be("Fixture review");
+        JToken.DeepEquals(await ArchiveTapeSnapshot(), before).Should().BeTrue();
+    }
+
+    // The rebuild may recompute the weighted rating from both tapes on the shared show.
+    private Task<JToken> ArchiveTapeSnapshot() =>
+        db.WithWriteConnection(async c =>
+            JToken.Parse(
+                await c.QuerySingleAsync<string>(
+                    """
+                    SELECT jsonb_build_object(
+                        'source', to_jsonb(s) - 'avg_rating_weighted',
+                        'reviews', (SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM source_reviews r WHERE r.source_id = s.id),
+                        'links', (SELECT jsonb_agg(to_jsonb(l) ORDER BY l.id) FROM links l WHERE l.source_id = s.id)
+                    )::text
+                    FROM sources s WHERE s.artist_id = @artistId AND s.upstream_identifier = 'archive-tape'
+                    """,
+                    new { artistId }
+                )
+            )
+        );
+
+    private async Task ImportRecordingForPhishNet()
+    {
+        await Import();
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                """
+                INSERT INTO upstream_sources(id, name) VALUES (2, 'phish.in') ON CONFLICT DO NOTHING;
+                UPDATE links l SET upstream_source_id = u.id, url = 'https://phish.in/2000-01-01'
+                FROM sources s CROSS JOIN upstream_sources u
+                WHERE l.source_id = s.id AND s.artist_id = @artistId
+                  AND l.upstream_source_id = 1 AND u.name = 'phish.in';
+
+                -- Give the retagged recordings the numeric track identity Phish.in uses.
+                UPDATE source_tracks
+                SET slug = slug || '-' || track_position, upstream_identifier = track_position::text
+                WHERE artist_id = @artistId
+                """,
+                new { artistId }
+            )
+        );
+    }
+
     [Test]
     public async Task ConcurrentPhishNetEnrichmentKeepsOneCompleteReviewSet()
     {
-        await Import();
+        await ImportRecordingForPhishNet();
         await ConfigureProvider("phish.net", 3);
         upstream.Respond = uri => ProviderFixtures.Response("phish.net", uri);
         var activities = host.Services.GetRequiredService<PhishNetActivities>();
@@ -1139,7 +1258,9 @@ public class TestIngestionPersistence
     public async Task ProviderWorkflowMatchesLegacyCatalogOutput(string provider, int providerId)
     {
         if (provider == "phish.net")
-            await Import(); // Enrichment needs an existing recording.
+        {
+            await ImportRecordingForPhishNet();
+        }
         await ConfigureProvider(provider, providerId);
         if (provider == "phish.net")
             upstream.Redirects["/setlists/"] = "/setlists/fixture-canonical.html";
@@ -1175,7 +1296,7 @@ public class TestIngestionPersistence
             await ConfigureProvider("archive.org", 1);
             upstream.Respond = uri =>
                 uri.AbsolutePath.StartsWith("/metadata/") ? Metadata("First title") : Listing;
-            await Import();
+            await ImportRecordingForPhishNet();
             await ConfigureProvider(provider, providerId);
             upstream.Respond = uri => ProviderFixtures.Response(provider, uri);
         }
@@ -1305,7 +1426,9 @@ public class TestIngestionPersistence
     )
     {
         if (provider == "phish.net")
-            await Import();
+        {
+            await ImportRecordingForPhishNet();
+        }
         await ConfigureProvider(provider, providerId);
         upstream.Respond = uri => ProviderFixtures.Response(provider, uri);
         var environment = new Temporalio.Testing.ActivityEnvironment();
@@ -1466,7 +1589,7 @@ public class TestIngestionPersistence
         bool changeDate
     )
     {
-        await Import();
+        await ImportRecordingForPhishNet();
         await ConfigureProvider("phish.net", 3);
         upstream.Respond = uri => ProviderFixtures.Response("phish.net", uri);
         var activities = host.Services.GetRequiredService<PhishNetActivities>();
