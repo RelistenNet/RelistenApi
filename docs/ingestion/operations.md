@@ -61,6 +61,12 @@ Schedules use UTC and skip overlapping runs:
 Thin refresh selection uses `ArtistService.UuidsForImport` and provider-specific
 year rules. A small local seed does not limit a full artist import.
 
+Archive artist discovery finishes with `Intake.Scan` on `ingest-archive`.
+The scan logs the number of items listed, items waiting for review, and labels
+waiting per collection. An incomplete listing fails the activity before it
+changes the review queue. Check the activity error and let Temporal retry before
+using the queue counts to assess that day's discovery.
+
 `--register-schedules` creates `relisten-search-build` paused. Enable it after
 the production index and endpoint have been verified. Manual and scheduled
 builds use the same workflow ID, so they can't run at the same time.

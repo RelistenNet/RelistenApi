@@ -2,6 +2,7 @@ using System;
 using Microsoft.Extensions.DependencyInjection;
 using Relisten.Data;
 using Relisten.Import;
+using Relisten.Ingestion.Intake;
 using Relisten.Normalization;
 using Relisten.Services.Indexing;
 using Relisten.Services.Live;
@@ -46,6 +47,7 @@ public static class IngestionServiceRegistration
             sp.GetRequiredService<UpstreamSourceService>()
         );
         services.AddScoped<IArchiveOrgCollectionIndexClient, ArchiveOrgCollectionIndexClient>();
+        services.AddScoped<IntakeScan>();
         services.AddScoped<IArchiveOrgArtistIndexRepository, ArchiveOrgArtistIndexRepository>();
         services.AddScoped<ArchiveOrgArtistIndexer, ArchiveOrgArtistIndexer>();
         services.AddScoped<PopularityCacheService, PopularityCacheService>();

@@ -47,7 +47,7 @@ public sealed record AliasRecord(
 public sealed record EvidenceRecord(Guid SetlistSongUuid, SongId SongId, float? Confidence = null);
 
 /// An open question for a person: about a song (a title by its normalised key, a track or a
-/// song, of one artist) or a venue (cross-artist: no artist).
+/// song, of one artist), a venue, or an Archive performer label.
 public sealed record ReviewRecord(
     Guid? ArtistUuid,
     string Title,
@@ -72,12 +72,14 @@ public static class ReviewQuestions
     public const string Namesake = "namesake";
     public const string SameTown = "same_town";
     public const string History = "history";
+    public const string Label = "label";
 }
 
 public static class ReviewSubjects
 {
     public const string Song = "song";
     public const string Venue = "venue";
+    public const string Artist = "artist";
 }
 
 /// Whether a track row is a decision or follows from one (string-theory ddl/002_norm.sql).
@@ -687,12 +689,26 @@ public sealed partial class NormStore
         return written;
     }
 
-    // Each subject has its own one-open-item-per-title index: per artist for songs, across
-    // artists for venues.
+    // Artist labels are unique across the entire review history. A scan updates only open items.
     private async Task<int> WriteReviewItemsAsync(string subject, IReadOnlyList<ReviewRecord> items)
     {
         var rows = items.DistinctBy(i => (i.ArtistUuid, i.Key ?? i.Title)).ToList();
-        var conflict = subject == ReviewSubjects.Song ? "(artist_uuid, key)" : "(key)";
+        var conflict = subject switch
+        {
+            ReviewSubjects.Artist => "(key) WHERE subject = 'artist'",
+            ReviewSubjects.Song =>
+                "(artist_uuid, key) WHERE subject = 'song' AND resolved_at IS NULL AND key IS NOT NULL",
+            ReviewSubjects.Venue =>
+                "(key) WHERE subject = 'venue' AND resolved_at IS NULL AND key IS NOT NULL",
+            _ => throw new ArgumentOutOfRangeException(nameof(subject)),
+        };
+        var openArtist =
+            subject == ReviewSubjects.Artist ? "AND norm.review_items.resolved_at IS NULL" : "";
+        // A scan changes evidence without claiming authorship of the attached model proposal.
+        var scanUpdatingEvidence =
+            subject == ReviewSubjects.Artist
+                ? "norm.review_items.proposal IS NOT NULL AND EXCLUDED.proposal IS NULL"
+                : "false";
         return await connection.ExecuteAsync(
             $"""
             INSERT INTO norm.review_items (uuid, subject, artist_uuid, key, track_uuid, song_id, venue_id, title,
@@ -704,18 +720,21 @@ public sealed partial class NormStore
                         @shows, @confidences, @questions, @refs)
                  AS x(uuid, subject, artist, key, track, song, venue, title, note, proposal, shows, confidence,
                       question, refs)
-            ON CONFLICT {conflict} WHERE subject = '{subject}' AND resolved_at IS NULL AND key IS NOT NULL DO UPDATE
+            ON CONFLICT {conflict} DO UPDATE
                 SET title = EXCLUDED.title, refs = EXCLUDED.refs,
                     proposal = coalesce(EXCLUDED.proposal, norm.review_items.proposal),
                     confidence = coalesce(EXCLUDED.confidence, norm.review_items.confidence),
                     shows = coalesce(EXCLUDED.shows, norm.review_items.shows),
-                    note = coalesce(EXCLUDED.note, norm.review_items.note), author_type = EXCLUDED.author_type,
-                    author_ref = EXCLUDED.author_ref, run_uuid = EXCLUDED.run_uuid, updated_at = now()
+                    note = coalesce(EXCLUDED.note, norm.review_items.note),
+                    author_type = CASE WHEN {scanUpdatingEvidence} THEN norm.review_items.author_type ELSE EXCLUDED.author_type END,
+                    author_ref = CASE WHEN {scanUpdatingEvidence} THEN norm.review_items.author_ref ELSE EXCLUDED.author_ref END,
+                    run_uuid = CASE WHEN {scanUpdatingEvidence} THEN norm.review_items.run_uuid ELSE EXCLUDED.run_uuid END,
+                    updated_at = clock_timestamp()
                 WHERE {UpdateWhen(
                     NormWriteMode.Upsert,
                     "norm.review_items",
                     "(norm.review_items.title, norm.review_items.refs, norm.review_items.proposal, norm.review_items.confidence, norm.review_items.shows, norm.review_items.note) IS DISTINCT FROM (EXCLUDED.title, EXCLUDED.refs, coalesce(EXCLUDED.proposal, norm.review_items.proposal), coalesce(EXCLUDED.confidence, norm.review_items.confidence), coalesce(EXCLUDED.shows, norm.review_items.shows), coalesce(EXCLUDED.note, norm.review_items.note))"
-                )}
+                )} {openArtist}
             """,
             new
             {

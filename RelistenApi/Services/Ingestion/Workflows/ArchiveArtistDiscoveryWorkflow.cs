@@ -1,5 +1,6 @@
 using System.Threading.Tasks;
 using Relisten.Api.Models;
+using Relisten.Ingestion.Intake;
 using Temporalio.Workflows;
 
 namespace Relisten.Ingestion.Workflows;
@@ -25,6 +26,17 @@ public class ArchiveArtistDiscoveryWorkflow
         {
             throw Workflow.CreateContinueAsNewException(
                 (ArchiveArtistDiscoveryWorkflow workflow) => workflow.RunAsync(request, _progress)
+            );
+        }
+
+        if (Workflow.Patched("intake-scan"))
+        {
+            ImportWorkflowOptions.RequireActive(_progress.Execution);
+            await Workflow.ExecuteActivityAsync(
+                (IntakeActivities activities) => activities.Scan(),
+                ImportWorkflowOptions.Activity(
+                    IngestionQueues.Providers[UpstreamProvider.ArchiveOrg]
+                )
             );
         }
 
