@@ -32,6 +32,13 @@ if (purgeAccount && (args is not [_, "--user", var user] || !UserId.TryParse(use
     return;
 }
 
+if (args.LastOrDefault() == "--export-artist-labels")
+{
+    Console.Error.WriteLine("Expected a file path after --export-artist-labels.");
+    Environment.ExitCode = 1;
+    return;
+}
+
 if (MissingArtistLabelReaskValue(args) is { } reaskOption)
 {
     Console.Error.WriteLine($"Expected a value after {reaskOption}.");
@@ -73,6 +80,7 @@ var operations = new[]
     "rebuild-artist",
     "norm-songs",
     "norm-artist-labels",
+    "export-artist-labels",
     "norm-venues",
     "repair-jerry-venues",
     "search-build",
@@ -130,6 +138,17 @@ try
         return;
     }
 
+    if (operations[0] == "export-artist-labels")
+    {
+        Console.WriteLine(
+            await IngestionOperatorCommands.ExportArtistLabelsAsync(
+                host.Services.GetRequiredService<DbService>(),
+                builder.Configuration["export-artist-labels"]!
+            )
+        );
+        return;
+    }
+
     using var scope = host.Services.CreateScope();
     var commands = scope.ServiceProvider.GetRequiredService<IngestionOperatorCommands>();
     Console.WriteLine(await commands.RunAsync(operations[0]));
@@ -141,6 +160,7 @@ catch (Exception error)
                 or InvalidImportRequest
                 or UnsupportedImportOperation
                 or ArtistNotFound
+                or InvalidDataException
     )
 {
     Console.Error.WriteLine(

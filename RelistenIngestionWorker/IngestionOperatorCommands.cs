@@ -1,10 +1,12 @@
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Relisten;
 using Relisten.Accounts.Contracts.Search;
 using Relisten.Api.Models;
 using Relisten.Data;
 using Relisten.Ingestion;
+using Relisten.Ingestion.Intake;
 using Relisten.Ingestion.Workflows;
 using Relisten.Normalization;
 using Relisten.Normalization.Artists;
@@ -25,6 +27,18 @@ internal sealed class IngestionOperatorCommands(
     IConfiguration configuration
 )
 {
+    public static async Task<string> ExportArtistLabelsAsync(DbService database, string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new InvalidImportRequest("Expected a file path after --export-artist-labels.");
+        }
+
+        path = Path.GetFullPath(path);
+        var count = await ArtistLabelExport.ExportAsync(database, path);
+        return $"Exported {count} active artist label decisions to {path}.";
+    }
+
     public async Task<string> RunAsync(string operation)
     {
         if (operation == "playlist-search-build")
