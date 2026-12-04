@@ -69,7 +69,7 @@ public sealed class TestSharedPlaylistVectors
     }
 
     [TestCaseSource(nameof(OperationVectors))]
-    public void Operations_match_the_shared_outcome(string json)
+    public async Task Operations_match_the_shared_outcome(string json)
     {
         var vector = JsonNode.Parse(json)!.AsObject();
         var editor = BuildEditor(vector["before"]!.AsObject());
@@ -89,7 +89,14 @@ public sealed class TestSharedPlaylistVectors
             .ToArray();
         var request = PlaylistValidation.Normalize(new PlaylistBatchRequest(1, operations));
 
-        var statuses = request.Operations.Select(operation => editor.Apply(operation).Status);
+        // The vectors exercise editor transitions with playable catalog entries.
+        var statuses = new List<string>();
+        foreach (var operation in request.Operations)
+        {
+            var result = await editor.ApplyAsync(operation, _ => Task.FromResult(true));
+            statuses.Add(result.Status);
+        }
+
         statuses
             .Should()
             .Equal(vector["statuses"]!.AsArray().Select(status => status!.GetValue<string>()));
