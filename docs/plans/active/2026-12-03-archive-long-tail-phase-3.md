@@ -152,6 +152,7 @@ Phase 3 builds label review, the first model label pass, and the import of appro
   - `RefreshImportsOnlyTheArtistsLabels`: the synthetic query returns tapes for `Tyler Childers` and for `Tyler Childers & The Food Stamps`; an artist holding only the first label gets only its tapes.
   - `RefreshSkipsATapeUnderAnotherArtist`.
   - `DeletionCheckIgnoresOtherProvidersSources`: an artist with six phish.in sources and a `taperssection` mapping deletes a withdrawn Archive tape; the phish.in sources are never candidates.
+  - `TapeWithNoPlayableTracksIsSkipped`: a Taper's Section tape whose MP3 files all lack a name or duration writes no source. The guard is scoped to `taperssection`; a refresh that filters every file already leaves existing tracks alone (`SourceTrackService.cs:76-79`).
   - `TargetedImportRequiresTheArtistsLabel`: a targeted import of a Taper's Section tape whose label isn't the artist's is refused, and so is one already under another artist.
   - `RefreshFollowsEveryCreatorVariant`: two raw spellings of one label both import.
   - `NativeRefreshIsUnchanged`: the existing `TestIngestionPersistence` cases stay green.
