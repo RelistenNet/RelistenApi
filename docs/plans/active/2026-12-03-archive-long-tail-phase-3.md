@@ -42,6 +42,7 @@ Phase 3 builds label review, the first model label pass, and the import of appro
 6. **D6 · Machine writes never undo a person's answer.** The scan and the label pass change an item only while it is open and machine-owned, apart from reopening the scan's own superseded items. A moderator-reopened item is moderator-owned, so `guard_people` would refuse; both skip and count it. The label pass writes a proposal only if the item's `uuid` and `updated_at` still match what it read, checked under `SELECT … FOR UPDATE`.
 7. **D7 · Promote means "list at 5 shows".** Any `artist` or `new_artist` decision can carry `promote = true`. A promoted artist is listed when a rebuild takes it to 5 shows instead of 20. When a moderator promotes an existing artist that already has 5 shows, the admin lists it in the same run.
 8. **D8 · Models propose; people accept.** The first label pass writes exact-name matches as `algorithm` proposals with confidence 1, and the rest as `llm` proposals. The 1,309 Taper's Section and Aadam Jacobs labels Alec approved on the promotion sheet (`docs/design/2026-12-03-artist-promotion-sheet.md`) get `promote = true` on their proposals, and its "Not a performer" rows propose `not_a_performer`. Nothing becomes a decision without a moderator's answer or bulk accept.
+9. **D9 · Labels are reviewed locally first and carried to production as proposals.** The first review happens against a local database loaded from real Archive listings (Task 9). The resulting decisions are exported to a checked-in file. In production the label pass reads that file and writes each row as an `algorithm` proposal with confidence 1, and Alec bulk accepts them, so production decisions still come from a moderator.
 
 ## Accepted risks
 
@@ -140,7 +141,7 @@ Phase 3 builds label review, the first model label pass, and the import of appro
 **Interfaces:**
 - Consumes: Tasks 1–3.
 - Produces:
-  - `record IntakeSyncResult(int ArtistsCreated, int LabelsAdded, int LabelsRemoved)`; activity `Intake.SyncLabels() -> IntakeSyncResult` on `ingest-db`. It reconciles `intake_labels` with active `artist` and `new_artist` decisions (D2), seeding `creators` from the decision's review item `refs.creators`.
+  - `record IntakeSyncResult(int ArtistsCreated, int LabelsAdded, int LabelsRemoved)`; activity `Intake.SyncLabels() -> IntakeSyncResult` on `ingest-db`. It reconciles `intake_labels` with active `artist` and `new_artist` decisions (D2), seeding `creators` from the decision's review item `refs.creators`. Operator command `--intake` runs the scan and then the sync without the rest of discovery.
   - `Task<IList<SearchDoc>> ArchiveOrgSearchClient.FetchByCreatorsAsync(string collection, IReadOnlyList<string> creators)`. It quotes each creator as `FetchItemAsync` does and checks completeness as `FetchAllAsync` does. Batch the creators so each query stays under 2,000 characters.
 
 - [ ] **Step 1: Write the failing tests.**
@@ -183,9 +184,10 @@ Phase 3 builds label review, the first model label pass, and the import of appro
 - Produces: command `--norm-artist-labels` with `--max-chunks` and `--reask`. `PromptVersion = "artist-labels@1"`. Proposal JSON uses the answer shapes the admin writes: `{"action":"artist","artist":"<uuid>"}`, `{"action":"new_artist","name":"<clean name>"}` or `{"action":"not_a_performer"}`, plus `"promote"` and `"reason"`.
 - Exact pass (`algorithm`, confidence 1): a label equal to the normalized name of exactly one artist without its own Archive collection proposes that artist.
 - Promotion sheet: parsed from the checked-in markdown (D8).
+- Reviewed labels: `--norm-artist-labels --from-decisions=<path>` reads Task 9's export and writes each row whose label has an open item as an `algorithm` proposal with confidence 1 and reason `reviewed locally by <author_ref>: <reason>`. An `artist` row resolves its artist by slug; a row whose slug doesn't resolve is skipped and reported.
 - Model pass (`llm`): for the rest, in chunks of 50, each label goes with its `refs.items` and up to 8 candidates by `similarity(lower(name), label)` (`pg_trgm`), excluding artists with their own Archive collection. Candidates also include the names of other labels' `new_artist` proposals and decisions. The prompt asks for the act's canonical name, with typos and singular/plural slips corrected, so variants of one act propose the same name. A reply naming an artist outside the label's candidates is discarded and recorded in the call's outcome.
 
-- [ ] **Step 1: Write the failing tests** with a fake implementation of the model interface `OpenAiCatalogueModel` implements, as the song matcher's tests do. `ExactNameProposesThatArtistWithFullConfidence`. `ModelProposalOutsideTheCandidatesIsDiscarded`. `ProposalsNeverWriteDecisions`. `ArchiveArtistIsNeverACandidate`. `SheetPromotionsCarryPromote`. `VariantLabelProposesThePendingNewArtist`: with "The Allman Brothers Band" proposed as `new_artist` for `allman brothers band`, the fake model's reply for `allman brother band` may name it, and the proposal keeps that name. `LateModelReplyLeavesTheAnswerAlone`: a moderator answers while the model call is in flight; the item keeps the moderator's answer.
+- [ ] **Step 1: Write the failing tests** with a fake implementation of the model interface `OpenAiCatalogueModel` implements, as the song matcher's tests do. `ExactNameProposesThatArtistWithFullConfidence`. `ModelProposalOutsideTheCandidatesIsDiscarded`. `ProposalsNeverWriteDecisions`. `ArchiveArtistIsNeverACandidate`. `SheetPromotionsCarryPromote`. `ReviewedLabelsBecomeFullConfidenceProposals`, including a skipped row with an unknown slug. `VariantLabelProposesThePendingNewArtist`: with "The Allman Brothers Band" proposed as `new_artist` for `allman brothers band`, the fake model's reply for `allman brother band` may name it, and the proposal keeps that name. `LateModelReplyLeavesTheAnswerAlone`: a moderator answers while the model call is in flight; the item keeps the moderator's answer.
 - [ ] **Step 2: Run** and expect FAIL. **Step 3: Implement.** **Step 4: Run** and expect PASS.
 - [ ] **Step 5: Commit** `Propose artists for intake labels`.
 
@@ -228,11 +230,42 @@ Phase 3 builds label review, the first model label pass, and the import of appro
 - [ ] **Step 2: Run** and expect FAIL. **Step 3: Implement.** **Step 4: Run** the tests and checks.
 - [ ] **Step 5: Commit** `Accept artist proposals in bulk`.
 
+## Part 3 · Local proof
+
+### Task 9: Import real labels locally and export the review
+
+This task runs against real archive.org listings and metadata and a real model, into the local database. It's an exception to the AGENTS.md rule against importing real provider catalogs locally, made for this proof only. Tests still use synthetic responses.
+
+**Files:**
+- Create: `RelistenApi/Services/Ingestion/Intake/ArtistLabelExport.cs`, `docs/ingestion/artist-label-decisions.csv`, `docs/ingestion/intake-local-proof.md`
+- Modify: `RelistenIngestionWorker/IngestionOperatorCommands.cs`
+- Test: `RelistenApiTests/Ingestion/Intake/TestArtistLabelExport.cs`
+
+**Interfaces:**
+- Produces: command `--export-artist-labels=<path>`, writing every active decision as CSV with columns `normalized_label, label, action, artist_slug, new_artist_name, promote, author_ref, reason`. It never writes Archive item fields. Task 6's `--from-decisions` reads this format.
+
+- [ ] **Step 1: Write the failing test.** `ExportRoundTripsThroughFromDecisions`: export three decisions (an alias, a new artist, `not_a_performer`) and read them back with Task 6's reader; the rows match.
+- [ ] **Step 2: Run** and expect FAIL. **Step 3: Implement.** **Step 4: Run** and expect PASS. **Step 5: Commit** `Export artist label decisions`.
+- [ ] **Step 6: Load.** Check free disk space and record it. Migrate the local database, then run the worker's `--intake` against real archive.org. Record listed tapes, labels and waiting counts per collection.
+- [ ] **Step 7: Propose.** Run `--norm-artist-labels` with the real model, `--max-chunks 2` first, then the rest. Record the model cost.
+- [ ] **Step 8: Review as moderator.** Run the admin locally with `DEV_ADMIN_LOGIN=codex`. Bulk accept the exact-name and promotion-sheet proposals after spot-checking 20 of them. Judge every model proposal yourself; use "same as another label" for variants. Leave a label open when you can't decide from its tapes and the candidates, and list it for Alec.
+- [ ] **Step 9: Import a sample.** Run `--intake`, then refresh about 100 artists by command, covering an alias to an existing artist, a new artist, two variant labels sharing one new artist, a promoted artist reaching 5 shows, and an Aadam-only label (which must import nothing). Check, with SQL kept in the proof notes:
+  - every refreshed artist's source count equals its labels' tape count in the listing, minus tapes skipped as already imported;
+  - no Archive identifier is a source under two artists;
+  - every new source has tracks;
+  - the v4 API returns the new artists, and the promoted one is listed.
+- [ ] **Step 10: Import the rest.** If free space is still above 10 GB, refresh every artist with labels. Record the time taken, the database growth and any failed imports with their errors.
+- [ ] **Step 11: Prove reruns.** A second `--intake` and refresh import nothing new. Ending one decision and refreshing keeps its tapes.
+- [ ] **Step 12: Export and report.** Run `--export-artist-labels=docs/ingestion/artist-label-decisions.csv`. Write `intake-local-proof.md`: the counts, cost and time from each step, the decisions by action, the labels left for Alec, the judgment calls worth a second look, and how to browse the result (`yarn start:local` in relisten-mobile, the local admin).
+- [ ] **Step 13: Commit** `Record the local intake proof and reviewed labels`.
+
 ## Release order
+
+Before any of this, Alec browses Task 9's local result and settles the labels left for him.
 
 1. **Server: Tasks 1–6,** API and worker images from the same commit. Run migration 32 and rerun the admin role script. The next discovery run fills the review queue; nothing imports until someone answers.
 2. **Admin: Tasks 7–8.**
-3. **The first label pass:** run `--norm-artist-labels`, with `--max-chunks` small at first. Check model cost and proposal quality on the runs page before running the rest.
-4. **Prove the path:** accept about ten labels by hand, run discovery by command, then refresh those artists by command. Check the tapes in the app, search results, and that a second refresh imports nothing new.
-5. **Review:** Alec reviews low-confidence proposals, labels the model couldn't place and the promotions, then bulk accepts the rest. The next morning's discovery and full refresh import them.
+3. **Carry the review over:** run `--intake`, then `--norm-artist-labels --from-decisions=docs/ingestion/artist-label-decisions.csv`, then the ordinary pass for labels the file doesn't cover.
+4. **Prove the path:** bulk accept about ten reviewed labels and refresh those artists by command. Check the tapes in the app and that a second refresh imports nothing new.
+5. **Accept the rest:** Alec bulk accepts the reviewed proposals and reviews the rest. The next morning's discovery and full refresh import them.
 6. **Phase 4:** search ranking by level and the nightly job changes. A later phase designs moving and merging.
