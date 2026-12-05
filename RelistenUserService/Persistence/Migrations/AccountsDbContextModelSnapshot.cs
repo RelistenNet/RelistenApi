@@ -986,6 +986,11 @@ namespace RelistenUserService.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<int>("CrossfadeMs")
+                        .HasColumnType("integer")
+                        .HasDefaultValue(4000)
+                        .HasColumnName("crossfade_ms");
+
                     b.Property<string>("Description")
                         .HasColumnType("text")
                         .HasColumnName("description");
@@ -1046,6 +1051,8 @@ namespace RelistenUserService.Persistence.Migrations
 
                     b.ToTable("playlists", "user_data", t =>
                         {
+                            t.HasCheckConstraint("ck_playlists_crossfade", "crossfade_ms BETWEEN 0 AND 12000");
+
                             t.HasCheckConstraint("ck_playlists_id", "id ~ '^playlist_[0-7][0-9a-hjkmnp-tv-z]{9}[ef][0-9a-hjkmnp-tv-z]{15}$'");
 
                             t.HasCheckConstraint("ck_playlists_publication", "(NOT published OR public_code IS NOT NULL) AND (public_code IS NULL OR public_code ~ '^[0-9a-f]{32}$')");
@@ -1092,6 +1099,10 @@ namespace RelistenUserService.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("description");
 
+                    b.Property<int?>("EndMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("end_ms");
+
                     b.Property<string>("PlaylistId")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1106,6 +1117,10 @@ namespace RelistenUserService.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("segment_id");
+
+                    b.Property<int?>("StartMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("start_ms");
 
                     b.Property<string>("TrackId")
                         .HasColumnType("text")
@@ -1124,6 +1139,8 @@ namespace RelistenUserService.Persistence.Migrations
                     b.ToTable("playlist_entries", "user_data", t =>
                         {
                             t.HasCheckConstraint("ck_playlist_entries_id", "id ~ '^playlist_entry_[0-7][0-9a-hjkmnp-tv-z]{9}[ef][0-9a-hjkmnp-tv-z]{15}$'");
+
+                            t.HasCheckConstraint("ck_playlist_entries_range", "CASE WHEN track_id IS NULL THEN start_ms IS NULL AND end_ms IS NULL ELSE (start_ms IS NULL OR start_ms >= 0) AND (end_ms IS NULL OR end_ms - coalesce(start_ms, 0) >= 5000) END");
 
                             t.HasCheckConstraint("ck_playlist_entries_rank", "rank IS NULL OR rank ~ '^[0-9A-Za-z]{1,48}$'");
 

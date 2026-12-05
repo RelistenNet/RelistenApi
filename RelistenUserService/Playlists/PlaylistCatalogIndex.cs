@@ -6,8 +6,8 @@ namespace RelistenUserService.Playlists;
 
 /// <summary>
 /// Derives a playlist's catalog facts from its live track entries: which artists it
-/// contains, and its total catalog duration. Public listings filter and display them
-/// without resolving tracks at read time.
+/// contains, and the total catalog duration of what it plays. Public listings filter and
+/// display them without resolving tracks at read time.
 /// </summary>
 /// <remarks>
 /// Entries store only typed track IDs. The catalog shares this database, so the facts
@@ -41,19 +41,29 @@ internal static class PlaylistCatalogIndex
         CancellationToken cancellationToken
     )
     {
-        var trackIds = await database
+        var entries = await database
             .PlaylistEntries.Where(row =>
                 row.PlaylistId == playlistId && !row.Deleted && row.TrackId != null
             )
-            .Select(row => row.TrackId!)
+            .Select(row => new
+            {
+                TrackId = row.TrackId!,
+                row.StartMs,
+                row.EndMs,
+            })
             .ToArrayAsync(cancellationToken);
         // The entry check constraint admits only canonical track IDs.
-        var trackUuids = trackIds.Select(id => TrackId.Parse(id).Value).ToArray();
+        var trackUuids = entries.Select(row => TrackId.Parse(row.TrackId).Value).ToArray();
+        var startMs = entries.Select(row => row.StartMs).ToArray();
+        var endMs = entries.Select(row => row.EndMs).ToArray();
 
         // Three statements under the caller's row lock: replace the artist rows, then set
         // the duration and stamp the revision. The stamp reads the row's own revision, the
         // one the saved entries belong to, so it cannot describe a revision it did not see.
-        // The array keeps one element per entry: a repeated track counts each time.
+        // The arrays keep one element per entry: a repeated track counts each time.
+        // The duration is what each entry plays: its range clamped to the catalog duration
+        // (in seconds), summed in milliseconds and rounded once, so an untrimmed playlist
+        // keeps its exact total.
         await database.Database.ExecuteSqlInterpolatedAsync(
             $"""
             DELETE FROM user_data.playlist_artists WHERE playlist_id = {playlistId.Value};
@@ -67,9 +77,17 @@ internal static class PlaylistCatalogIndex
 
             UPDATE user_data.playlists
             SET catalog_duration_seconds = coalesce((
-                    SELECT sum(coalesce(track.duration, 0))::integer
-                    FROM unnest({trackUuids}::uuid[]) AS entry(track_uuid)
-                    JOIN public.source_tracks AS track ON track.uuid = entry.track_uuid
+                    SELECT round(sum(greatest(
+                        least(coalesce(entry.end_ms, track.duration_ms), track.duration_ms)
+                            - coalesce(entry.start_ms, 0),
+                        0
+                    )) / 1000.0)::integer
+                    FROM unnest({trackUuids}::uuid[], {startMs}::integer[], {endMs}::integer[])
+                        AS entry(track_uuid, start_ms, end_ms)
+                    JOIN public.source_tracks AS catalog ON catalog.uuid = entry.track_uuid
+                    CROSS JOIN LATERAL (
+                        SELECT coalesce(catalog.duration, 0)::bigint * 1000 AS duration_ms
+                    ) AS track
                 ), 0),
                 catalog_indexed_revision = revision
             WHERE id = {playlistId.Value};
