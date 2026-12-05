@@ -73,7 +73,28 @@ public sealed class TestSharedPlaylistVectors
     {
         var vector = JsonNode.Parse(json)!.AsObject();
         var editor = BuildEditor(vector["before"]!.AsObject());
+        var expected = Expected(vector["after"]!.AsObject());
 
+        if (vector["error"]?.GetValue<string>() is { } error)
+        {
+            // The server refuses the whole batch and persists none of the working copy.
+            var refused = () => ApplyAsync(editor, vector);
+            (await refused.Should().ThrowAsync<PlaylistException>()).Which.Code.Should().Be(error);
+            expected.Should().BeEquivalentTo(Expected(vector["before"]!.AsObject()));
+            return;
+        }
+
+        var statuses = await ApplyAsync(editor, vector);
+
+        statuses
+            .Should()
+            .Equal(vector["statuses"]!.AsArray().Select(status => status!.GetValue<string>()));
+
+        Live(editor).Should().BeEquivalentTo(expected, options => options.WithStrictOrdering());
+    }
+
+    private static async Task<List<string>> ApplyAsync(PlaylistEditor editor, JsonObject vector)
+    {
         var revision = editor.Playlist.Revision;
         var operations = vector["operations"]!
             .AsArray()
@@ -96,17 +117,7 @@ public sealed class TestSharedPlaylistVectors
             var result = await editor.ApplyAsync(operation, _ => Task.FromResult(true));
             statuses.Add(result.Status);
         }
-
-        statuses
-            .Should()
-            .Equal(vector["statuses"]!.AsArray().Select(status => status!.GetValue<string>()));
-
-        Live(editor)
-            .Should()
-            .BeEquivalentTo(
-                Expected(vector["after"]!.AsObject()),
-                options => options.WithStrictOrdering()
-            );
+        return statuses;
     }
 
     private static PlaylistEditor BuildEditor(JsonObject before)
@@ -117,6 +128,7 @@ public sealed class TestSharedPlaylistVectors
             OwnerId = UserId.New(),
             Name = before["name"]!.GetValue<string>(),
             Description = Text(before, "description"),
+            CrossfadeMs = Crossfade(before),
             Revision = 1,
         };
         var segments = new List<PlaylistSegment>();
@@ -148,6 +160,8 @@ public sealed class TestSharedPlaylistVectors
                     SegmentId = segmentId,
                     TrackId = Text(entryNode, "track_id"),
                     Description = Text(entryNode, "description"),
+                    StartMs = Number(entryNode, "start_ms"),
+                    EndMs = Number(entryNode, "end_ms"),
                     Rank = entryRanks[e],
                 };
                 entries.Add(entry);
@@ -168,6 +182,7 @@ public sealed class TestSharedPlaylistVectors
         new(
             editor.Playlist.Name,
             editor.Playlist.Description,
+            editor.Playlist.CrossfadeMs,
             editor
                 .Segments.Values.Where(row => !row.Deleted)
                 .OrderBy(row => row.Rank, StringComparer.Ordinal)
@@ -180,7 +195,9 @@ public sealed class TestSharedPlaylistVectors
                         .Select(entry => new LiveEntry(
                             entry.Id.Value,
                             entry.TrackId,
-                            entry.Description
+                            entry.Description,
+                            entry.StartMs,
+                            entry.EndMs
                         ))
                         .ToArray()
                 ))
@@ -191,6 +208,7 @@ public sealed class TestSharedPlaylistVectors
         new(
             after["name"]!.GetValue<string>(),
             Text(after, "description"),
+            Crossfade(after),
             after["segments"]!
                 .AsArray()
                 .Select(segment => new LiveSegment(
@@ -201,7 +219,9 @@ public sealed class TestSharedPlaylistVectors
                         .Select(entry => new LiveEntry(
                             entry!["id"]!.GetValue<string>(),
                             Text(entry.AsObject(), "track_id"),
-                            Text(entry.AsObject(), "description")
+                            Text(entry.AsObject(), "description"),
+                            Number(entry.AsObject(), "start_ms"),
+                            Number(entry.AsObject(), "end_ms")
                         ))
                         .ToArray()
                 ))
@@ -212,9 +232,15 @@ public sealed class TestSharedPlaylistVectors
     private static string? Text(JsonObject node, string property) =>
         node[property]?.GetValue<string>();
 
+    private static int? Number(JsonObject node, string property) => node[property]?.GetValue<int>();
+
+    private static int Crossfade(JsonObject playlist) =>
+        Number(playlist, "crossfade_ms") ?? PlaylistCrossfade.DefaultMs;
+
     private sealed record LivePlaylist(
         string Name,
         string? Description,
+        int CrossfadeMs,
         IReadOnlyList<LiveSegment> Segments
     );
 
@@ -224,5 +250,11 @@ public sealed class TestSharedPlaylistVectors
         IReadOnlyList<LiveEntry> Entries
     );
 
-    private sealed record LiveEntry(string Id, string? TrackId, string? Description);
+    private sealed record LiveEntry(
+        string Id,
+        string? TrackId,
+        string? Description,
+        int? StartMs,
+        int? EndMs
+    );
 }
