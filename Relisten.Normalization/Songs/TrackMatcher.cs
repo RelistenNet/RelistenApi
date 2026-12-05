@@ -30,18 +30,18 @@ public sealed record MatchResult(
 /// Deterministic title matching (string-theory docs/matching.md T1). Each part's song name is
 /// looked up among the artist's song names, then its aliases (each also with a leading track
 /// number folded away, TrackNumberFold, and with a trailing qualifier word lifted out), at
-/// 0.95; then the callers' own decisions (the LLM's rulings); then the parser's noise hint
-/// (tuning, crowd: not a song, 0.95); then a unique name or alias a typo away (0.9).
+/// 0.95; then the callers' own decisions (the LLM's rulings); then the extra Phish Archive
+/// names and noise, the parser's noise hint (0.95), or a unique name or alias a typo away (0.9).
 ///
 /// Rows that follow from songs and aliases are derived (basis song_name, alias, noise, open)
 /// and rebuilt on every match, so a fixed alias reaches every track. A machine's ruling on a
-/// track is kept unless an exact name or alias now decides that part; a person's row locks the
-/// track.
+/// track is kept unless an exact name or alias now decides that part, including the Phish
+/// Archive names. A person's row locks the track.
 public static class TrackMatcher
 {
-    public const string Author = "title-matcher@2.2.0";
+    public const string Author = "title-matcher@2.3.0";
     public const float Threshold = 0.9f;
-    private const float Exact = 0.95f;
+    internal const float Exact = 0.95f;
 
     public static MatchResult Match(
         CatalogueState state,
@@ -57,7 +57,7 @@ public static class TrackMatcher
             )
             .ToDictionary(k => k.Key, k => (k.Song, k.Basis));
         var typoIndex = known.Keys.GroupBy(k => k[0]).ToDictionary(g => g.Key, g => g.ToList());
-        var cache = new Dictionary<TitlePart, PartDecision?>();
+        var cache = new Dictionary<(TitlePart, bool), PartDecision?>();
 
         PartDecision? Lookup(string key, TrackQualifier? qualifier)
         {
@@ -79,9 +79,10 @@ public static class TrackMatcher
                 : null;
         }
 
-        PartDecision? Decide(TitlePart part)
+        PartDecision? Decide(TitlePart part, bool phishArchive)
         {
-            if (cache.TryGetValue(part, out var cached))
+            var cacheKey = (part, phishArchive);
+            if (cache.TryGetValue(cacheKey, out var cached))
             {
                 return cached;
             }
@@ -99,6 +100,13 @@ public static class TrackMatcher
             {
                 decision = decision with { Qualifier = bare.Qualifier };
             }
+            if (decision == null && phishArchive)
+            {
+                decision =
+                    PhishArchiveTitles.Match(part.Key, known)
+                    ?? PhishArchiveTitles.Match(part.Bare, known, part.BareQualifier);
+            }
+
             if (decision == null && part.Hint == PartHint.Noise)
             {
                 decision = new PartDecision([], Exact, TrackBasis.Noise);
@@ -108,7 +116,7 @@ public static class TrackMatcher
                 decision = new PartDecision([known[near].Song], Threshold, known[near].Basis);
             }
 
-            cache[part] = decision;
+            cache[cacheKey] = decision;
             return decision;
         }
 
@@ -137,7 +145,7 @@ public static class TrackMatcher
                 .Title.Parts.Select(
                     (p, i) =>
                     {
-                        var d = Decide(p);
+                        var d = Decide(p, track.IsPhishArchiveRecording);
                         var ruling =
                             rulings.TryGetValue(p.Key, out var queue) && queue.Count > 0
                                 ? queue.Dequeue()
