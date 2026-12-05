@@ -17,8 +17,8 @@ The local catalog gives 97.70% for phish.in on this denominator. The previous 76
 
 | Change or cause | What the replay found |
 | --- | --- |
-| Leading article | 429 new matches for the parsed key `the divided sky`, 401 for `lizards`, and 288 for `moma dance`. The 2,845-track overall gain also includes other exact counterparts such as `Squirming Coil` and `Oh Kee Pa Ceremony`. Exact existing catalogue names and aliases take precedence. |
-| Missing alias | Bare `2001` (304 tracks) and `2001 >` (279) now resolve to Also Sprach Zarathustra. The same single parsed key accounts for 787 new song matches across the Archive variants. |
+| Leading article | **2,057 new matches** in the replay with the `2001` alias disabled. That includes 429 for the parsed key `the divided sky`, 401 for `lizards`, and 288 for `moma dance`, as well as other exact counterparts such as `Squirming Coil` and `Oh Kee Pa Ceremony`. Exact existing catalogue names and aliases take precedence. |
+| Missing alias | `2001` → Also Sprach Zarathustra added **788 more matches**. Bare `2001` accounts for 304 and `2001 >` for 279. The single parsed key accounts for 787 across the Archive variants. |
 | Case, punctuation and segue | The old parser already folded case and trailing punctuation and carried `>` separately as a segue. The variants share the same lookup key, so separate case or punctuation rules would add zero matches for the named misses. |
 | Stage noise | The new rules classify `Intro`, `Encore Break` and `rowdy wooks` as non-song. The existing parser handles `crowd/tuning`. All 82 exact `crowd/tuning` tracks, ignoring case, resolved as non-song. |
 | Big Ball Jam | All 100 phish.in tracks with this parsed key were already classified as non-song. The Archive rerun follows that classification. It creates no song for the audience game. |
