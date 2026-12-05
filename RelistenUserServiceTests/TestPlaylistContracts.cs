@@ -257,10 +257,175 @@ public sealed class TestPlaylistContracts
         }
     }
 
-    private static PlaylistOperation Read(string payload)
+    [Test]
+    public void Durable_range_hashes_add_named_lines_only_when_present()
+    {
+        var id = PlaylistId.Parse("playlist_01k8000000e008000000000001");
+        var segment = PlaylistSegmentId.Parse("playlist_segment_01k8000000e008000000000002");
+        var ranged = new PlaylistEntryInput(
+            PlaylistEntryId.Parse("playlist_entry_01k8000000e008000000000004"),
+            "track_01k8000000e008000000000007",
+            StartMs: 30_000,
+            EndMs: 90_000
+        );
+        var create = PlaylistValidation.Normalize(
+            new CreatePlaylistRequest(
+                1,
+                CommandId.New(),
+                id,
+                new("Clips", CrossfadeMs: 2_500),
+                [new(segment, [ranged])]
+            )
+        );
+        // Independently calculated from the frozen UTF-8 line format, not another hasher call.
+        Convert
+            .ToHexString(PlaylistHasher.Hash(create))
+            .Should()
+            .Be("3F919B35FBE79DDB4D006A99457C4AB6A7B0BB039B0DCAC7AB15A3591BA239F8");
+
+        (string Type, PlaylistOperationPayload Payload, string Hash)[] vectors =
+        [
+            (
+                "insert_entries",
+                new InsertPlaylistEntries(segment, [ranged]),
+                "502F333620E7EC8243CB1DD437234587C755E430A8E3345887AF04DFCAD7BC38"
+            ),
+            (
+                "update_entry",
+                new UpdatePlaylistEntry(ranged.EntryId, StartMs: new(true, 60_000)),
+                "116B2203A1DDB2048E41D3B596E7D7A818DADD2AE708652371DE12E3699FCD11"
+            ),
+            (
+                "update_entry",
+                new UpdatePlaylistEntry(ranged.EntryId, EndMs: new(true, null)),
+                "E0C2360C6B80D9D10D53C4FB063CD6261BB00F5F7C0C95B3450A3C0B9DB78154"
+            ),
+            (
+                "update_metadata",
+                new UpdatePlaylistMetadata(CrossfadeMs: 0),
+                "E482CEE8E544F429361A3AF962E4132CA0A3FD3AA0386448AF3D02D3E79A845D"
+            ),
+        ];
+        foreach (var (type, payload, expected) in vectors)
+        {
+            var operation = new PlaylistOperation(PlaylistOperationId.New(), 0, type, payload);
+            var normalized = PlaylistValidation.Normalize(new PlaylistBatchRequest(1, [operation]));
+            Convert
+                .ToHexString(PlaylistHasher.Hash(id, 1, normalized.Operations.Single()))
+                .Should()
+                .Be(expected, "the {0} receipt uses the frozen v1 format", type);
+        }
+
+        // Absent, cleared and set ends are different edits.
+        var entry = ranged.EntryId;
+        new[]
+        {
+            $$"""{"entry_id":"{{entry}}"}""",
+            $$"""{"entry_id":"{{entry}}","start_ms":null}""",
+            $$"""{"entry_id":"{{entry}}","start_ms":0}""",
+            $$"""{"entry_id":"{{entry}}","end_ms":null}""",
+        }
+            .Select(payload =>
+                Convert.ToHexString(PlaylistHasher.Hash(id, 1, Read(payload, "update_entry")))
+            )
+            .Distinct()
+            .Should()
+            .HaveCount(4);
+    }
+
+    [Test]
+    public void Stored_envelopes_omit_unset_ranges_and_the_default_crossfade()
+    {
+        var segmentId = PlaylistSegmentId.New();
+        PlaylistChange[] plain =
+        [
+            new PlaylistMetadataUpdated("Tracks", null),
+            new PlaylistEntryUpserted(
+                PlaylistEntryId.New(),
+                segmentId,
+                "track_01k8000000e008000000000007",
+                "a0"
+            ),
+        ];
+        var plainJson = JsonSerializer.Serialize(plain, PlaylistJson.StoredOptions);
+        using (var envelope = JsonDocument.Parse(plainJson))
+        {
+            envelope
+                .RootElement.EnumerateArray()
+                .SelectMany(change => change.EnumerateObject().Select(property => property.Name))
+                .Should()
+                .NotContain(["crossfade_ms", "start_ms", "end_ms"]);
+        }
+        JsonSerializer
+            .Deserialize<PlaylistChange[]>(plainJson, PlaylistJson.Options)
+            .Should()
+            .Equal(plain);
+
+        PlaylistChange[] ranged =
+        [
+            new PlaylistMetadataUpdated("Clips", null, 0),
+            new PlaylistEntryUpserted(
+                PlaylistEntryId.New(),
+                segmentId,
+                "track_01k8000000e008000000000007",
+                "a0",
+                StartMs: 30_000,
+                EndMs: 90_000
+            ),
+        ];
+        JsonSerializer
+            .Deserialize<PlaylistChange[]>(
+                JsonSerializer.Serialize(ranged, PlaylistJson.StoredOptions),
+                PlaylistJson.Options
+            )
+            .Should()
+            .Equal(ranged);
+
+        // Responses always carry the fields, as null when an end is unset.
+        using var wire = JsonDocument.Parse(JsonSerializer.Serialize(plain, PlaylistJson.Options));
+        wire.RootElement[0].GetProperty("crossfade_ms").GetInt32().Should().Be(4_000);
+        wire.RootElement[1].GetProperty("start_ms").ValueKind.Should().Be(JsonValueKind.Null);
+        wire.RootElement[1].GetProperty("end_ms").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [TestCase("""{"entry_id":"E","track_id":"T","start_ms":-1}""")]
+    [TestCase("""{"entry_id":"E","track_id":"T","start_ms":10000,"end_ms":14999}""")]
+    [TestCase("""{"entry_id":"E","track_id":"T","end_ms":4999}""")]
+    [TestCase("""{"entry_id":"E","description":"Words","start_ms":0}""")]
+    [TestCase("""{"entry_id":"E","description":"Words","end_ms":60000}""")]
+    public void Entry_inputs_refuse_invalid_ranges(string entry)
+    {
+        var json = entry
+            .Replace("\"E\"", $"\"{PlaylistEntryId.New()}\"")
+            .Replace("\"T\"", "\"track_01k8000000e008000000000007\"");
+        var payload = $$"""{"segment_id":"{{PlaylistSegmentId.New()}}","entries":[{{json}}]}""";
+
+        var refused = () => Read(payload, "insert_entries");
+
+        refused
+            .Should()
+            .Throw<PlaylistException>()
+            .Which.Code.Should()
+            .Be("invalid_playlist_operation");
+    }
+
+    [TestCase(-1)]
+    [TestCase(12_001)]
+    public void Crossfade_outside_its_bounds_is_refused(int crossfade)
+    {
+        var refused = () => Read($$"""{"crossfade_ms":{{crossfade}}}""");
+
+        refused
+            .Should()
+            .Throw<PlaylistException>()
+            .Which.Code.Should()
+            .Be("invalid_playlist_operation");
+    }
+
+    private static PlaylistOperation Read(string payload, string type = "update_metadata")
     {
         var operation = JsonSerializer.Deserialize<PlaylistOperation>(
-            $$$"""{"operation_id":"{{{PlaylistOperationId.New()}}}","base_revision":0,"operation_type":"update_metadata","payload":{{{payload}}}} """,
+            $$$"""{"operation_id":"{{{PlaylistOperationId.New()}}}","base_revision":0,"operation_type":"{{{type}}}","payload":{{{payload}}}} """,
             PlaylistJson.Options
         )!;
         return PlaylistValidation.Normalize(new PlaylistBatchRequest(1, [operation])).Operations[0];

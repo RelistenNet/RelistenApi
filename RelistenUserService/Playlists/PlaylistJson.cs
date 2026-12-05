@@ -20,7 +20,7 @@ public static class PlaylistJson
         };
 
     // During a rolling deploy, the old server still reads these durable envelopes
-    // with strict deserialization. Writes that use no guide or sharing features keep the old shape.
+    // with strict deserialization. Writes that use no guide, sharing or range features keep the old shape.
     internal static JsonSerializerOptions StoredOptions { get; } =
         new(Options)
         {
@@ -83,6 +83,25 @@ public static class PlaylistJson
                 _,
                 description
             ) => description is not null;
+            if (type.Type == typeof(PlaylistEntryUpserted))
+            {
+                foreach (var end in new[] { "start_ms", "end_ms" })
+                {
+                    type.Properties.Single(property => property.Name == end).ShouldSerialize = (
+                        _,
+                        value
+                    ) => value is not null;
+                }
+            }
+        }
+        else if (type.Type == typeof(PlaylistMetadataUpdated))
+        {
+            // A missing crossfade reads back as the default, which every revision stored
+            // before ranges had.
+            type.Properties.Single(property => property.Name == "crossfade_ms").ShouldSerialize = (
+                _,
+                crossfade
+            ) => crossfade is not PlaylistCrossfade.DefaultMs;
         }
     }
 }

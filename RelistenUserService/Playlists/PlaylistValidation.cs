@@ -28,6 +28,9 @@ public static class PlaylistValidation
     private const int MaximumMetadataDescriptionLength = 1_000;
     private const int MaximumGuideDescriptionLength = 2_000;
 
+    /// <summary>The shortest range an entry may play.</summary>
+    public const int MinimumRangeMs = 5_000;
+
     public static CreatePlaylistRequest Normalize(CreatePlaylistRequest request)
     {
         Version(request.ContractVersion);
@@ -62,7 +65,8 @@ public static class PlaylistValidation
         {
             Metadata = new(
                 Name(request.Metadata.Name),
-                GuideDescription(request.Metadata.Description, MaximumMetadataDescriptionLength)
+                GuideDescription(request.Metadata.Description, MaximumMetadataDescriptionLength),
+                Crossfade(request.Metadata.CrossfadeMs)
             ),
             Segments = segments,
         };
@@ -115,6 +119,7 @@ public static class PlaylistValidation
                                 )
                             )
                             : default,
+                        CrossfadeMs = Crossfade(metadata.CrossfadeMs),
                     };
                     break;
                 case InsertPlaylistSegment insert:
@@ -302,11 +307,41 @@ public static class PlaylistValidation
             {
                 Require(TrackId.TryParse(entry.TrackId, out _), "Invalid track_id.");
             }
+            CheckRange(entry.TrackId is null, entry.StartMs, entry.EndMs);
 
             Unique(ids, entry.EntryId.Value);
             normalized.Add(entry with { Description = description });
         }
         return normalized;
+    }
+
+    /// <summary>
+    /// Checks the range an entry will have, after any patch. The server does not know the
+    /// track's duration, as it checks a track ID only syntactically; clients clamp an end
+    /// past the file's end.
+    /// </summary>
+    internal static void CheckRange(bool isTextEntry, int? startMs, int? endMs)
+    {
+        if (isTextEntry)
+        {
+            Require(startMs is null && endMs is null, "A text entry cannot have a range.");
+            return;
+        }
+
+        Require(startMs is null or >= 0, "start_ms cannot be negative.");
+        Require(
+            endMs is null || (long)endMs - (startMs ?? 0) >= MinimumRangeMs,
+            "A range must be at least 5 seconds long."
+        );
+    }
+
+    private static int? Crossfade(int? crossfadeMs)
+    {
+        Require(
+            crossfadeMs is null or (>= 0 and <= PlaylistCrossfade.MaximumMs),
+            "crossfade_ms must be between 0 and 12000."
+        );
+        return crossfadeMs;
     }
 
     private static string Name(string? text)

@@ -78,13 +78,20 @@ internal sealed class PlaylistEditor(
         var description = patch.Description.IsPresent
             ? patch.Description.Value
             : Playlist.Description;
-        if (name == Playlist.Name && description == Playlist.Description)
+        var crossfade = patch.CrossfadeMs ?? Playlist.CrossfadeMs;
+        if (
+            name == Playlist.Name
+            && description == Playlist.Description
+            && crossfade == Playlist.CrossfadeMs
+        )
         {
             return "no_op";
         }
+
         Playlist.Name = name;
         Playlist.Description = description;
-        changes.Add(new PlaylistMetadataUpdated(name, description));
+        Playlist.CrossfadeMs = crossfade;
+        changes.Add(new PlaylistMetadataUpdated(name, description, crossfade));
         return "applied";
     }
 
@@ -208,17 +215,26 @@ internal sealed class PlaylistEditor(
             return status;
         }
 
+        // Each field is a patch over the stored entry; absent fields keep their value.
         var entry = Entries[update.EntryId];
-        if (!update.Description.IsPresent || entry.Description == update.Description.Value)
+        var description = Patched(update.Description, entry.Description);
+        var startMs = Patched(update.StartMs, entry.StartMs);
+        var endMs = Patched(update.EndMs, entry.EndMs);
+        if (description == entry.Description && startMs == entry.StartMs && endMs == entry.EndMs)
         {
             return "no_op";
         }
-        if (entry.TrackId is null && update.Description.Value is null)
+
+        // Checked on the entry as it will be: setting one end is measured against the other.
+        if (entry.TrackId is null && description is null)
         {
             throw PlaylistValidation.Invalid("Delete a text entry to remove its description.");
         }
+        PlaylistValidation.CheckRange(entry.TrackId is null, startMs, endMs);
 
-        entry.Description = update.Description.Value;
+        entry.Description = description;
+        entry.StartMs = startMs;
+        entry.EndMs = endMs;
         changes.Add(Upsert(entry));
         return "applied";
     }
@@ -406,6 +422,8 @@ internal sealed class PlaylistEditor(
                 SegmentId = parent,
                 TrackId = input.TrackId,
                 Description = input.Description,
+                StartMs = input.StartMs,
+                EndMs = input.EndMs,
                 Rank = ranks[index],
             };
             Entries.Add(entry.Id, entry);
@@ -498,7 +516,21 @@ internal sealed class PlaylistEditor(
         new(segment.Id, segment.Rank!, segment.Description);
 
     private static PlaylistEntryUpserted Upsert(PlaylistEntry entry) =>
-        new(entry.Id, entry.SegmentId, entry.TrackId, entry.Rank!, entry.Description);
+        new(
+            entry.Id,
+            entry.SegmentId,
+            entry.TrackId,
+            entry.Rank!,
+            entry.Description,
+            entry.StartMs,
+            entry.EndMs
+        );
+
+    private static string? Patched(OptionalText patch, string? stored) =>
+        patch.IsPresent ? patch.Value : stored;
+
+    private static int? Patched(OptionalInt patch, int? stored) =>
+        patch.IsPresent ? patch.Value : stored;
 
     private static string[] Allocate(List<string> ranks, int index, int count) =>
         PlaylistRanks.Between(
