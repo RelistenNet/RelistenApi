@@ -121,6 +121,29 @@ public class TestIngestionHttp
     }
 
     [Test, Category("ArchiveIntake")]
+    public async Task CreatorSearchReturnsTapesWhoseCreatorContainsQuotes()
+    {
+        using var server = new FixtureHttpServer
+        {
+            Respond = uri =>
+                QueryHelpers.ParseQuery(uri.Query)["q"]
+                == "collection:taperssection AND creator:(\"Bonnie Prince Billy\")"
+                    ? """{"responseHeader":{"status":0},"response":{"numFound":1,"start":0,"docs":[{"identifier":"bonnie-tape","creator":["Bonnie \"Prince\" Billy"]}]}}"""
+                    : """{"error":"[BACKEND_ERROR] Invalid or no response from Elasticsearch"}""",
+        };
+        using var http = new HttpClient(new FixtureRedirectHandler(server.Address));
+
+        var docs = await new ArchiveOrgSearchClient(http).FetchByCreatorsAsync(
+            "taperssection",
+            [" Bonnie\"Prince\"\t Billy ", "Bonnie \"Prince\" Billy"]
+        );
+
+        var tape = docs.Should().ContainSingle().Subject;
+        tape.identifier.Should().Be("bonnie-tape");
+        tape.creator.Should().Equal("Bonnie \"Prince\" Billy");
+    }
+
+    [Test, Category("ArchiveIntake")]
     public async Task CreatorSearchBatchesVariantsAndIncludesMissingCreators()
     {
         var creators = Enumerable

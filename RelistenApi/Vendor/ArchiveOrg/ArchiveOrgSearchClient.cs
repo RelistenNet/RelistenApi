@@ -103,10 +103,11 @@ public sealed class ArchiveOrgSearchClient
         // Each value of an Archive creator array is indexed separately. Match any of its
         // values here, then compare the full normalized label in the importer.
         var terms = creators
-            .Where(creator => creator.Length > 0)
             .SelectMany(creator =>
                 creator.Split("; ", StringSplitOptions.RemoveEmptyEntries).Prepend(creator)
             )
+            .Select(RemoveCreatorQuotes)
+            .Where(creator => creator.Length > 0)
             .Distinct(StringComparer.Ordinal)
             .Select(Quote)
             .ToArray();
@@ -165,6 +166,20 @@ public sealed class ArchiveOrgSearchClient
             }
         }
         return docs.Values.ToList();
+    }
+
+    // Archive rejects literal quotes inside creator phrases, even when escaped.
+    private static string RemoveCreatorQuotes(string creator)
+    {
+        if (!creator.Contains('"'))
+        {
+            return creator;
+        }
+
+        return string.Join(
+            ' ',
+            creator.Replace('"', ' ').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+        );
     }
 
     private static string Quote(string value) =>
