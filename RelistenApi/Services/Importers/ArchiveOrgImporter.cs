@@ -148,6 +148,7 @@ namespace Relisten.Import
                 {
                     var source = existingSources.GetValue(doc.identifier);
                     var reason = ImportReason(
+                        artist,
                         doc,
                         source,
                         existingSourceReviewInformation.GetValue(doc.identifier),

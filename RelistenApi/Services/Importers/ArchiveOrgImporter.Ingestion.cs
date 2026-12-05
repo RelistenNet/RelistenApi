@@ -44,6 +44,7 @@ public partial class ArchiveOrgImporter
         foreach (var doc in docs)
         {
             var reason = ImportReason(
+                context.Artist,
                 doc,
                 existingSources.GetValue(doc.identifier),
                 existingSourceReviewInformation.GetValue(doc.identifier),
