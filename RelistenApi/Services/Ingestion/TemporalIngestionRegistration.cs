@@ -65,6 +65,8 @@ public static class TemporalIngestionRegistration
     {
         services.AddTemporalIngestionClient(configuration);
         services.AddScoped<CatalogImportTransaction>();
+        services.AddScoped<IntakeScan>();
+        services.AddScoped<IntakeLabelSync>();
         services.AddSingleton<ProviderActivityRunner>();
         services.AddSingleton<IngestionHttpClientFactory>();
         // IngestionHttpHandler logs paths without query parameters that may contain credentials.
