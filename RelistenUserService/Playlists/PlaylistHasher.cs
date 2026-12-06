@@ -47,6 +47,7 @@ public static class PlaylistHasher
         var lines = Header("create", request.ContractVersion, request.PlaylistId, "create");
         Value(lines, request.Metadata.Name);
         Value(lines, request.Metadata.Description);
+        Number(lines, "crossfade_ms", request.Metadata.CrossfadeMs);
         lines.Add($"L:{request.Segments.Count}");
         foreach (var segment in request.Segments)
         {
@@ -84,6 +85,7 @@ public static class PlaylistHasher
             case UpdatePlaylistMetadata metadata:
                 Optional(lines, metadata.Name);
                 Optional(lines, metadata.Description);
+                Number(lines, "crossfade_ms", metadata.CrossfadeMs);
                 break;
             case InsertPlaylistSegment insert:
                 Value(lines, insert.SegmentId.Value);
@@ -141,6 +143,8 @@ public static class PlaylistHasher
             case UpdatePlaylistEntry update:
                 Value(lines, update.EntryId.Value);
                 Optional(lines, update.Description);
+                OptionalNumber(lines, "start_ms", update.StartMs);
+                OptionalNumber(lines, "end_ms", update.EndMs);
                 break;
             default:
                 throw new InvalidOperationException("Unknown playlist operation.");
@@ -183,6 +187,33 @@ public static class PlaylistHasher
         {
             lines.Add($"{entry.EntryId}|{entry.TrackId ?? "N"}");
             Description(lines, entry.Description);
+            Number(lines, "start_ms", entry.StartMs);
+            Number(lines, "end_ms", entry.EndMs);
+        }
+    }
+
+    // The fields below arrived after receipts were stored, so each adds a line only when
+    // present and the line names its field: an absent field leaves a pre-rollout hash as it
+    // was, and a value can never be read as an ID, a description or another field.
+    private static void Number(List<string> lines, string field, int? value)
+    {
+        if (value is { } number)
+        {
+            lines.Add(
+                $"{field}:{number.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
+            );
+        }
+    }
+
+    private static void OptionalNumber(List<string> lines, string field, OptionalInt patch)
+    {
+        if (patch.IsPresent)
+        {
+            lines.Add(
+                patch.Value is { } number
+                    ? $"{field}:{number.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
+                    : $"{field}:N"
+            );
         }
     }
 

@@ -25,7 +25,10 @@ public sealed record PlaylistSummary(
     public PopularityResource? Popularity { get; init; }
     public DateTimeOffset? PopularityAsOf { get; init; }
 
-    /// <summary>Catalog duration of the live track entries; unknown tracks add nothing.</summary>
+    /// <summary>
+    /// Catalog duration of what the live track entries play (their ranges); unknown tracks
+    /// add nothing.
+    /// </summary>
     public int DurationSeconds { get; init; }
 
     /// <summary>Typed artist IDs, most tracks first, as in the public listing.</summary>
@@ -57,7 +60,9 @@ public sealed record PlaylistEntrySnapshot(
     PlaylistEntryId EntryId,
     string? TrackId,
     string Rank,
-    string? Description = null
+    string? Description = null,
+    int? StartMs = null,
+    int? EndMs = null
 );
 
 public sealed record PlaylistSegmentSnapshot(
@@ -125,7 +130,11 @@ public sealed record PlaylistChanges(
 [JsonDerivedType(typeof(PlaylistEntryDeleted), "entry_deleted")]
 public abstract record PlaylistChange;
 
-public sealed record PlaylistMetadataUpdated(string Name, string? Description) : PlaylistChange;
+public sealed record PlaylistMetadataUpdated(
+    string Name,
+    string? Description,
+    int CrossfadeMs = PlaylistCrossfade.DefaultMs
+) : PlaylistChange;
 
 public sealed record PlaylistSegmentUpserted(
     PlaylistSegmentId SegmentId,
@@ -140,7 +149,9 @@ public sealed record PlaylistEntryUpserted(
     PlaylistSegmentId SegmentId,
     string? TrackId,
     string Rank,
-    string? Description = null
+    string? Description = null,
+    int? StartMs = null,
+    int? EndMs = null
 ) : PlaylistChange;
 
 public sealed record PlaylistEntryDeleted(PlaylistEntryId EntryId) : PlaylistChange;

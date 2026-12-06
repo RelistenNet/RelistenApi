@@ -1,6 +1,6 @@
 # Playlist ranges: playing part of a track
 
-Status: design, 2026-12-05. Not built.
+Status: built in the User Service, 2026-12-05. Clients not yet built.
 
 A playlist entry can play part of its track: the jam out of a Tweezer, not the composed section around it. Consecutive entries crossfade where they don't join seamlessly. This covers the storage and contract. The web's editor and player are in relisten-web's [`docs/playlist-ranges.md`](../../../relisten-web/docs/playlist-ranges.md).
 

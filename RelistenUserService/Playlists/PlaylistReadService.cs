@@ -163,7 +163,7 @@ public sealed class PlaylistReadService(AccountsDbContext dbContext)
             playlist.Revision,
             playlist.Archived,
             "owner",
-            new(playlist.Name, playlist.Description),
+            new(playlist.Name, playlist.Description, playlist.CrossfadeMs),
             structure,
             playlist.CreatedAt,
             playlist.UpdatedAt
@@ -205,7 +205,9 @@ public sealed class PlaylistReadService(AccountsDbContext dbContext)
                         entry.Id,
                         entry.TrackId,
                         entry.Rank!,
-                        entry.Description
+                        entry.Description,
+                        entry.StartMs,
+                        entry.EndMs
                     ))
                     .ToArray(),
                 segment.Description

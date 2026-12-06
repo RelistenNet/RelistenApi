@@ -40,7 +40,7 @@ public sealed class PlaylistSharingService(
                 row.Revision,
                 row.FollowerCount,
                 Owner = new PublicPlaylistOwner(row.OwnerId, row.Owner.Username),
-                Metadata = new PlaylistMetadata(row.Name, row.Description),
+                Metadata = new PlaylistMetadata(row.Name, row.Description, row.CrossfadeMs),
             })
             .SingleOrDefaultAsync(cancellationToken);
         if (head is null)

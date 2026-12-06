@@ -138,6 +138,7 @@ public sealed partial class PlaylistWriteService(
             OwnerId = actor,
             Name = request.Metadata.Name,
             Description = request.Metadata.Description,
+            CrossfadeMs = request.Metadata.CrossfadeMs ?? PlaylistCrossfade.DefaultMs,
             Revision = 1,
             EntryCount = count,
             TrackCount = request.Segments.Sum(segment =>
@@ -221,7 +222,8 @@ public sealed partial class PlaylistWriteService(
         var newOperations = request
             .Operations.Where(operation => !receipts.ContainsKey(operation.OperationId.Value))
             .ToArray();
-        // Name edits cannot affect entry counts or the description budget.
+        // Name and crossfade edits cannot affect entry counts, the description budget or
+        // the catalog facts.
         var editsOnlyName = newOperations.All(operation =>
             operation.Payload is UpdatePlaylistMetadata { Description.IsPresent: false }
         );
@@ -678,6 +680,8 @@ public sealed partial class PlaylistWriteService(
                         SegmentId = segment.SegmentId,
                         TrackId = entry.TrackId,
                         Description = entry.Description,
+                        StartMs = entry.StartMs,
+                        EndMs = entry.EndMs,
                         Rank = entryRanks[entryIndex],
                     }
                 );

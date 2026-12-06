@@ -1,3 +1,4 @@
+using Relisten.Accounts.Contracts.Playlists;
 using RelistenUserService.Identity.Entities;
 
 namespace RelistenUserService.Playlists.Entities;
@@ -8,6 +9,9 @@ public sealed class Playlist
     public UserId OwnerId { get; set; }
     public string Name { get; set; } = "";
     public string? Description { get; set; }
+
+    // The length of each non-seamless join between entries; 0 turns fades off.
+    public int CrossfadeMs { get; set; } = PlaylistCrossfade.DefaultMs;
     public bool Archived { get; set; }
     public string? PublicCode { get; set; }
     public bool Published { get; set; }
@@ -44,6 +48,10 @@ public sealed class PlaylistEntry
     public PlaylistSegmentId SegmentId { get; set; }
     public string? TrackId { get; set; }
     public string? Description { get; set; }
+
+    // The part of the track that plays, as times in its file. Null is the file's start or end.
+    public int? StartMs { get; set; }
+    public int? EndMs { get; set; }
     public string? Rank { get; set; }
     public bool Deleted { get; set; }
 }
