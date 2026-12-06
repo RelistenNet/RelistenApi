@@ -84,7 +84,8 @@ summary: `playlist_id`, `name`, `entry_count`, `track_count`, `archived`,
 same values and the same artist order (most tracks first, then artist UUID).
 Every owned playlist has them, whether private, published, archived or taken
 down. A playlist whose tracks are all missing from the catalog returns `0` and
-`[]`. `follower_count`, `popularity` and `popularity_as_of` stay null unless
+`[]`. `duration_seconds` sums what each entry plays: its range clamped to the
+track's catalog duration, so a playlist of clips is as long as its clips. `follower_count`, `popularity` and `popularity_as_of` stay null unless
 the playlist is published, unarchived and not taken down.
 
 The catalog facts are not stored in the library change envelopes: the change
@@ -148,7 +149,8 @@ The performance review removed work from the common sync paths:
   revision, down from four service statements. This count excludes authentication
   and transaction control. Reads no longer initialize library state or take a
   row lock; one repeatable-read snapshot keeps the head and response coherent.
-- A name-only batch can skip loading the playlist structure. It counts live
+- A batch that changes only the name or `crossfade_ms` can skip loading the
+  playlist structure. It counts live
   tracks only when it publishes a changed summary. A playlist description edit
   loads the live structure to check the total description byte limit.
 - Empty ID families skip existence queries. Non-increasing entry counts skip the

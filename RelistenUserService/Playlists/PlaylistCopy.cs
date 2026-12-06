@@ -26,7 +26,9 @@ internal static partial class PlaylistCopy
                     .Entries.Select(entry => new PlaylistEntryInput(
                         entryIds[entry.EntryId.Value],
                         entry.TrackId,
-                        Rewrite(entry.Description, entryIds)
+                        Rewrite(entry.Description, entryIds),
+                        entry.StartMs,
+                        entry.EndMs
                     ))
                     .ToArray(),
                 Rewrite(segment.Description, entryIds)
@@ -37,7 +39,7 @@ internal static partial class PlaylistCopy
             request.ContractVersion,
             request.CommandId,
             PlaylistId.New(),
-            new(source.Name, Rewrite(source.Description, entryIds)),
+            new(source.Name, Rewrite(source.Description, entryIds), source.CrossfadeMs),
             segments
         );
     }

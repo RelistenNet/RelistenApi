@@ -62,6 +62,9 @@ and `initial_segments` name are dropped.
   blocks and tracks share ranks and entry quotas. Summary `entry_count` counts
   both, and `track_count` counts only entries that have a track ID.
 - A prose-only segment has a description and zero live entries.
+- A track entry can play part of its track: nullable `start_ms` and `end_ms` are
+  times in the track's file, and null is the file's start or end. See
+  [Ranges and crossfade](#ranges-and-crossfade).
 - Segments and entries keep their IDs across moves. An entry's `track_id` never
   changes; replacing a track is delete plus insert.
 - Deleted segments and entries remain as tombstones for the playlist's lifetime. An
@@ -84,6 +87,8 @@ and `initial_segments` name are dropped.
 | Any `description` content (playlist metadata, segment or entry) | No images, no raw HTML, and only `https:`, `#entry=…&t=…` or `#t=…` link destinations | `422 invalid_playlist_operation` |
 | Prose-only segments per playlist | 100 | `422 quota_exceeded` |
 | Total descriptions per playlist | 200,000 UTF-8 bytes | `422 quota_exceeded` |
+| Entry range | Track entries only; `start_ms >= 0`; `end_ms - (start_ms ?? 0) >= 5000` | `422 invalid_playlist_operation` |
+| Playlist `crossfade_ms` | 0–12,000 | `422 invalid_playlist_operation` |
 
 Names and descriptions are trimmed and NFC-normalized. Character limits count
 Unicode scalar values after normalization. Names need not be unique. An empty
@@ -158,6 +163,46 @@ A segment can contain both tracks and text, for example:
 The server stores Markdown source. Clients resolve timestamp links using the
 entry IDs and track durations.
 
+#### Ranges and crossfade
+
+A track entry may also send `start_ms` and `end_ms`, and `metadata` may send
+`crossfade_ms`:
+
+```json
+{
+  "metadata": { "name": "Tweezer jams", "description": null, "crossfade_ms": 3000 },
+  "segments": [
+    {
+      "segment_id": "playlist_segment_01k8000000e008000000000002",
+      "entries": [
+        {
+          "entry_id": "playlist_entry_01k8000000e008000000000004",
+          "track_id": "track_3k9w2m7q8x4p1n6r5t0v2y8z4a",
+          "start_ms": 690000,
+          "end_ms": 1145000
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `start_ms` and `end_ms` are integer milliseconds in the track's file, not in
+  the clip, so they match setlists and `#t=` links. Absent or `null` is the
+  file's start or end. Either may be sent alone.
+- A range must be at least 5 seconds long, measuring an end alone from 0, and
+  `start_ms` cannot be negative. A text block cannot have a range. The server
+  does not know track durations and does not check a range against one; clients
+  clamp an `end_ms` past the file's end.
+- `crossfade_ms` is the length of every join between entries that do not play
+  seamlessly, from 0 (fades off) to 12,000. A create that omits it gets 4,000.
+  Which joins are seamless is the client's rule.
+- Chapters, skips and jams across a track split are neighbouring entries of the
+  same track whose ranges meet or don't. The server stores nothing more for them.
+  See the [ranges design](../../design/2026-12-05-playlist-ranges.md).
+- Clients that predate ranges ignore the fields and play whole tracks. Their edits
+  send no range fields, so they leave ranges alone.
+
 Responses:
 
 - `201` on first success and `200` on an exact replay of the same `command_id`.
@@ -223,14 +268,15 @@ The response is `Cache-Control: private, no-store`.
   "revision": 1,
   "archived": false,
   "role": "owner",
-  "metadata": { "name": "Cornell + friends", "description": null },
+  "metadata": { "name": "Cornell + friends", "description": null, "crossfade_ms": 4000 },
   "segments": [
     {
       "segment_id": "playlist_segment_01k8000000e008000000000002",
       "rank": "a0",
+      "description": null,
       "entries": [
-        { "entry_id": "playlist_entry_01k8000000e008000000000004", "track_id": "track_3k9w2m7q8x4p1n6r5t0v2y8z4a", "rank": "a0" },
-        { "entry_id": "playlist_entry_01k8000000e008000000000005", "track_id": "track_3k9w2m7q8x4p1n6r5t0v2y8z4b", "rank": "a1" }
+        { "entry_id": "playlist_entry_01k8000000e008000000000004", "track_id": "track_3k9w2m7q8x4p1n6r5t0v2y8z4a", "rank": "a0", "description": null, "start_ms": null, "end_ms": null },
+        { "entry_id": "playlist_entry_01k8000000e008000000000005", "track_id": "track_3k9w2m7q8x4p1n6r5t0v2y8z4b", "rank": "a1", "description": null, "start_ms": null, "end_ms": null }
       ]
     }
   ],
@@ -243,7 +289,8 @@ Arrays are in rank order. The snapshot contains only live segments and entries,
 and no catalog data. `role` is always `owner` in delivery 1. The owner can read an
 archived playlist's snapshot. The response is `Cache-Control: private, no-store`.
 Segments and entries carry nullable `description`, and text blocks return
-`track_id: null`.
+`track_id: null`. Entries carry nullable `start_ms` and `end_ms`, and
+`metadata` always carries `crossfade_ms`. Public snapshots have the same shape.
 
 A device that has no local copy of a playlist always starts from its snapshot,
 never from changes.
@@ -271,7 +318,10 @@ in the snapshot.
           "entry_id": "playlist_entry_01k8000000e008000000000006",
           "segment_id": "playlist_segment_01k8000000e008000000000002",
           "track_id": "track_3k9w2m7q8x4p1n6r5t0v2y8z4c",
-          "rank": "a0V"
+          "rank": "a0V",
+          "description": null,
+          "start_ms": null,
+          "end_ms": null
         }
       ]
     }
@@ -286,16 +336,19 @@ operation semantics:
 
 | `type` | Fields | Meaning |
 | --- | --- | --- |
-| `metadata_updated` | `name`, `description` | Full current metadata. |
+| `metadata_updated` | `name`, `description`, `crossfade_ms` | Full current metadata. |
 | `segment_upserted` | `segment_id`, `rank`, `description` | Full current segment state at this rank. |
 | `segment_deleted` | `segment_id` | The segment and every entry still in it are gone. No separate `entry_deleted` is emitted for those entries. |
-| `entry_upserted` | `entry_id`, `segment_id`, `track_id`, `rank`, `description` | Full current entry state. A text block has a null track ID. |
+| `entry_upserted` | `entry_id`, `segment_id`, `track_id`, `rank`, `description`, `start_ms`, `end_ms` | Full current entry state. A text block has a null track ID. Null range ends are the file's start or end. |
 | `entry_deleted` | `entry_id` | The entry is gone. |
 
 Within a revision, changes are listed in apply order: `segment_upserted` before
 any `entry_upserted` that names that segment, and an entry's move out of a segment
 before that segment's `segment_deleted`. Clients apply them in array order.
 An absent or null `description` in an upsert means there is no description.
+Likewise an absent or null `start_ms` or `end_ms` means that end is unset, and an
+absent `crossfade_ms` in `metadata_updated` means 4000. Revisions stored before
+these fields existed omit them; responses always include them.
 
 `kind` is `content` for edits and `rebalance` for server rank rewrites. A rebalance
 changes only ranks and is complete on its own.
@@ -450,18 +503,18 @@ Then:
 
 | `operation_type` | Payload | Effect |
 | --- | --- | --- |
-| `update_metadata` | `name?`, `description?` | Absent = unchanged. `description: null` clears it. `name` cannot be null. |
+| `update_metadata` | `name?`, `description?`, `crossfade_ms?` | Absent = unchanged. `description: null` clears it. `name` cannot be null. `crossfade_ms` is 0–12,000; `null` is treated as absent. |
 | `insert_segment` | `segment_id`, `after_segment_id?`, `before_segment_id?`, `description?`, `entries` | New segment with entries in array order. Entries can be empty if the description is nonblank. |
 | `update_segment` | `segment_id`, `description?` | Absent leaves it alone. Null or blank clears it. Clearing a prose-only segment emits `segment_deleted`. |
 | `move_segment` | `segment_id`, `after_segment_id?`, `before_segment_id?` | Reposition a segment with its entries. |
 | `delete_segment` | `segment_id` | Tombstone the segment and all its live entries. |
 | `insert_entries` | `segment_id`, `after_entry_id?`, `before_entry_id?`, `entries` (1–5,000) | Add entries into an existing segment, contiguous, in array order. |
-| `update_entry` | `entry_id`, `description?` | Absent leaves it alone. Null or blank clears it on a track and returns `422 invalid_playlist_operation` on a text block. |
+| `update_entry` | `entry_id`, `description?`, `start_ms?`, `end_ms?` | Each field: absent leaves it alone, `null` clears it, a value sets it. A null or blank description clears it on a track and returns `422 invalid_playlist_operation` on a text block. The range rule is checked on the entry as it will be, so setting only `start_ms` is checked against the stored `end_ms`; a refused range, or any range on a text block, is `422 invalid_playlist_operation`. |
 | `move_entry` | `entry_id`, `destination` | Move one entry. See below. |
 | `delete_entry` | `entry_id` | Tombstone the entry. If the segment has neither live entries nor a description, also tombstone the segment. |
 
-Both insert operations take the same `{entry_id, track_id?, description?}` entry
-shape as create.
+Both insert operations take the same `{entry_id, track_id?, description?,
+start_ms?, end_ms?}` entry shape as create.
 
 For `move_entry`, choose one of these payloads. The first moves an entry into
 an existing segment. The second creates a segment containing the moved entry.
@@ -787,6 +840,14 @@ Field lines are encoded as follows:
   after the anchors. The distinct tag keeps a segment description from hashing
   like an anchor when the last entry also takes a description. An absent
   description adds no line, so track-only request hashes stay the same.
+- A present `start_ms` or `end_ms` on a create or insert entry adds
+  `start_ms:<integer>` or `end_ms:<integer>` after the entry and its
+  description. A present `crossfade_ms` adds `crossfade_ms:<integer>` after the
+  create's metadata description, or after `update_metadata`'s two patch lines.
+  `update_entry` adds `start_ms:<integer>` or `start_ms:N` (then the same for
+  `end_ms`) after the description patch when the field is present. Absent fields
+  add no line, so requests without them keep their hashes, and the named tags
+  keep a number from reading as an ID, a description or another field.
 - `update_segment` and `update_entry` encode the target ID, then the description
   patch using the `A`, `N`, and `V:` field encoding.
 - A `move_entry` destination is `D:segment|<segment_id>`, followed by its two anchor
@@ -795,7 +856,8 @@ Field lines are encoded as follows:
 
 Clients never compute or send hashes. Fixed vectors cover the original create,
 `insert_entries` and archive hashes and the new guide payloads. HTTP batch tests
-exercise receipt replay, including both description updates.
+exercise receipt replay, including both description updates. Range vectors cover
+a ranged create and insert, setting and clearing one end, and `crossfade_ms`.
 
 ## Client model
 

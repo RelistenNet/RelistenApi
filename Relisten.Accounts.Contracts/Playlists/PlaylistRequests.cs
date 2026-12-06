@@ -31,12 +31,73 @@ public sealed class OptionalTextConverter : JsonConverter<OptionalText>
     ) => writer.WriteStringValue(value.Value);
 }
 
-public sealed record PlaylistMetadata(string Name, string? Description = null);
+/// <summary>Distinguishes an omitted number patch from an explicit null.</summary>
+[JsonConverter(typeof(OptionalIntConverter))]
+public readonly record struct OptionalInt(bool IsPresent, int? Value);
 
+public sealed class OptionalIntConverter : JsonConverter<OptionalInt>
+{
+    public override bool HandleNull => true;
+
+    public override OptionalInt Read(
+        ref Utf8JsonReader reader,
+        Type type,
+        JsonSerializerOptions options
+    ) =>
+        reader.TokenType switch
+        {
+            JsonTokenType.Null => new(true, null),
+            JsonTokenType.Number when reader.TryGetInt32(out var value) => new(true, value),
+            _ => throw new JsonException("Expected an integer or null."),
+        };
+
+    public override void Write(
+        Utf8JsonWriter writer,
+        OptionalInt value,
+        JsonSerializerOptions options
+    )
+    {
+        if (value.Value is { } number)
+        {
+            writer.WriteNumberValue(number);
+        }
+        else
+        {
+            writer.WriteNullValue();
+        }
+    }
+}
+
+/// <summary>
+/// The length of every join between entries that do not play seamlessly. Which joins
+/// those are is the client's rule; the playlist stores only the length.
+/// </summary>
+public static class PlaylistCrossfade
+{
+    public const int DefaultMs = 4_000;
+    public const int MaximumMs = 12_000;
+}
+
+/// <summary>
+/// Requests may omit <c>crossfade_ms</c> (a new playlist gets the default); responses
+/// always carry it.
+/// </summary>
+public sealed record PlaylistMetadata(
+    string Name,
+    string? Description = null,
+    int? CrossfadeMs = null
+);
+
+/// <summary>
+/// <c>start_ms</c> and <c>end_ms</c> are times in the track's file; null is its start or
+/// end. Only track entries take a range.
+/// </summary>
 public sealed record PlaylistEntryInput(
     PlaylistEntryId EntryId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TrackId = null,
-    string? Description = null
+    string? Description = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? StartMs = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? EndMs = null
 );
 
 public sealed record PlaylistSegmentInput(
@@ -84,7 +145,8 @@ public sealed record UpdatePlaylistMetadata(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         OptionalText Name = default,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-        OptionalText Description = default
+        OptionalText Description = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CrossfadeMs = null
 ) : PlaylistOperationPayload;
 
 public sealed record InsertPlaylistSegment(
@@ -123,10 +185,17 @@ public sealed record MovePlaylistEntry(
 
 public sealed record DeletePlaylistEntry(PlaylistEntryId EntryId) : PlaylistOperationPayload;
 
+/// <summary>
+/// Each field is a patch: present sets it, null clears it, absent leaves it alone.
+/// </summary>
 public sealed record UpdatePlaylistEntry(
     PlaylistEntryId EntryId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-        OptionalText Description = default
+        OptionalText Description = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        OptionalInt StartMs = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        OptionalInt EndMs = default
 ) : PlaylistOperationPayload;
 
 public sealed record PlaylistEntryDestination(

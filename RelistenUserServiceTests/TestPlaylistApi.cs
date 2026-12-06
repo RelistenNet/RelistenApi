@@ -1137,7 +1137,9 @@ public sealed partial class TestPlaylistApi
                     segment.SegmentId,
                     entry.TrackId,
                     entry.Rank,
-                    entry.Description
+                    entry.Description,
+                    entry.StartMs,
+                    entry.EndMs
                 ))
             )
             .ToDictionary(entry => entry.EntryId);
@@ -1181,7 +1183,9 @@ public sealed partial class TestPlaylistApi
                         entry.EntryId,
                         entry.TrackId,
                         entry.Rank,
-                        entry.Description
+                        entry.Description,
+                        entry.StartMs,
+                        entry.EndMs
                     ))
                     .ToArray(),
                 segment.Description

@@ -553,6 +553,11 @@ public sealed partial class TestMcpHttp
             .GetString()
             .Should()
             .Be("Opening note");
+        // An agent describing the playlist reads what plays: the range and the fade.
+        playlist.GetProperty("crossfade_ms").GetInt32().Should().Be(4_000);
+        var firstEntry = playlist.GetProperty("segments")[0].GetProperty("entries")[0];
+        firstEntry.GetProperty("start_ms").ValueKind.Should().Be(JsonValueKind.Null);
+        firstEntry.GetProperty("end_ms").ValueKind.Should().Be(JsonValueKind.Null);
 
         using var refreshedResponse = await Refresh(write.Refresh);
         var refreshed = await ReadTokens(refreshedResponse);

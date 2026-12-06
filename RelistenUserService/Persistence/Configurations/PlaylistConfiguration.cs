@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Relisten.Accounts.Contracts.Playlists;
 using RelistenUserService.Identity.Entities;
+using RelistenUserService.Playlists;
 using RelistenUserService.Playlists.Entities;
 
 namespace RelistenUserService.Persistence.Configurations;
@@ -30,6 +32,10 @@ public sealed class PlaylistConfiguration
                     "ck_playlists_state",
                     "revision >= 1 AND entry_count >= 0 AND char_length(name) BETWEEN 1 AND 100 AND (description IS NULL OR char_length(description) <= 1000)"
                 );
+                table.HasCheckConstraint(
+                    "ck_playlists_crossfade",
+                    $"crossfade_ms BETWEEN 0 AND {PlaylistCrossfade.MaximumMs}"
+                );
             }
         );
         builder.HasKey(row => row.Id);
@@ -42,6 +48,11 @@ public sealed class PlaylistConfiguration
         builder.HasIndex(row => row.PublicCode).IsUnique();
         builder.HasIndex(row => new { row.FollowerCount, row.Id }).IsDescending(true, true);
         builder.Property(row => row.FollowerCount).HasDefaultValue(0);
+        // The default fills existing rows. EF always writes the value, so a chosen 0 is kept.
+        builder
+            .Property(row => row.CrossfadeMs)
+            .HasDefaultValue(PlaylistCrossfade.DefaultMs)
+            .ValueGeneratedNever();
         builder.Property(row => row.CatalogDurationSeconds).HasDefaultValue(0);
         builder.Property(row => row.CatalogIndexedRevision).HasDefaultValue(0L);
         builder
@@ -96,6 +107,11 @@ public sealed class PlaylistConfiguration
                 table.HasCheckConstraint(
                     "ck_playlist_entries_track",
                     "CASE WHEN track_id IS NULL THEN description IS NOT NULL AND description ~ '[^[:space:]]' ELSE track_id ~ '^track_[0-7][0-9a-hjkmnp-tv-z]{25}$' END"
+                );
+                // A null start is the file's start, so an end alone is measured from 0.
+                table.HasCheckConstraint(
+                    "ck_playlist_entries_range",
+                    $"CASE WHEN track_id IS NULL THEN start_ms IS NULL AND end_ms IS NULL ELSE (start_ms IS NULL OR start_ms >= 0) AND (end_ms IS NULL OR end_ms - coalesce(start_ms, 0) >= {PlaylistValidation.MinimumRangeMs}) END"
                 );
                 table.HasCheckConstraint(
                     "ck_playlist_entries_rank",
