@@ -79,7 +79,8 @@ public sealed class ArchiveOrgSearchClient
 
     public async Task<IList<SearchDoc>> FetchByCreatorsAsync(
         IReadOnlyList<string> creators,
-        int? year = null
+        int? year = null,
+        IReadOnlyCollection<string>? assignedIds = null
     )
     {
         var collectionQuery = IntakeScope;
@@ -89,9 +90,16 @@ public sealed class ArchiveOrgSearchClient
         }
 
         var docs = new Dictionary<string, SearchDoc>(StringComparer.Ordinal);
-        foreach (var query in CreatorQueries(collectionQuery, creators))
+        var queries = CreatorQueries(collectionQuery, creators);
+        if (assignedIds is { Count: > 0 })
         {
-            foreach (var doc in await FetchCompleteCreatorQueryAsync(query))
+            queries = queries.Concat(
+                Batches(collectionQuery + " AND identifier:(", assignedIds.Select(Quote))
+            );
+        }
+        foreach (var query in queries)
+        {
+            foreach (var doc in await FetchCompleteIntakeQueryAsync(query))
             {
                 docs.TryAdd(doc.identifier, doc);
             }
@@ -123,9 +131,27 @@ public sealed class ArchiveOrgSearchClient
             yield break;
         }
 
+        foreach (var query in Batches(prefix, terms))
+        {
+            yield return query;
+        }
+        if (creators.Contains(string.Empty))
+        {
+            yield return collectionQuery + " AND -creator:[* TO *]";
+        }
+    }
+
+    private static IEnumerable<string> Batches(string prefix, IEnumerable<string> terms)
+    {
         List<string> batch = [];
         foreach (var term in terms)
         {
+            if (Uri.EscapeDataString(prefix + term + ")").Length >= MaxQueryLength)
+            {
+                throw new InvalidDataException(
+                    "Archive identifier exceeds the search length limit."
+                );
+            }
             if (
                 Uri.EscapeDataString(prefix + string.Join(" OR ", batch.Append(term)) + ")").Length
                 >= MaxQueryLength
@@ -140,13 +166,9 @@ public sealed class ArchiveOrgSearchClient
         {
             yield return prefix + string.Join(" OR ", batch) + ")";
         }
-        if (creators.Contains(string.Empty))
-        {
-            yield return collectionQuery + " AND -creator:[* TO *]";
-        }
     }
 
-    private async Task<IList<SearchDoc>> FetchCompleteCreatorQueryAsync(string query)
+    private async Task<IList<SearchDoc>> FetchCompleteIntakeQueryAsync(string query)
     {
         var result = await FetchAsync(query, null, includeCreators: true);
         if (result.docs.Count == result.numFound)

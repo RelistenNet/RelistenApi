@@ -65,18 +65,19 @@ Archive artist discovery finishes with `Intake.Scan` on `ingest-archive` and
 `Intake.SyncLabels` on `ingest-db`.
 The scan logs the number of items listed, items waiting for review, and labels
 waiting per collection. An incomplete listing fails the activity before it
-changes the review queue. Check the activity error and let Temporal retry before
+changes the review queue or source memberships. Check the activity error and let Temporal retry before
 using the queue counts to assess that day's discovery.
 
-Sync turns active performer-label decisions into artist mappings for
-`taperssection`. The next full catalog refresh lists each artist's approved
-labels and imports eligible tapes. Targeted imports apply the same label and
-existing-source checks. Each item rechecks its label before writing so a tape
-queued before a decision ended cannot import after sync removes the label.
-Deletion checks keep the five-candidate default and
-count only Archive-linked sources for these mappings. A mapping with no labels
-skips listing and deletion checks. A tape whose MP3s all lack the fields needed
-to build tracks is logged and skipped before any write.
+Sync retains the `taperssection` mapping for intake artists. Refresh searches
+both Taper’s Section and Aadam Jacobs for approved creators and assigned IDs.
+Artists with their own Archive collections keep that mapping and can receive
+extra tapes by ID. Both full and targeted imports recheck the current credit
+before writing. An explicit item credit takes precedence over a label.
+Recordings without usable tracks are skipped.
+
+An intake artist with neither approved labels nor assigned items skips listing
+and deletion checks. Otherwise a full refresh checks only Archive-linked sources
+for that intake artist and keeps the five-candidate deletion limit.
 
 `--register-schedules` creates `relisten-search-build` paused. Enable it after
 the production index and endpoint have been verified. Manual and scheduled
@@ -165,6 +166,23 @@ Use `--reask` with pipe-separated labels, or `--reask-file` with one label per l
 specific set of labels with existing proposals. The old proposal remains available until there's a
 valid replacement. The command rejects a missing option value or an empty list. It skips
 moderator-owned review items. All proposals wait for moderator review.
+
+**Assign one recording when the creator label covers several acts.** These
+commands write a moderator decision directly to the selected database. Use
+`--artist=<slug>` for an existing performer or `--new-artist="Name"` for a new
+one. Refresh the artist afterward. Changing the credit cannot move an existing
+source from another artist.
+
+```sh
+dotnet run --project RelistenIngestionWorker -- --assign-archive-item=ARCHIVE_ID --artist=SLUG --as=REVIEWER --reason="Billed performer"
+dotnet run --project RelistenIngestionWorker -- --export-artist-labels=decisions.csv
+dotnet run --project RelistenIngestionWorker -- --assign-archive-items=decisions.csv --as=REVIEWER
+```
+
+The export contains both labels and recording credits. The bulk assignment
+command applies only rows with an `archive_identifier`. The original reviewer
+stays on the credit and the audit run records who applied it. The label
+proposal command ignores recording rows and accepts older eight-column files.
 
 Use `--from-decisions` for a local review export. That run writes the reviewed proposals without a
 model call and prints the slugs it skipped because they were missing or mapped to a native Archive

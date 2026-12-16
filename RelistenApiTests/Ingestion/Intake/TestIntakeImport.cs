@@ -302,6 +302,91 @@ public partial class TestIngestionPersistence
     }
 
     [Test, Category("ArchiveIntake")]
+    public async Task NativeArtistKeepsItsCollectionAndCanRefreshAnAssignedTapeById()
+    {
+        var id = TestTape("extra");
+        using var scope = host.Services.CreateScope();
+        var sync = scope.ServiceProvider.GetRequiredService<IntakeLabelSync>();
+        await AssignExtraTape(sync, id);
+
+        (await Import()).CompletedItems.Should().Be(2);
+        (await IntakeSourceKeys()).Should().BeEquivalentTo(id, TestTape("native"));
+        await using var connection = await MigratedTestDatabase.OpenAsync();
+        Task<(Guid, Guid)> Recording() =>
+            connection.QuerySingleAsync<(Guid, Guid)>(
+                """
+                SELECT s.uuid,t.uuid FROM sources s JOIN source_tracks t ON t.source_id=s.id
+                WHERE s.upstream_identifier=@id AND NOT coalesce(t.is_orphaned,false)
+                """,
+                new { id }
+            );
+        var original = await Recording();
+        (await Import(item: id)).CompletedItems.Should().Be(1);
+        (await Recording()).Should().Be(original);
+    }
+
+    [Test, Category("ArchiveIntake")]
+    public async Task ReassignedTapeSkipsTheStaleWriteAndImportsOnlyForItsNewArtist()
+    {
+        var id = TestTape("assigned");
+        using var scope = host.Services.CreateScope();
+        var sync = scope.ServiceProvider.GetRequiredService<IntakeLabelSync>();
+        var assignment = await AssignExtraTape(sync, id);
+
+        var archive = host.Services.GetRequiredService<ArchiveActivities>();
+        var activities = new ActivityEnvironment();
+        var context = new ProviderWorkflowContext(
+            new ArtistId(artistUuid),
+            new IngestionExecution(Guid.NewGuid().ToString(), DateTimeOffset.UtcNow.AddMinutes(1))
+        );
+        var selection = await activities.RunAsync(() => archive.DiscoverRecordings(context, null));
+        selection
+            .ObservedIdentifiers.Select(i => i.Value)
+            .Should()
+            .BeEquivalentTo(TestTape("native"), id);
+        var selected = selection.Items.Single(i => i.Id.Value == id);
+
+        var replacement = assignment with
+        {
+            Action = "new_artist",
+            ArtistSlug = null,
+            NewArtistName = $"New billing {artistId}",
+        };
+        await sync.AssignAsync([replacement], "applying-moderator", default);
+        var skipped = await activities.RunAsync(() =>
+            archive.ImportItem(context, new DiscoveredArchiveItem(selected))
+        );
+        skipped.Disposition.Should().Be(ItemDisposition.Skipped);
+        (await IntakeSourceKeys()).Should().BeEmpty();
+
+        await using var connection = await MigratedTestDatabase.OpenAsync();
+        using var csv = new StringWriter();
+        await ArtistLabelExport.WriteAsync(connection, csv);
+        var reviewed = ArtistLabelDecisionCsv
+            .Read(new StringReader(csv.ToString()))
+            .Single(x => x.ArchiveIdentifier == id);
+        reviewed.Should().Be(replacement);
+        (await sync.AssignAsync([reviewed], "reviewer", default)).Should().Be(0);
+        var owner = await connection.QuerySingleAsync<Guid>(
+            "SELECT artist_uuid FROM norm.archive_item_decisions WHERE ended_at IS NULL AND archive_identifier=@id",
+            new { id }
+        );
+        var handle = await host
+            .Services.GetRequiredService<TemporalIngestionClient>()
+            .RefreshAsync(new RefreshArchiveArtist(new ArtistId(owner)));
+        (await handle.GetResultAsync()).CompletedItems.Should().Be(1);
+        (await Import(item: id)).FailedItems.Should().Be(1);
+
+        // Even a later native listing must not create a second owner.
+        upstream.Respond = uri =>
+            uri.AbsolutePath.StartsWith("/metadata/")
+                ? FixtureMetadata(id)
+                : IntakeListing((id, "Fixture"));
+        (await Import(item: id)).SkippedItems.Should().Be(1);
+        (await IntakeSourceKeys()).Should().BeEmpty();
+    }
+
+    [Test, Category("ArchiveIntake")]
     public async Task RefreshImportsOnlyTheArtistsLabels()
     {
         var creator = $"Tyler Childers {artistId}";
@@ -472,6 +557,39 @@ public partial class TestIngestionPersistence
 
         (await Import()).CompletedItems.Should().Be(2);
         (await IntakeSourceKeys()).Should().BeEquivalentTo(first, second);
+    }
+
+    private async Task<ReviewedArtistLabel> AssignExtraTape(IntakeLabelSync sync, string id)
+    {
+        var assignment = new ReviewedArtistLabel(
+            "",
+            "",
+            "artist",
+            "fixture-" + artistUuid,
+            null,
+            false,
+            "reviewer",
+            "A billed set",
+            id
+        );
+        await sync.AssignAsync([assignment], "reviewer", default);
+        upstream.Respond = uri =>
+        {
+            if (uri.AbsolutePath.StartsWith("/metadata/"))
+            {
+                return FixtureMetadata(uri.Segments.Last());
+            }
+            var query = QueryHelpers.ParseQuery(uri.Query)["q"].ToString();
+            if (query.StartsWith("collection:Fixture"))
+            {
+                return query.Contains("identifier:")
+                    ? IntakeListing()
+                    : IntakeListing((TestTape("native"), "Fixture"));
+            }
+            return IntakeListing((id, "Various Artists"));
+        };
+
+        return assignment;
     }
 
     private async Task<Guid> MapIntakeArtist(params string[] creators)

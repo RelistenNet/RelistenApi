@@ -186,7 +186,10 @@ public sealed class IntakeScan(INormalizationDatabase database, ILogger<IntakeSc
         using var result = await connection.QueryMultipleAsync(
             new CommandDefinition(
                 """
-                SELECT DISTINCT upstream_identifier FROM sources WHERE upstream_identifier = ANY(@identifiers);
+                SELECT upstream_identifier FROM sources WHERE upstream_identifier = ANY(@identifiers)
+                UNION
+                SELECT archive_identifier FROM norm.archive_item_decisions
+                WHERE ended_at IS NULL AND archive_identifier = ANY(@identifiers);
 
                 SELECT a.name FROM artists a JOIN artists_upstream_sources mapping ON mapping.artist_id = a.id
                 WHERE mapping.upstream_source_id = 1 AND mapping.upstream_identifier IS DISTINCT FROM @intake;

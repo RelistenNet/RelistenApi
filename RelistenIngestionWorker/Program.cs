@@ -32,9 +32,14 @@ if (purgeAccount && (args is not [_, "--user", var user] || !UserId.TryParse(use
     return;
 }
 
-if (args.LastOrDefault() == "--export-artist-labels")
+if (
+    args.LastOrDefault()
+    is "--assign-archive-item"
+        or "--assign-archive-items"
+        or "--export-artist-labels"
+)
 {
-    Console.Error.WriteLine("Expected a file path after --export-artist-labels.");
+    Console.Error.WriteLine($"Expected a value after {args[^1]}.");
     Environment.ExitCode = 1;
     return;
 }
@@ -81,6 +86,8 @@ var operations = new[]
     "norm-songs",
     "norm-artist-labels",
     "export-artist-labels",
+    "assign-archive-item",
+    "assign-archive-items",
     "norm-venues",
     "repair-jerry-venues",
     "search-build",

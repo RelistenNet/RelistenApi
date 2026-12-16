@@ -358,7 +358,8 @@ namespace Relisten.Import
             RootObject detailsRoot,
             ArtistUpstreamSource upstreamSrc,
             string properDisplayDate,
-            PerformContext? ctx
+            PerformContext? ctx,
+            bool fromIntake = false
         )
         {
             var stats = new ImportStats();
@@ -368,7 +369,10 @@ namespace Relisten.Import
 
             var meta = detailsRoot.metadata!;
             var files = detailsRoot.files?.AsEnumerable();
-            if (upstreamSrc.upstream_identifier == ArchiveItemScrapeClient.TapersSection)
+            if (
+                fromIntake
+                || upstreamSrc.upstream_identifier == ArchiveItemScrapeClient.TapersSection
+            )
             {
                 // Malformed files must not poison the name lookup for playable tracks.
                 files = files?.Where(file => file?.name != null);

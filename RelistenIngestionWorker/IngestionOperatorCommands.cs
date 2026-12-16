@@ -41,6 +41,33 @@ internal sealed class IngestionOperatorCommands(
 
     public async Task<string> RunAsync(string operation)
     {
+        if (operation is "assign-archive-item" or "assign-archive-items")
+        {
+            var moderator =
+                configuration["as"] ?? throw new InvalidImportRequest("Specify --as=<moderator>.");
+            var rows =
+                operation == "assign-archive-item"
+                    ? new ReviewedArtistLabel[]
+                    {
+                        new(
+                            "",
+                            "",
+                            configuration["artist"] == null ? "new_artist" : "artist",
+                            configuration["artist"],
+                            configuration["new-artist"],
+                            false,
+                            moderator,
+                            configuration["reason"] ?? "",
+                            configuration[operation]
+                        ),
+                    }
+                    : ReadAssignments(configuration[operation]!);
+            using var scope = scopeFactory.CreateScope();
+            var intake = scope.ServiceProvider.GetRequiredService<IntakeLabelSync>();
+            var count = await intake.AssignAsync(rows, moderator, CancellationToken.None);
+            return $"Updated {count} Archive recording credits.";
+        }
+
         if (operation == "playlist-search-build")
         {
             if (string.IsNullOrEmpty(configuration["ACCOUNTS_DATABASE_URL"]))
@@ -164,6 +191,15 @@ internal sealed class IngestionOperatorCommands(
         };
     }
 
+    private static ReviewedArtistLabel[] ReadAssignments(string path)
+    {
+        using var source = File.OpenText(path);
+        return ArtistLabelDecisionCsv
+            .Read(source)
+            .Where(row => row.ArchiveIdentifier != null)
+            .ToArray();
+    }
+
     private async Task<string> ProposeArtistLabelsAsync()
     {
         var maxChunks = MaxChunks();
@@ -185,7 +221,17 @@ internal sealed class IngestionOperatorCommands(
         }
 
         using var source = File.OpenText(path);
-        var rows = ArtistLabelDecisionCsv.Read(source).ToArray();
+        // Importing label proposals must never approve an item-level credit.
+        var rows = ArtistLabelDecisionCsv
+            .Read(source)
+            .Where(row => row.ArchiveIdentifier == null)
+            .ToArray();
+        if (rows.Length == 0)
+        {
+            throw new InvalidImportRequest(
+                "No label proposals. Apply reviewed item rows with --assign-archive-items=<path> --as=<moderator>."
+            );
+        }
         var reviewed = await normalization.ProposeArtistLabelsAsync(new(Reviewed: rows));
         return JsonSerializer.Serialize(await reviewed.GetResultAsync());
     }

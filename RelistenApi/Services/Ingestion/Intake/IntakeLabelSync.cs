@@ -18,7 +18,7 @@ namespace Relisten.Ingestion.Intake;
 public sealed record IntakeSyncResult(int ArtistsCreated, int LabelsAdded, int LabelsRemoved);
 
 /// <summary>Materializes moderator decisions for the ordinary Archive refresh.</summary>
-public sealed class IntakeLabelSync(
+public sealed partial class IntakeLabelSync(
     DbService db,
     CatalogImportTransaction transactions,
     ArtistService artists,

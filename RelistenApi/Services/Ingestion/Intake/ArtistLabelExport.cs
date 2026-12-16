@@ -50,12 +50,18 @@ public static class ArtistLabelExport
                 """
                 SELECT d.normalized_label AS "NormalizedLabel", d.label AS "Label", d.action AS "Action",
                        a.slug AS "ArtistSlug", d.new_artist_name AS "NewArtistName", d.promote AS "Promote",
-                       d.author_ref AS "AuthorRef", coalesce(r.answer->>'reason', '') AS "Reason"
+                       d.author_ref AS "AuthorRef", coalesce(r.answer->>'reason', '') AS "Reason", NULL::text AS "ArchiveIdentifier"
                 FROM norm.artist_label_decisions d
                 JOIN norm.review_items r ON r.uuid = d.review_item_uuid
                 LEFT JOIN artists a ON a.uuid = d.artist_uuid
                 WHERE d.ended_at IS NULL
-                ORDER BY d.normalized_label COLLATE "C"
+                UNION ALL
+                SELECT '', '', CASE WHEN d.new_artist_name IS NULL THEN 'artist' ELSE 'new_artist' END,
+                       CASE WHEN d.new_artist_name IS NULL THEN a.slug END, d.new_artist_name,
+                       false, d.reviewer_ref, d.reason, d.archive_identifier
+                FROM norm.archive_item_decisions d JOIN artists a ON a.uuid=d.artist_uuid
+                WHERE d.ended_at IS NULL
+                ORDER BY 1, 9
                 """,
                 transaction: transaction,
                 cancellationToken: cancellationToken
@@ -76,13 +82,16 @@ public static class ArtistLabelExport
             string?[] fields =
             [
                 row.NormalizedLabel,
-                ArtistLabelText.RemoveEmail(row.Label) ?? "[redacted]",
+                row.ArchiveIdentifier == null
+                    ? ArtistLabelText.RemoveEmail(row.Label) ?? "[redacted]"
+                    : "",
                 row.Action,
                 row.ArtistSlug,
                 row.NewArtistName,
                 row.Promote ? "true" : "false",
                 ArtistLabelText.RemoveEmail(row.AuthorRef) ?? "[redacted]",
                 row.Reason,
+                row.ArchiveIdentifier,
             ];
             var line = string.Join(",", fields.Select(Quote));
             await output.WriteLineAsync(line.AsMemory(), cancellationToken);

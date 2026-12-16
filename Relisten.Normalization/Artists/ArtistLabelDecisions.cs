@@ -14,13 +14,16 @@ public sealed record ReviewedArtistLabel(
     string? NewArtistName,
     bool Promote,
     string AuthorRef,
-    string Reason
+    string Reason,
+    string? ArchiveIdentifier = null
 );
 
 public static class ArtistLabelDecisionCsv
 {
-    public const string Header =
+    private const string LabelHeader =
         "normalized_label,label,action,artist_slug,new_artist_name,promote,author_ref,reason";
+
+    public const string Header = LabelHeader + ",archive_identifier";
 
     public static IReadOnlyList<ReviewedArtistLabel> Read(TextReader source)
     {
@@ -30,7 +33,14 @@ public static class ArtistLabelDecisionCsv
             TrimWhiteSpace = false,
         };
         parser.SetDelimiters(",");
-        if (parser.ReadFields() is not { } header || !header.SequenceEqual(Header.Split(',')))
+        var header = parser.ReadFields();
+        if (
+            header == null
+            || (
+                !header.SequenceEqual(LabelHeader.Split(','))
+                && !header.SequenceEqual(Header.Split(','))
+            )
+        )
         {
             throw new InvalidDataException("Expected the artist label decision export header.");
         }
@@ -41,8 +51,10 @@ public static class ArtistLabelDecisionCsv
         {
             var line = parser.LineNumber;
             var fields = parser.ReadFields()!;
+            var identifier = fields.Length == 9 ? EmptyToNull(fields[8]) : null;
             if (
-                fields
+                fields.Length != header.Length
+                || fields.Take(8).ToArray()
                     is not [
                         var key,
                         var label,
@@ -53,9 +65,15 @@ public static class ArtistLabelDecisionCsv
                         var author,
                         var reason,
                     ]
-                || ArtistLabelText.Clean(key) != key
                 || (EmptyToNull(slug) != null && ArtistLabelText.Clean(slug) != slug)
-                || string.IsNullOrWhiteSpace(label)
+                || (
+                    identifier == null
+                        ? ArtistLabelText.Clean(key) != key || string.IsNullOrWhiteSpace(label)
+                        : key != ""
+                            || label != ""
+                            || ArtistLabelText.Clean(identifier) != identifier
+                            || action == "not_a_performer"
+                )
                 || string.IsNullOrWhiteSpace(author)
                 || !bool.TryParse(flag, out var promote)
                 || !ArtistProposal.ValidAction(
@@ -64,7 +82,8 @@ public static class ArtistLabelDecisionCsv
                     ArtistLabelText.RemoveEmail(name),
                     promote
                 )
-                || !labels.Add(key)
+                || !labels.Add(identifier == null ? "label:" + key : "item:" + identifier)
+                || (identifier != null && promote)
             )
             {
                 throw new InvalidDataException(
@@ -75,13 +94,14 @@ public static class ArtistLabelDecisionCsv
             rows.Add(
                 new ReviewedArtistLabel(
                     key,
-                    ArtistLabelText.RemoveEmail(label) ?? "[redacted]",
+                    identifier == null ? ArtistLabelText.RemoveEmail(label) ?? "[redacted]" : "",
                     action,
                     EmptyToNull(slug),
                     ArtistLabelText.RemoveEmail(name),
                     promote,
                     ArtistLabelText.RemoveEmail(author) ?? "[redacted]",
-                    ArtistLabelText.RemoveEmail(reason) ?? ""
+                    ArtistLabelText.RemoveEmail(reason) ?? "",
+                    identifier
                 )
             );
         }
