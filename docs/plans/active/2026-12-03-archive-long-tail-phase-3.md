@@ -264,11 +264,12 @@ This task runs against real archive.org listings and metadata and a real model, 
 
 ## Release order
 
-Before any of this, Alec browses Task 9's local result and settles the labels left for him.
+One creator can stand for several bands. A refresh under the Jerry Garcia label can import a Jerry Garcia Band tape under Jerry's name. A later assignment records the intended credit but leaves the recording where it is. Moving it changes public IDs.
 
-1. **Server: Tasks 1–6,** API and worker images from the same commit. Run migration 32 and rerun the admin role script. The next discovery run fills the review queue; nothing imports until someone answers.
-2. **Admin: Tasks 7–8.**
-3. **Carry the review over:** run `--intake`, then `--norm-artist-labels --from-decisions=docs/ingestion/artist-label-decisions.csv`, then the ordinary pass for labels the file doesn't cover.
-4. **Prove the path:** bulk accept about ten reviewed labels and refresh those artists by command. Check the tapes in the app and that a second refresh imports nothing new.
-5. **Accept the rest:** Alec bulk accepts the reviewed proposals and reviews the rest. The next morning's discovery and full refresh import them.
-6. **Phase 4:** search ranking by level and the nightly job changes. A later phase designs moving and merging.
+1. **Pause imports and migrate to 34.** Pause `relisten-ingest-discover`, `relisten-ingest-full` and `relisten-ingest-thin`. Drain active imports. Prepare a rollback build that recognizes migration 34 because the old API checks the schema at startup. Run the new ingestion worker with `--migrate` once. Deploy the API, Hangfire worker and ingestion worker from the same revision.
+2. **Enable admin review.** Run the updated `sql/relisten_admin_roles.sql` from relisten-admin on the primary, then deploy admin. Run `--intake` to reconcile existing source memberships and fill the review queue.
+3. **Review a small batch.** Treat the checked-in CSVs as local evidence. Compare them with current artist mappings and Archive IDs. Hold Phish for separate review and exclude labels that now have their own Archive collection. Mount a file with about ten reviewed labels that need no individual exceptions. Run `--norm-artist-labels --from-decisions=<pilot.csv>`. Confirm every proposal in the admin batch before accepting. The preview shows only the first 25. Other proposal methods can match the same filters, so leave the ordinary proposal pass until after the reviewed batches.
+4. **Assign recording credits before refresh.** Run `--intake` after each approval batch to sync labels. Verify existing artist slugs and check for IDs already in the catalog. Hold Aadam IDs already present for separate review. If any Garcia ID is already present, verify its owner before proceeding. Use [the worker commands](../../ingestion/operations.md#operator-commands) with `--assign-archive-items=<credits.csv> --as=<reviewer>` for reviewed exceptions. This writes decisions immediately. Before the first Jerry refresh, verify all 1,520 individual Garcia credits, including any already imported. Resolve ownership conflicts separately. The two label rows in the Garcia file also appear in the label export. Propose them only once.
+5. **Check the repeat import.** Refresh only the pilot artists by slug. Verify the workflow results, credits, playable tracks and absence of unexpected deletions. On an unchanged listing a second refresh should add no sources. Repeat for the remaining reviewed batches. Resume schedules only after checking every enabled batch and resolving unexpected ownership or deletion reports.
+
+If a batch fails, leave schedules paused. Check which decisions and recordings committed, correct the input and rerun the affected batch. Rolling back the applications leaves imported recordings and decisions in place. Review any move separately against saved references.

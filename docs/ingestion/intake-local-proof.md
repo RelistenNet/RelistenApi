@@ -143,22 +143,9 @@ The final `./test-local.sh` run passed 1,008 API tests, 484 User Service tests, 
 
 ## Before release
 
-Browse the local imports and decide which of the 49 multi-tape labels can be resolved before deployment. Leave any still lacking evidence open. The 6,403 deferred single-tape labels can wait. If you add answers locally, regenerate the CSV from the RelistenApi repository root.
+The [release order](../plans/active/2026-12-03-archive-long-tail-phase-3.md#release-order) covers migrations, admin grants and the first import. Leave unresolved labels open. The local [label decisions](artist-label-decisions.csv) and [Aadam](aadam-recording-credits.csv) and [Garcia](garcia-recording-credits.csv) recording credits need review against the target catalog before use.
 
-```sh
-DATABASE_URL=postgresql://relisten:local_dev_password@127.0.0.1:15432/relisten_db \
-  REDIS_URL=redis://127.0.0.1:16379 \
-  dotnet run --project RelistenIngestionWorker -- \
-  --export-artist-labels=docs/ingestion/artist-label-decisions.csv
-```
-
-Deploy the API and worker together, apply migration 32 and the admin grants, then deploy admin. Run `--intake` to fill the queue. [Release order](../plans/active/2026-12-03-archive-long-tail-phase-3.md#release-order)
-
-For the bulk pilot on a fresh queue, seed a copy of the CSV with its header and about ten decision rows. Use `--norm-artist-labels --from-decisions=<pilot CSV>` and confirm that the preview contains the intended proposals. The bulk form accepts its entire filtered preview, so loading only the pilot file at first keeps the batch at about ten. Sync the accepted labels, refresh their artists, and check that the tapes appear in the app. A second refresh should add zero sources.
-
-Once the pilot passes, load the full CSV with `--norm-artist-labels --from-decisions=docs/ingestion/artist-label-decisions.csv`. Confirm that every proposal in the bulk preview represents a reviewed decision. CSV-backed proposals have a `reviewed locally by` reason. Accept the reviewed set and let the nightly jobs sync and refresh it. Run the ordinary proposal pass for uncovered labels afterward.
-
-The plan puts the ordinary proposal pass before the pilot. Staging the reviewed CSV first lets you use the existing bulk filter safely. An ordinary exact-name proposal can share the same author type and confidence as a CSV-backed proposal, and the bulk filter cannot distinguish them.
+The Garcia review also records [IDs left under Jerry](garcia-default-credits.csv) and [skipped recordings](garcia-skips.csv). Keep those two files out of the assignment command.
 
 ## Implementation differences from the plan
 
