@@ -33,11 +33,7 @@ public partial class ArchiveOrgImporter
                 .SelectMany(label => label.Creators)
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
-            var found = await search.FetchByCreatorsAsync(
-                ArchiveItemScrapeClient.TapersSection,
-                creators,
-                year
-            );
+            var found = await search.FetchByCreatorsAsync(creators, year);
             docs = await FilterIntakeListingAsync(context.Artist.id, labels, found);
         }
         else
@@ -284,7 +280,7 @@ public partial class ArchiveOrgImporter
             await new ArchiveOrgSearchClient(http).FetchItemAsync(
                 context.Source.upstream_identifier,
                 requested.Item.Value,
-                includeCreators: intake
+                intake
             )
             ?? throw new ApplicationFailureException(
                 "The requested Archive item was not found in its collection.",

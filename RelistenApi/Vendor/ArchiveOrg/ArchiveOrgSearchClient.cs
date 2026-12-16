@@ -10,6 +10,13 @@ namespace Relisten.Vendor.ArchiveOrg;
 
 public sealed class ArchiveOrgSearchClient
 {
+    private const string IntakeScope =
+        "(collection:"
+        + ArchiveItemScrapeClient.TapersSection
+        + " OR collection:"
+        + ArchiveItemScrapeClient.AadamJacobs
+        + ")";
+
     private const int PageSize = 1000;
     private const int MaxQueryLength = 2000;
     private readonly HttpClient httpClient;
@@ -48,15 +55,16 @@ public sealed class ArchiveOrgSearchClient
     public async Task<SearchDoc?> FetchItemAsync(
         string? collection,
         string identifier,
-        bool includeCreators = false
+        bool intake = false
     )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(collection);
         ArgumentException.ThrowIfNullOrWhiteSpace(identifier);
+        var scope = intake ? IntakeScope : $"collection:{collection}";
         var result = await FetchAsync(
-            $"collection:{collection} AND identifier:{Quote(identifier)}",
+            $"{scope} AND identifier:{Quote(identifier)}",
             null,
-            includeCreators
+            includeCreators: intake
         );
         if (
             result.docs.Count != result.numFound
@@ -70,13 +78,11 @@ public sealed class ArchiveOrgSearchClient
     }
 
     public async Task<IList<SearchDoc>> FetchByCreatorsAsync(
-        string collection,
         IReadOnlyList<string> creators,
         int? year = null
     )
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(collection);
-        var collectionQuery = $"collection:{collection}";
+        var collectionQuery = IntakeScope;
         if (year.HasValue)
         {
             collectionQuery += $" AND year:{year.Value}";

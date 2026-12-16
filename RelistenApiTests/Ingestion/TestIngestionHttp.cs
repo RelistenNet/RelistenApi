@@ -119,10 +119,9 @@ public class TestIngestionHttp
         };
         using var http = new HttpClient(new FixtureRedirectHandler(server.Address));
 
-        var docs = await new ArchiveOrgSearchClient(http).FetchByCreatorsAsync(
-            "taperssection",
-            ["Jerry Garcia; David Grisman"]
-        );
+        var docs = await new ArchiveOrgSearchClient(http).FetchByCreatorsAsync([
+            "Jerry Garcia; David Grisman",
+        ]);
 
         docs.Should().HaveCount(count).And.Contain(doc => doc.identifier == "tape-1000");
         docs[0].creator.Should().Equal("Jerry Garcia", "David Grisman");
@@ -140,16 +139,16 @@ public class TestIngestionHttp
         {
             Respond = uri =>
                 QueryHelpers.ParseQuery(uri.Query)["q"]
-                == "collection:taperssection AND creator:(\"Bonnie Prince Billy\")"
+                == "(collection:taperssection OR collection:aadamjacobs) AND creator:(\"Bonnie Prince Billy\")"
                     ? """{"responseHeader":{"status":0},"response":{"numFound":1,"start":0,"docs":[{"identifier":"bonnie-tape","creator":["Bonnie \"Prince\" Billy"]}]}}"""
                     : """{"error":"[BACKEND_ERROR] Invalid or no response from Elasticsearch"}""",
         };
         using var http = new HttpClient(new FixtureRedirectHandler(server.Address));
 
-        var docs = await new ArchiveOrgSearchClient(http).FetchByCreatorsAsync(
-            "taperssection",
-            [" Bonnie\"Prince\"\t Billy ", "Bonnie \"Prince\" Billy"]
-        );
+        var docs = await new ArchiveOrgSearchClient(http).FetchByCreatorsAsync([
+            " Bonnie\"Prince\"\t Billy ",
+            "Bonnie \"Prince\" Billy",
+        ]);
 
         var tape = docs.Should().ContainSingle().Subject;
         tape.identifier.Should().Be("bonnie-tape");
@@ -175,7 +174,7 @@ public class TestIngestionHttp
         };
         using var http = new HttpClient(new FixtureRedirectHandler(server.Address));
 
-        await new ArchiveOrgSearchClient(http).FetchByCreatorsAsync("taperssection", creators);
+        await new ArchiveOrgSearchClient(http).FetchByCreatorsAsync(creators);
 
         queries.Should().HaveCountGreaterThan(2);
         queries.Should().OnlyContain(query => Uri.EscapeDataString(query).Length < 2000);

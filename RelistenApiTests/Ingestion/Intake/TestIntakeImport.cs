@@ -235,6 +235,73 @@ public partial class TestIngestionPersistence
     }
 
     [Test, Category("ArchiveIntake")]
+    public async Task CombinedRefreshKeepsTheItemsOwnCollectionsAndPreservesScanCorrectionsOnRetry()
+    {
+        var creator = $"Approved {artistId}";
+        await MapIntakeArtist(creator);
+        var first = TestTape("first");
+        var shared = TestTape("shared");
+        var second = TestTape("second");
+        var input = new Dictionary<string, JToken>
+        {
+            [first] = "taperssection",
+            [second] = "aadamjacobs",
+            [shared] = new JArray("taperssection", "fav-private", "aadamjacobs", "aadamjacobs"),
+        };
+
+        upstream.Respond = uri =>
+        {
+            if (uri.AbsolutePath.StartsWith("/metadata/"))
+            {
+                var id = uri.Segments.Last();
+                var metadata = JObject.Parse(FixtureMetadata(id));
+                metadata["metadata"]!["collection"] = input[id];
+                return metadata.ToString();
+            }
+
+            var query = QueryHelpers.ParseQuery(uri.Query)["q"].ToString();
+            if (query.Contains("identifier:"))
+            {
+                return IntakeListing((shared, creator));
+            }
+            return query.StartsWith(
+                "(collection:taperssection OR collection:aadamjacobs) AND year:2000 AND creator:("
+            )
+                ? IntakeListing(
+                    (first, creator),
+                    (second, creator),
+                    (shared, creator),
+                    (TestTape("other"), creator + " Trio")
+                )
+                : IntakeListing();
+        };
+
+        (await Import(year: 2000)).CompletedItems.Should().Be(3);
+        await using var connection = await MigratedTestDatabase.OpenAsync();
+        var tags = await connection.QueryAsync<string>(
+            """
+            SELECT array_to_string(upstream_collections,',') FROM sources WHERE artist_id=@artistId
+            """,
+            new { artistId }
+        );
+        tags.Should().BeEquivalentTo("aadamjacobs", "taperssection", "aadamjacobs,taperssection");
+
+        await connection.ExecuteAsync(
+            """
+            UPDATE sources SET upstream_collections=ARRAY['taperssection'] WHERE upstream_identifier=@shared
+            """,
+            new { shared }
+        );
+        input[shared] = new JArray("aadamjacobs", "Mekons");
+        (await Import(item: shared)).CompletedItems.Should().Be(1);
+        var corrected = await connection.QuerySingleAsync<string[]>(
+            "SELECT upstream_collections FROM sources WHERE upstream_identifier=@shared",
+            new { shared }
+        );
+        corrected.Should().Equal("Mekons", "taperssection");
+    }
+
+    [Test, Category("ArchiveIntake")]
     public async Task RefreshImportsOnlyTheArtistsLabels()
     {
         var creator = $"Tyler Childers {artistId}";
