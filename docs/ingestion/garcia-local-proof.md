@@ -1,6 +1,6 @@
 # Jerry Garcia in the development catalog
 
-Use the [same Metro connection](collections-local-proof.md#local-setup) as Aadam and Taper’s Section. Open **Artists → Collections → Jerry Garcia → 1975**. Legion of Mary and Jerry Garcia Band each have 29 shows that year.
+Use the [same Metro connection](collections-local-proof.md#local-setup) as Aadam and Taper’s Section. Open **Artists → View All → Jerry Garcia Collection → 1975**. Legion of Mary and Jerry Garcia Band each have 29 shows that year.
 
 Turn off **Relisten → Settings → Autoselect Primary Source**. Try [Legion of Mary on February 14](http://127.0.0.1:3823/api/v4/shows/show_73qbdg3m115gze4zarfax7q9za) with one source and [Jerry Garcia Band on September 20](http://127.0.0.1:3823/api/v4/shows/show_1vdwrw02f6mw95zdjs3ah4b209) with two. Switch to **2026** for [JGB on February 27](http://127.0.0.1:3823/api/v4/shows/show_5yp378arsh4r1bkdd0c56dardh). Tap JGB in the collection’s artist list to reach its own page. JGB retains its existing search-only visibility in the main catalog.
 

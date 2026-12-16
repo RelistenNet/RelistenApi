@@ -1,8 +1,14 @@
 # Aadam Jacobs, Jerry Garcia and Taper’s Section on one local catalog
 
-Open the development build on Metro **8081** with the [API on 3823](http://127.0.0.1:3823/api/v4/collections). **Artists → Collections** lists Aadam Jacobs and [Jerry Garcia](garcia-local-proof.md). All three use `relisten_db`.
+Open the development build on Metro **8081** with the [API on 3823](http://127.0.0.1:3823/api/v4/collections). The Aadam Jacobs Collection and the [Jerry Garcia Collection](garcia-local-proof.md) appear in **Featured Artists**. To find both together, tap **View All** and type `Collection`. All three use `relisten_db`.
 
-Taper’s Section recordings appear on ordinary artist pages. Try **Artists → Wyrmwood → 2026 → [October 30](http://127.0.0.1:3823/api/v4/shows/show_66ze219m4g7cjm2anb7qm02wyd)**. The show’s only source belongs to Taper’s Section. Its first track is “Intro.”
+Taper’s Section recordings appear on ordinary artist pages. Try **Artists → View All → Wyrmwood → 2026 → [October 30](http://127.0.0.1:3823/api/v4/shows/show_66ze219m4g7cjm2anb7qm02wyd)**. The show’s only source belongs to Taper’s Section. Its first track is “Intro.”
+
+## Find a collection in Search
+
+Tap **Search** twice to open the tab and focus the field. Type `Collection` in **All**. Open the Aadam Jacobs Collection and the Jerry Garcia Collection from the results. Both links should work even if the app offers to retry because the local search indexes are unavailable. If either link is missing, check `collections` in the [merged search response](https://accounts.relisten.localhost:5443/v1/search?q=Collection).
+
+The magnifying glass on an artist page limits results to that artist. Remove the artist chip to run the same query across Relisten. Collection pages have no equivalent filter.
 
 ## Three Aadam shows to try
 
@@ -53,3 +59,9 @@ NODE_OPTIONS=--dns-result-order=ipv4first EXPO_PUBLIC_RELISTEN_CATALOG_ORIGIN=ht
 ```
 
 The development API uses `relisten_db` on `127.0.0.1:15432` and Redis on `127.0.0.1:16379`. The proof used Temporal on `127.0.0.1:7233` with no schedules. To restart the development API, use the [local launch command](intake-local-proof.md#browse-the-local-result).
+
+For global search, follow the [local certificate setup](../../local-dev/README.md#run-the-net-services), then start the User Service from the API repository root.
+
+```sh
+Accounts__CatalogBaseUrl=http://localhost:3823/ local-dev/accounts.sh dummy
+```

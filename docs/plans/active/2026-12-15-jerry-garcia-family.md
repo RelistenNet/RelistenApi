@@ -31,7 +31,7 @@ The family includes Jerry Garcia, Jerry Garcia Band, Legion of Mary, Reconstruct
 - [x] Register the family in the existing v4 collection routes with a stable ID and slug `jerry-garcia-family`. Define the reviewed member list by artist slug for this local proof. Resolve the artists and report missing or ambiguous members.
 - [x] Select show IDs by member artist and pass them to the same reader as Aadam. Keep the family list in the API. Never write Relisten’s family membership into `sources.upstream_collections`. The shared query handles counts, filtering, ordering and show summaries. The same mobile row opens each show with `ShowLink`.
 - [x] Test a show with several recordings, a member show outside Taper’s Section, two members on the same date and an excluded tribute. Include an unrelated artist with the same Archive tags as a member and verify only the member’s show appears. Verify the performer filter preserves distinct shows and the year response has the same shape as Aadam’s.
-- [ ] **Alec’s simulator check.** Open Artists → Collections → Jerry Garcia → 1975. Verify Legion of Mary and Jerry Garcia Band appear together under the right credits. Confirm JGB is available both in the family and independently. Open the same show from both places and compare source selection with the same listener settings.
+- [ ] **Alec’s simulator check.** Open Artists → View All → Jerry Garcia Collection → 1975. Verify Legion of Mary and Jerry Garcia Band appear together under the right credits. Confirm JGB is available both in the family and independently. Open the same show from both places and compare source selection with the same listener settings.
 
 ## 4. Browse all three in one local catalog
 
