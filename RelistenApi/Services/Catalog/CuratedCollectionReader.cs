@@ -13,9 +13,12 @@ public sealed record CuratedCollectionSummary(
     string Slug,
     string Name,
     string Description,
+    CollectionLink[] Links,
     int ShowCount,
     int ArtistCount
 );
+
+public sealed record CollectionLink(string Label, string Url);
 
 public sealed record CollectionArtist(ArtistId ArtistId, string Name, int ShowCount);
 
@@ -29,6 +32,7 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
         string Slug,
         string Name,
         string Description,
+        CollectionLink[] Links,
         string MembershipSql
     );
 
@@ -53,7 +57,16 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
             new("270f8a33-9e45-4afb-b35e-99ac89852a5a"),
             "aadam-jacobs",
             "Aadam Jacobs",
-            "Shows recorded by Aadam Jacobs and preserved by the Aadam Jacobs Collection.",
+            "Starting in 1984, Aadam Jacobs recorded thousands of concerts, mostly in Chicago clubs. "
+                + "He often taped the opening acts as well as the headliners. "
+                + "These are the shows volunteers have digitized from his tapes and shared on the Internet Archive.",
+            [
+                new("Tapes on Internet Archive", "https://archive.org/details/aadamjacobs"),
+                new(
+                    "The story in the Chicago Sun-Times",
+                    "https://chicago.suntimes.com/music/2026/05/04/aadam-jacobs-online-archive-tapes-concerts"
+                ),
+            ],
             """
             SELECT DISTINCT src.show_id
             FROM sources src
@@ -67,7 +80,10 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
             new("9d83d55a-33eb-4719-a611-d8eb2f945814"),
             "jerry-garcia-family",
             "Jerry Garcia",
-            "Jerry Garcia and his bands, from acoustic collaborations to Legion of Mary and the Jerry Garcia Band.",
+            "This collection covers Jerry Garcia’s work outside the Grateful Dead, including his solo shows, "
+                + "the Jerry Garcia Band and his collaborations with Merl Saunders and David Grisman. "
+                + "It also includes shows by Melvin Seals and JGB after Garcia’s death in 1995.",
+            [],
             """
             -- A partially populated catalog would show a misleading family page.
             WITH family AS (SELECT id, slug FROM artists WHERE slug=ANY(@artists))
@@ -115,6 +131,7 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
                         collection.Slug,
                         collection.Name,
                         collection.Description,
+                        collection.Links,
                         shows.Length,
                         shows.DistinctBy(m => m.ArtistId).Count()
                     )
