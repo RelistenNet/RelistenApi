@@ -64,8 +64,21 @@ internal sealed class IngestionOperatorCommands(
                     : ReadAssignments(configuration[operation]!);
             using var scope = scopeFactory.CreateScope();
             var intake = scope.ServiceProvider.GetRequiredService<IntakeLabelSync>();
-            var count = await intake.AssignAsync(rows, moderator, CancellationToken.None);
-            return $"Updated {count} Archive recording credits.";
+            var result = await intake.AssignAsync(rows, moderator, CancellationToken.None);
+            var summary =
+                $"Changed {result.DecisionsChanged} Archive credit decisions. "
+                + $"{result.ReadyToImport} ready to import, {result.AlreadyImported} already under the requested artist, "
+                + $"{result.RequiresMove.Length} require a separate move.";
+            if (result.RequiresMove.Length == 0)
+            {
+                return summary;
+            }
+
+            return summary
+                + Environment.NewLine
+                + "Refresh will not move these recordings from another artist:"
+                + Environment.NewLine
+                + string.Join(Environment.NewLine, result.RequiresMove);
         }
 
         if (operation == "playlist-search-build")

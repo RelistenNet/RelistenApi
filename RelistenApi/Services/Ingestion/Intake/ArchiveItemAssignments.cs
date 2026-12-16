@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,11 +9,18 @@ using Relisten.Normalization.Artists;
 
 namespace Relisten.Ingestion.Intake;
 
+public sealed record AssignmentResult(
+    int DecisionsChanged,
+    int ReadyToImport,
+    int AlreadyImported,
+    string[] RequiresMove
+);
+
 public sealed partial class IntakeLabelSync
 {
     /// <summary>Resolve reviewed credits under the same artist creation lock as label sync.
     /// The catalog and the decision history commit together. Existing recordings stay put.</summary>
-    public Task<int> AssignAsync(
+    public Task<AssignmentResult> AssignAsync(
         IReadOnlyList<ReviewedArtistLabel> rows,
         string moderator,
         CancellationToken token
@@ -148,7 +156,7 @@ public sealed partial class IntakeLabelSync
         string Reason
     );
 
-    private Task<int> SaveCreditsAsync(
+    private Task<AssignmentResult> SaveCreditsAsync(
         List<ItemCredit> credits,
         string moderator,
         CancellationToken token
@@ -177,7 +185,7 @@ public sealed partial class IntakeLabelSync
                     cancellationToken: token
                 )
             );
-
+            var owners = await ReadOwnersAsync(connection, ids, token);
             var changed = await connection.QuerySingleAsync<int>(
                 new CommandDefinition(
                     """
@@ -218,6 +226,41 @@ public sealed partial class IntakeLabelSync
                 "UPDATE norm.runs SET finished_at=clock_timestamp() WHERE uuid=@run",
                 new { run }
             );
-            return changed;
+
+            var ready = credits.Count(c => !owners.Contains(c.Identifier));
+            var moves = credits
+                .Where(c => owners[c.Identifier].Any(owner => owner != c.Artist))
+                .Select(c => c.Identifier)
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+            return new AssignmentResult(
+                changed,
+                ready,
+                credits.Count - ready - moves.Length,
+                moves
+            );
         });
+
+    private static async Task<ILookup<string, Guid>> ReadOwnersAsync(
+        IDbConnection connection,
+        string[] ids,
+        CancellationToken token
+    )
+    {
+        // A reviewed credit can precede a separate catalog move. Report the
+        // actual owners even on a retry where no decision changes.
+        return (
+            await connection.QueryAsync<(string Identifier, Guid Artist)>(
+                new CommandDefinition(
+                    """
+                    SELECT s.upstream_identifier, a.uuid FROM sources s
+                    JOIN artists a ON a.id = s.artist_id
+                    WHERE s.upstream_identifier = ANY(@ids)
+                    """,
+                    new { ids },
+                    cancellationToken: token
+                )
+            )
+        ).ToLookup(row => row.Identifier, row => row.Artist);
+    }
 }

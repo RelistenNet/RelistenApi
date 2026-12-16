@@ -326,6 +326,41 @@ public partial class TestIngestionPersistence
     }
 
     [Test, Category("ArchiveIntake")]
+    public async Task AssignmentReportsUnmovedRecordingsEvenWhenDecisionsAreUnchanged()
+    {
+        using var scope = host.Services.CreateScope();
+        var sync = scope.ServiceProvider.GetRequiredService<IntakeLabelSync>();
+        var owned = await AssignExtraTape(sync, TestTape("owned"));
+        (await Import()).CompletedItems.Should().Be(2);
+
+        var batch = new[]
+        {
+            owned,
+            owned with
+            {
+                ArchiveIdentifier = TestTape("new"),
+            },
+            owned with
+            {
+                ArchiveIdentifier = TestTape("native"),
+                Action = "new_artist",
+                ArtistSlug = null,
+                NewArtistName = $"Other band {artistId}",
+            },
+        };
+        var first = await sync.AssignAsync(batch, "reviewer", default);
+        first.DecisionsChanged.Should().Be(2);
+        first.ReadyToImport.Should().Be(1);
+        first.AlreadyImported.Should().Be(1);
+        first.RequiresMove.Should().Equal(TestTape("native"));
+
+        var repeat = await sync.AssignAsync(batch, "reviewer", default);
+        repeat.DecisionsChanged.Should().Be(0);
+        repeat.RequiresMove.Should().Equal(TestTape("native"));
+        (await IntakeSourceKeys()).Should().BeEquivalentTo(TestTape("owned"), TestTape("native"));
+    }
+
+    [Test, Category("ArchiveIntake")]
     public async Task ReassignedTapeSkipsTheStaleWriteAndImportsOnlyForItsNewArtist()
     {
         var id = TestTape("assigned");
@@ -366,7 +401,7 @@ public partial class TestIngestionPersistence
             .Read(new StringReader(csv.ToString()))
             .Single(x => x.ArchiveIdentifier == id);
         reviewed.Should().Be(replacement);
-        (await sync.AssignAsync([reviewed], "reviewer", default)).Should().Be(0);
+        (await sync.AssignAsync([reviewed], "reviewer", default)).DecisionsChanged.Should().Be(0);
         var owner = await connection.QuerySingleAsync<Guid>(
             "SELECT artist_uuid FROM norm.archive_item_decisions WHERE ended_at IS NULL AND archive_identifier=@id",
             new { id }
