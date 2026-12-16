@@ -28,6 +28,7 @@ public sealed class ArchiveItemScrapeClient(HttpClient http)
 {
     public const string TapersSection = "taperssection";
     public const string AadamJacobs = "aadamjacobs";
+    internal static readonly string[] IntakeCollections = [TapersSection, AadamJacobs];
     public const string Fields = "identifier,creator,date,title,venue,coverage";
 
     public async Task<ArchiveItemPage> ListAsync(

@@ -28,11 +28,6 @@ public sealed record IntakeScanResult(
 public sealed class IntakeScan(INormalizationDatabase database, ILogger<IntakeScan> log)
 {
     private const string Author = "archive-intake-scan@1";
-    private static readonly string[] Collections =
-    [
-        ArchiveItemScrapeClient.TapersSection,
-        ArchiveItemScrapeClient.AadamJacobs,
-    ];
 
     public async Task<IntakeScanResult> RunAsync(
         ArchiveItemScrapeClient client,
@@ -40,7 +35,7 @@ public sealed class IntakeScan(INormalizationDatabase database, ILogger<IntakeSc
     )
     {
         List<IntakeItem> items = [];
-        foreach (var collection in Collections)
+        foreach (var collection in ArchiveItemScrapeClient.IntakeCollections)
         {
             var listing = await client.ListCollectionAsync(collection, cancellationToken);
             items.AddRange(listing);
@@ -68,6 +63,7 @@ public sealed class IntakeScan(INormalizationDatabase database, ILogger<IntakeSc
         ILogger? log = null
     )
     {
+        await ReconcileMembershipAsync(connection, transaction, items, cancellationToken);
         var state = await ReadCatalogAsync(connection, transaction, items, cancellationToken);
         var classified = Classify(items, state);
         var run = await NormStore.BeginAsync(
@@ -103,9 +99,54 @@ public sealed class IntakeScan(INormalizationDatabase database, ILogger<IntakeSc
         };
     }
 
+    // Both listings are complete here. Review classification skips already imported
+    // tapes, but their membership can change without any other metadata changing.
+    private static Task ReconcileMembershipAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        IReadOnlyList<IntakeItem> items,
+        CancellationToken token
+    ) =>
+        connection.ExecuteAsync(
+            new CommandDefinition(
+                """
+                WITH listed AS (
+                    SELECT identifier, array_agg(DISTINCT collection ORDER BY collection) AS tags
+                    FROM unnest(@identifiers, @names) AS item(identifier, collection)
+                    GROUP BY identifier
+                ), changes AS (
+                    SELECT s.id, listed.tags
+                    FROM sources s
+                    LEFT JOIN listed ON listed.identifier = s.upstream_identifier
+                    WHERE (listed.tags IS NOT NULL OR s.upstream_collections && @scanned)
+                      AND EXISTS (SELECT FROM links l WHERE l.source_id = s.id AND l.upstream_source_id = 1)
+                )
+                UPDATE sources s
+                SET upstream_collections = ARRAY(
+                    SELECT name FROM unnest(s.upstream_collections) name WHERE name <> ALL(@scanned)
+                    UNION SELECT unnest(c.tags)
+                    ORDER BY 1
+                )
+                FROM changes c
+                WHERE s.id = c.id
+                  AND ARRAY(SELECT name FROM unnest(s.upstream_collections) name
+                            WHERE name = ANY(@scanned) ORDER BY name)
+                      IS DISTINCT FROM coalesce(c.tags, '{}'::text[])
+                """,
+                new
+                {
+                    identifiers = items.Select(i => i.Identifier).ToArray(),
+                    names = items.Select(i => i.Collection).ToArray(),
+                    scanned = ArchiveItemScrapeClient.IntakeCollections,
+                },
+                transaction,
+                cancellationToken: token
+            )
+        );
+
     private static void ReportWaitingByCollection(IReadOnlyList<LabeledTape> waiting, ILogger? log)
     {
-        foreach (var collection in Collections)
+        foreach (var collection in ArchiveItemScrapeClient.IntakeCollections)
         {
             var tapes = waiting.Where(tape => tape.Item.Collection == collection).ToArray();
             log?.LogInformation(

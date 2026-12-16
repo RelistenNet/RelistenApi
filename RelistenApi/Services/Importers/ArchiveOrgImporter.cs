@@ -637,6 +637,7 @@ namespace Relisten.Import
                 avg_rating = 0, // dbReviews.Average(rev => 1.0 * rev.rating),
                 num_reviews = 0, // dbReviews.Count,
                 upstream_identifier = meta.identifier,
+                upstream_collections = meta.CollectionNames(),
                 description = meta.description.EmptyIfNull(),
                 taper_notes = meta.notes.EmptyIfNull(),
                 source = meta.source.EmptyIfNull(),

@@ -3,8 +3,11 @@ using FluentAssertions;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Relisten.Import.PhishNet;
 using Relisten.Ingestion;
+using Relisten.Ingestion.Intake;
+using Relisten.Normalization;
 using Relisten.Vendor.ArchiveOrg;
 using Temporalio.Exceptions;
 
@@ -52,22 +55,32 @@ public class TestIngestionHttp
         items[1].Date.Should().BeNull();
     }
 
-    [Test]
-    public async Task ItemScrapeRejectsAShortListing()
+    private sealed class ScanDatabase : INormalizationDatabase
     {
+        public NpgsqlConnection CreateWriteConnection() =>
+            throw new InvalidOperationException(
+                "An incomplete scan must not reach the catalog or queue."
+            );
+    }
+
+    [Test, Category("ArchiveIntake")]
+    public async Task AShortSecondListingPreservesTagsAndReviewQuestions()
+    {
+        var scanner = new IntakeScan(
+            new ScanDatabase(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<IntakeScan>.Instance
+        );
         using var server = new FixtureHttpServer
         {
-            Respond = _ => """{"total":2,"items":[{"identifier":"only-one"}]}""",
+            Respond = uri =>
+                uri.Query.Contains("taperssection") ? """{"total":0,"items":[]}"""
+                : uri.Query.Contains("cursor=") ? """{"total":2,"items":[]}"""
+                : """{"total":2,"cursor":"later","items":[{"identifier":"incomplete","creator":"Unreviewed"}]}""",
         };
         using var http = new HttpClient(new FixtureRedirectHandler(server.Address));
-
-        Func<Task> list = () =>
-            new ArchiveItemScrapeClient(http).ListCollectionAsync(
-                "aadamjacobs",
-                CancellationToken.None
-            );
-
-        await list.Should().ThrowAsync<InvalidDataException>().WithMessage("*1 of 2*");
+        var client = new ArchiveItemScrapeClient(http);
+        Func<Task> scan = () => scanner.RunAsync(client, default);
+        await scan.Should().ThrowAsync<InvalidDataException>();
     }
 
     [Test, Category("ArchiveIntake")]

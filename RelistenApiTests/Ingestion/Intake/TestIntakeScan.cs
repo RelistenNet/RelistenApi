@@ -34,6 +34,47 @@ public class TestIntakeScan
     }
 
     [Test]
+    public async Task ScanReconcilesEveryArchiveCopyWithoutChangingOtherProvidersOrCollections()
+    {
+        var artists = new[]
+        {
+            await AddArtist("One"),
+            await AddArtist("Two"),
+            await AddArtist("Three"),
+        };
+        await db.ExecuteAsync(
+            """
+            INSERT INTO upstream_sources(id,name) VALUES (1,'archive.org'), (2,'phish.in') ON CONFLICT DO NOTHING;
+            WITH added AS (
+                INSERT INTO sources(artist_id,uuid,upstream_identifier,display_date,updated_at,
+                                    is_soundboard,is_remaster,has_jamcharts,upstream_collections)
+                SELECT owner_id,gen_random_uuid(),item,'2000-01-01',now(),false,false,false,ARRAY['Mekons','taperssection']
+                FROM unnest(@artists) AS a(owner_id) CROSS JOIN (VALUES ('shared'), ('removed')) AS items(item)
+                WHERE item='shared' OR owner_id=(@artists)[1]
+                RETURNING id,artist_id
+            )
+            INSERT INTO links(source_id,upstream_source_id,url,label,for_source,for_ratings,for_reviews)
+            SELECT id,CASE WHEN artist_id=(@artists)[3] THEN 2 ELSE 1 END,
+                   'https://example.invalid','fixture',true,false,false FROM added
+            """,
+            new { artists },
+            tx
+        );
+
+        var added = Tape("shared", "Other Performer", collection: "aadamjacobs");
+        await Scan(added);
+        await Scan(added);
+
+        var tags = await db.QueryAsync<string>(
+            "SELECT array_to_string(upstream_collections,',') FROM sources WHERE artist_id=ANY(@artists) ORDER BY upstream_identifier DESC,artist_id",
+            new { artists },
+            tx
+        );
+        tags.Should()
+            .Equal("Mekons,aadamjacobs", "Mekons,aadamjacobs", "Mekons,taperssection", "Mekons");
+    }
+
+    [Test]
     public async Task UndecidedLabelsBecomeOneReviewItemEach()
     {
         var result = await Scan(
