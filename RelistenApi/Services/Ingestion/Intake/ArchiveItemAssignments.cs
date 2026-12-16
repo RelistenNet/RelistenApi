@@ -44,52 +44,72 @@ public sealed partial class IntakeLabelSync
     {
         var state = await LoadStateAsync(token);
         var bySlug = state.Artists.Values.ToLookup(a => a.Slug, StringComparer.Ordinal);
-        var credits = new List<ItemCredit>();
-        foreach (var row in rows.OrderBy(r => r.ArchiveIdentifier, StringComparer.Ordinal))
+        var credits = new List<ItemCredit>(rows.Count);
+
+        // The first identifier for each performer determines slug allocation order.
+        var ordered = rows.OrderBy(r => r.ArchiveIdentifier, StringComparer.Ordinal);
+        foreach (var performer in ordered.GroupBy(PerformerKey))
         {
             token.ThrowIfCancellationRequested();
-            var id = row.ArchiveIdentifier;
-            if (
-                string.IsNullOrWhiteSpace(id)
-                || id.Any(char.IsWhiteSpace)
-                || ArtistLabelText.RemoveEmail(id) != id
-                || string.IsNullOrWhiteSpace(row.AuthorRef)
-                || ArtistLabelText.RemoveEmail(row.AuthorRef) != row.AuthorRef
-                || (row.ArtistSlug == null) == (row.NewArtistName == null)
-            )
-            {
-                throw new InvalidImportRequest(
-                    "Specify one Archive identifier and either --artist or --new-artist."
-                );
-            }
-
-            var artist = await ResolveCreditAsync(row, id, state, bySlug);
-
+            var artist = await ResolveCreditAsync(performer.First(), state, bySlug);
             if (artist.Mapping == null)
             {
                 await EnsureMappingAsync(artist, token);
             }
-            credits.Add(
-                new(
-                    id,
-                    artist.Uuid,
-                    row.NewArtistName,
-                    row.AuthorRef,
-                    ArtistLabelText.RemoveEmail(row.Reason) ?? ""
-                )
-            );
+
+            foreach (var row in performer)
+            {
+                credits.Add(
+                    new ItemCredit(
+                        row.ArchiveIdentifier!,
+                        artist.Uuid,
+                        row.NewArtistName,
+                        row.AuthorRef,
+                        ArtistLabelText.RemoveEmail(row.Reason) ?? ""
+                    )
+                );
+            }
         }
 
         return credits;
     }
 
+    private static (string? Slug, string? Name) PerformerKey(ReviewedArtistLabel row)
+    {
+        var id = row.ArchiveIdentifier;
+        if (
+            string.IsNullOrWhiteSpace(id)
+            || id.Any(char.IsWhiteSpace)
+            || ArtistLabelText.RemoveEmail(id) != id
+            || string.IsNullOrWhiteSpace(row.AuthorRef)
+            || ArtistLabelText.RemoveEmail(row.AuthorRef) != row.AuthorRef
+            || (row.ArtistSlug == null) == (row.NewArtistName == null)
+        )
+        {
+            throw new InvalidImportRequest(
+                "Specify one Archive identifier and either --artist or --new-artist."
+            );
+        }
+
+        if (row.NewArtistName is not { } name)
+        {
+            return (row.ArtistSlug, null);
+        }
+        if (ArtistLabelText.RemoveEmail(name) != name)
+        {
+            throw new InvalidImportRequest("Invalid performer name.");
+        }
+
+        return (null, ArtistLabel.Normalize([name]));
+    }
+
     private async Task<ArtistTarget> ResolveCreditAsync(
         ReviewedArtistLabel row,
-        string id,
         SyncState state,
         ILookup<string, ArtistTarget> bySlug
     )
     {
+        var id = row.ArchiveIdentifier;
         ArtistTarget? artist;
         if (row.ArtistSlug is { } slug)
         {
@@ -104,13 +124,12 @@ public sealed partial class IntakeLabelSync
         }
         else
         {
-            var name = row.NewArtistName!;
-            if (string.IsNullOrWhiteSpace(name) || ArtistLabelText.RemoveEmail(name) != name)
-            {
-                throw new InvalidImportRequest("Invalid performer name.");
-            }
-            (artist, _) = await ResolveArtistAsync(new Decision { NewArtistName = name }, state);
+            (artist, _) = await ResolveArtistAsync(
+                new Decision { NewArtistName = row.NewArtistName },
+                state
+            );
         }
+
         if (artist == null)
         {
             throw new InvalidImportRequest(
