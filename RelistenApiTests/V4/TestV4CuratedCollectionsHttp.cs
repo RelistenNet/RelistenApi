@@ -93,6 +93,7 @@ public sealed partial class TestV4CatalogHttp
             "reconstruction",
             "old-and-in-the-way",
             "garcia-grisman",
+            "legion-of-mary",
             "jerry-garcia-acoustic-band",
             "merl-saunders-jerry-garcia",
         };
@@ -100,7 +101,7 @@ public sealed partial class TestV4CatalogHttp
         {
             await db.ExecuteAsync(
                 """
-                UPDATE artists SET slug=CASE id WHEN 910001 THEN 'legion-of-mary' WHEN 910002 THEN 'jgb'
+                UPDATE artists SET slug=CASE id WHEN 910001 THEN 'jerry-garcia-john-kahn' WHEN 910002 THEN 'jgb'
                     ELSE 'garcia-birthday-band' END WHERE id BETWEEN 910001 AND 910003;
                 UPDATE sources SET upstream_collections=ARRAY['taperssection'] WHERE id IN (910001,910003,910004);
                 """

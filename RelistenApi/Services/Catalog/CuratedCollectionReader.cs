@@ -47,6 +47,7 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
         "reconstruction",
         "old-and-in-the-way",
         "garcia-grisman",
+        "jerry-garcia-john-kahn",
         "jerry-garcia-acoustic-band",
         "merl-saunders-jerry-garcia",
         "jgb",
@@ -82,7 +83,7 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
             "jerry-garcia-family",
             "Jerry Garcia",
             "This collection covers Jerry Garcia’s work outside the Grateful Dead, including his solo shows, "
-                + "the Jerry Garcia Band and his collaborations with Merl Saunders and David Grisman. "
+                + "the Jerry Garcia Band and his collaborations with John Kahn, Merl Saunders and David Grisman. "
                 + "It also includes shows by Melvin Seals and JGB after Garcia’s death in 1995.",
             [],
             """
