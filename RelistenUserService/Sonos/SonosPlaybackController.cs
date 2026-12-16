@@ -304,7 +304,7 @@ public sealed partial class SonosPlaybackController(
             room.State,
             QueueOccurrence(item, index) with
             {
-                TrackId = item.Track.Id.ObjectId["TrackU:".Length..],
+                TrackId = item.ResolvedTrackId,
             },
             room.PositionMillis,
             room.ObservedAt,
@@ -409,5 +409,11 @@ public sealed partial class SonosPlaybackController(
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? PlaylistEntryId { get; init; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? StartMs { get; init; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? EndMs { get; init; }
     }
 }

@@ -733,6 +733,9 @@ public sealed class TestSonosDevelopment
     {
         public JsonElement Load { get; private set; }
         public int LoadCount { get; private set; }
+        public string? RedirectTo { get; set; }
+        public int? TrackDuration { get; set; } = 381;
+        public string Mp3Url { get; set; } = "https://archive.org/download/show/track.mp3";
         public int CreateCount { get; private set; }
         public int RefreshCount { get; private set; }
         public bool RejectFirstRefresh { get; set; }
@@ -973,8 +976,10 @@ public sealed class TestSonosDevelopment
                             references = ids.Select(id => new
                             {
                                 id,
-                                availability = id == UnavailableTrack ? "unavailable" : "available",
-                                target = new { kind = "track", id },
+                                availability = id == UnavailableTrack ? "unavailable"
+                                : RedirectTo is null ? "available"
+                                : "redirected",
+                                target = new { kind = "track", id = RedirectTo ?? id },
                             }),
                             entities = new
                             {
@@ -990,16 +995,18 @@ public sealed class TestSonosDevelopment
                                         },
                                     },
                                 },
-                                tracks = ids.Select(id => new
-                                {
-                                    id,
-                                    title = "Test recording",
-                                    artist_id = artistId,
-                                    show_id = showId,
-                                    source_id = sourceId,
-                                    duration = 381,
-                                    mp3_url = "https://archive.example/track.mp3",
-                                }),
+                                tracks = ids.Select(id => RedirectTo ?? id)
+                                    .Distinct()
+                                    .Select(id => new
+                                    {
+                                        id,
+                                        title = "Test recording",
+                                        artist_id = artistId,
+                                        show_id = showId,
+                                        source_id = sourceId,
+                                        duration = TrackDuration,
+                                        mp3_url = Mp3Url,
+                                    }),
                             },
                         }
                     ),

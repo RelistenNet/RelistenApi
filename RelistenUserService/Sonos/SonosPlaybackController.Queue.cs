@@ -37,14 +37,7 @@ public sealed partial class SonosPlaybackController
                 queueLength = items.Length,
                 refreshPending = queue.RefreshAfter.HasValue
                     && queue.RefreshedQueueVersion < queue.QueueVersion,
-                occurrences = items.Select(
-                    (item, index) =>
-                        QueueOccurrence(item, index) with
-                        {
-                            PlaylistId = item.PlaylistId,
-                            PlaylistEntryId = item.PlaylistEntryId,
-                        }
-                ),
+                occurrences = items.Select(QueueOccurrence),
             }
         );
     }
@@ -139,7 +132,7 @@ public sealed partial class SonosPlaybackController
                 null,
                 Problem(
                     statusCode: 422,
-                    title: "A Sonos occurrence changed recording, reused a removed ID, or is unavailable."
+                    title: "A Sonos occurrence changed recording or clip, reused a removed ID, or is unavailable."
                 )
             );
         }
@@ -346,10 +339,7 @@ public sealed partial class SonosPlaybackController
         if (
             request.Any(entry =>
                 retired.Contains(entry.OccurrenceId)
-                || (
-                    existing.TryGetValue(entry.OccurrenceId, out var item)
-                    && item.CatalogTrackId != entry.TrackId
-                )
+                || (existing.TryGetValue(entry.OccurrenceId, out var item) && !entry.Matches(item))
             )
         )
         {
@@ -359,19 +349,15 @@ public sealed partial class SonosPlaybackController
         var additions = request.Where(item => !existing.ContainsKey(item.OccurrenceId)).ToArray();
         if (additions.Length > 0)
         {
-            var resolved = await handoff.ResolveTracksAsync(
-                config.ServiceId,
-                additions.Select(item => item.TrackId).ToArray(),
-                ct
-            );
+            var resolved = await handoff.ResolveTracksAsync(config.ServiceId, additions, ct);
             if (resolved is null)
             {
                 return null;
             }
 
-            foreach (var (entry, item) in additions.Zip(resolved))
+            foreach (var item in resolved)
             {
-                existing.Add(entry.OccurrenceId, entry.Bind(item));
+                existing.Add(item.OccurrenceKey, item);
             }
         }
 
@@ -424,5 +410,11 @@ public sealed partial class SonosPlaybackController
             item.Track.Album?.Name,
             item.Track.ImageUrl,
             item.OccurrenceKey
-        );
+        )
+        {
+            PlaylistId = item.PlaylistId,
+            PlaylistEntryId = item.PlaylistEntryId,
+            StartMs = item.Clip?.StartMs,
+            EndMs = item.Clip?.EndMs,
+        };
 }

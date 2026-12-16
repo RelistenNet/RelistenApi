@@ -115,6 +115,115 @@ public sealed partial class TestMcpHttp
     }
 
     [Test]
+    public async Task Sonos_handoff_applies_each_cut_to_the_resolved_recording_before_loading()
+    {
+        const string nativeBase = AccountsOrigin + "/v1/integrations/sonos";
+        const string origin = "https://sonos.example.test";
+        const string requested = "track_4rc5e1za2bvsrnnr0edzzj8rfs";
+        var resolved = UuidTypeId.Format("track", Guid.NewGuid());
+        using var upstream = new TestSonosDevelopment.TestUpstream { RedirectTo = resolved };
+        await StartApp(mountCatalog: false, sonos: upstream);
+        var fields = AuthorizeFields(Native, NativeRedirect, ReadScopes + " account.manage");
+        using var code = await Authorize(fields, await SignIn(fields));
+        var login = await Exchange(Native, NativeRedirect, ReadCode(code));
+        await LinkSonos(nativeBase, origin, login.Access);
+
+        var handle = Guid.NewGuid();
+        async Task<HttpStatusCode> Start(decimal start = 60_000, int position = 30_000)
+        {
+            using var response = await SendJson(
+                HttpMethod.Post,
+                nativeBase + "/handoffs",
+                login.Access,
+                new
+                {
+                    request_id = handle,
+                    group_id = "office",
+                    start_index = 0,
+                    position_millis = position,
+                    occurrences = new object[]
+                    {
+                        new
+                        {
+                            occurrence_id = "solo",
+                            track_id = requested,
+                            start_ms = start,
+                            end_ms = 180_000,
+                        },
+                        new
+                        {
+                            occurrence_id = "intro",
+                            track_id = requested,
+                            end_ms = 5_000,
+                        },
+                        new
+                        {
+                            occurrence_id = "encore",
+                            track_id = requested,
+                            start_ms = 300_000,
+                        },
+                        new { occurrence_id = "full", track_id = requested },
+                    },
+                }
+            );
+            return response.StatusCode;
+        }
+
+        (await Start(position: 120_000)).Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await Start(start: 1.5m)).Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await Start(start: -1)).Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await Start(start: 175_001, position: 0)).Should().Be(HttpStatusCode.UnprocessableEntity);
+        upstream.TrackDuration = null;
+        (await Start()).Should().Be(HttpStatusCode.UnprocessableEntity);
+        upstream.TrackDuration = 381;
+        upstream.Mp3Url = "https://archive.org/download/show/track.flac";
+        (await Start()).Should().Be(HttpStatusCode.UnprocessableEntity);
+        upstream.LoadCount.Should().Be(0);
+
+        upstream.Mp3Url = "https://audio.relisten.net/archive.org/download/show/track%20one.mp3";
+        (await Start()).Should().Be(HttpStatusCode.OK);
+        (await Start()).Should().Be(HttpStatusCode.OK);
+        upstream.LoadCount.Should().Be(1);
+        upstream.Load.GetProperty("positionMillis").GetInt32().Should().Be(30_000);
+        var credential = upstream.Load.GetProperty("httpAuthorization").GetString()!;
+        using var window = await Get(
+            $"{origin}/sonos/cloud-queue/{handle}/v2.3/itemWindow",
+            credential
+        );
+        var tracks = (await Json(window))
+            .GetProperty("items")
+            .EnumerateArray()
+            .Select(item => item.GetProperty("track"))
+            .ToArray();
+        tracks
+            .Select(track => track.GetProperty("id").GetProperty("objectId").GetString())
+            .Should()
+            .Equal(
+                $"ClipV1:{resolved}:60000:180000",
+                $"ClipV1:{resolved}:0:5000",
+                $"ClipV1:{resolved}:300000:381000",
+                $"TrackU:{resolved}"
+            );
+        tracks[0].GetProperty("durationMillis").GetInt32().Should().Be(120_000);
+        tracks[0].GetProperty("contentType").GetString().Should().Be("audio/mpeg");
+
+        using var queue = await Get($"{nativeBase}/playback/{handle}/queue", login.Access);
+        var entries = (await Json(queue)).GetProperty("occurrences");
+        entries[0].GetProperty("track_id").GetString().Should().Be(requested);
+        entries[1].GetProperty("start_ms").GetInt32().Should().Be(0);
+        entries[2].GetProperty("end_ms").GetInt32().Should().Be(381_000);
+        entries[3].TryGetProperty("start_ms", out _).Should().BeFalse();
+        entries[3].TryGetProperty("end_ms", out _).Should().BeFalse();
+
+        using var playback = await Get($"{nativeBase}/playback/{handle}", login.Access);
+        var current = (await Json(playback)).GetProperty("current_occurrence");
+        current.GetProperty("track_id").GetString().Should().Be(resolved);
+        current.GetProperty("start_ms").GetInt32().Should().Be(60_000);
+        current.GetProperty("end_ms").GetInt32().Should().Be(180_000);
+        current.GetProperty("duration_millis").GetInt32().Should().Be(120_000);
+    }
+
+    [Test]
     public async Task Sonos_queue_edits_preserve_occurrences_and_Temporal_retries_refresh()
     {
         const string sonosOrigin = "https://sonos.example.test";
@@ -153,6 +262,8 @@ public sealed partial class TestMcpHttp
                     occurrence_id = key,
                     track_id = track,
                     playlist_id = key == "b" ? removedPlaylist : null,
+                    start_ms = key == "b" ? 60_000 : (int?)null,
+                    end_ms = key == "c" ? 400_000 : (int?)null,
                 }),
             }
         );
@@ -174,8 +285,21 @@ public sealed partial class TestMcpHttp
             {
                 occurrence_id = key,
                 track_id = track,
+                end_ms = key == "c" ? 381_000
+                : key == "d" ? 12_000
+                : (int?)null,
             }),
         };
+        using var changedCut = await SendJson(
+            HttpMethod.Put,
+            queueUrl,
+            login.Access,
+            edit with
+            {
+                occurrences = edit.occurrences.Select(entry => entry with { end_ms = null }),
+            }
+        );
+        changedCut.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         upstream.RoomItem = b;
         using var moved = await SendJson(HttpMethod.Put, queueUrl, login.Access, edit);
         moved.StatusCode.Should().Be(HttpStatusCode.Conflict);
@@ -231,6 +355,8 @@ public sealed partial class TestMcpHttp
             .Equal("a", "c", "d");
         items[0].GetProperty("item_id").GetString().Should().Be(a);
         items[1].GetProperty("item_id").GetString().Should().Be(c);
+        items[1].GetProperty("end_ms").GetInt32().Should().Be(381_000);
+        items[2].GetProperty("duration_millis").GetInt32().Should().Be(12_000);
         using var version = await Get(playerUrl + "/version", credential);
         (await Json(version)).GetProperty("queueVersion").GetString().Should().Be("2");
         using var deletedAnchor = await Get(
@@ -247,7 +373,7 @@ public sealed partial class TestMcpHttp
             credential,
             Guid.NewGuid(),
             b,
-            195_000
+            161_000
         );
         removedReport.StatusCode.Should().Be(HttpStatusCode.NoContent);
         (

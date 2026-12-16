@@ -2,7 +2,6 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Relisten.Identifiers;
 using RelistenUserService.Authentication;
 using RelistenUserService.Authentication.Authorization;
 using RelistenUserService.Persistence;
@@ -125,25 +124,15 @@ public sealed class SonosControlController(
             return NotFound();
         }
 
-        var trackIds = request.TrackIds;
-        if (request.Occurrences is { } occurrences)
-        {
-            if (trackIds is not null || !SonosHandoff.ValidOccurrences(occurrences))
-            {
-                return Problem(statusCode: 422, title: "Invalid Sonos occurrences.");
-            }
-
-            trackIds = occurrences.Select(entry => entry.TrackId).ToArray();
-        }
-
+        var entries = request.QueueEntries();
         if (
             request.RequestId == Guid.Empty
             || string.IsNullOrWhiteSpace(request.GroupId)
             || request.GroupId.Length > 128
-            || trackIds is not { Length: > 0 and <= SonosHandoff.MaximumQueueOccurrences }
-            || trackIds.Any(id => !TrackId.TryParse(id, out _))
+            || entries is null
+            || !SonosHandoff.ValidOccurrences(entries)
             || request.StartIndex < 0
-            || request.StartIndex >= trackIds.Length
+            || request.StartIndex >= entries.Length
             || request.PositionMillis < 0
         )
         {
@@ -173,14 +162,7 @@ public sealed class SonosControlController(
                 return Conflict(new { code = "sonos_reconnect_required" });
             }
 
-            var groups = await handoff.GroupsAsync(token.Token, ct);
-            var group = groups.SingleOrDefault(group => group.Id == request.GroupId);
-            if (group is null)
-            {
-                return NotFound();
-            }
-
-            var items = await handoff.ResolveTracksAsync(config.ServiceId, trackIds, ct);
+            var items = await handoff.ResolveTracksAsync(config.ServiceId, entries, ct);
             if (items is null)
             {
                 return Problem(statusCode: 422, title: "Every track must be streamable on Sonos.");
@@ -201,6 +183,13 @@ public sealed class SonosControlController(
                 );
             }
 
+            var groups = await handoff.GroupsAsync(token.Token, ct);
+            var group = groups.SingleOrDefault(group => group.Id == request.GroupId);
+            if (group is null)
+            {
+                return NotFound();
+            }
+
             var credential = SonosProtocol.NewSecret();
             var queue = new SonosQueue
             {
@@ -212,19 +201,7 @@ public sealed class SonosControlController(
                 HouseholdId = group.HouseholdId,
                 RequestHash = requestHash,
                 CredentialHash = SonosProtocol.Hash(credential),
-                ItemsJson = JsonSerializer.Serialize(
-                    items.Select(
-                        (item, index) =>
-                            request.Occurrences is { } entries
-                                ? entries[index].Bind(item)
-                                : item with
-                                {
-                                    OccurrenceId = item.Id,
-                                    SourceTrackId = trackIds[index],
-                                }
-                    ),
-                    SonosHandoff.QueueJson
-                ),
+                ItemsJson = JsonSerializer.Serialize(items, SonosHandoff.QueueJson),
                 // One listening day accommodates complete shows and multi-show queues.
                 ExpiresAt = clock.GetUtcNow().AddHours(24),
             };

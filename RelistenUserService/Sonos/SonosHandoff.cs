@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Relisten.Identifiers;
 using RelistenUserService.Identity.Entities;
 using RelistenUserService.Persistence;
+using RelistenUserService.Playlists;
 
 namespace RelistenUserService.Sonos;
 
@@ -16,7 +17,23 @@ public sealed record SonosHandoffRequest(
     int PositionMillis,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         SonosOccurrenceInput[]? Occurrences = null
-);
+)
+{
+    internal SonosOccurrenceInput[]? QueueEntries()
+    {
+        if (TrackIds is null)
+        {
+            return Occurrences;
+        }
+
+        if (Occurrences is not null || TrackIds.Length > SonosHandoff.MaximumQueueOccurrences)
+        {
+            return null;
+        }
+
+        return TrackIds.Select(SonosOccurrenceInput.FromTrackId).ToArray();
+    }
+}
 
 public sealed record SonosOccurrenceInput(
     string OccurrenceId,
@@ -24,22 +41,89 @@ public sealed record SonosOccurrenceInput(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         string? PlaylistId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        string? PlaylistEntryId = null
+        string? PlaylistEntryId = null,
+    // Omitted fields must not change the hash of a previous whole-track request.
+    [property:
+        JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull),
+        JsonNumberHandling(JsonNumberHandling.Strict)
+    ] int? StartMs = null,
+    [property:
+        JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull),
+        JsonNumberHandling(JsonNumberHandling.Strict)
+    ]
+        int? EndMs = null
 )
 {
-    internal QueueTrack Bind(QueueTrack item) =>
-        item with
+    // Legacy track_ids requests use the server-generated item ID for both identities.
+    internal string? LegacyItemId { get; private init; }
+
+    internal static SonosOccurrenceInput FromTrackId(string trackId)
+    {
+        var id = Guid.CreateVersion7().ToString();
+        return new(id, trackId) { LegacyItemId = id };
+    }
+
+    internal bool IsClip => StartMs.HasValue || EndMs.HasValue;
+
+    internal bool Matches(QueueTrack item)
+    {
+        if (TrackId != item.CatalogTrackId)
         {
-            OccurrenceId = OccurrenceId,
-            SourceTrackId = TrackId,
-            PlaylistId = PlaylistId,
-            PlaylistEntryId = PlaylistEntryId,
+            return false;
+        }
+
+        return item.Clip is { } clip
+            ? IsClip && clip == Normalize(clip.RecordingDurationMs)
+            : !IsClip;
+    }
+
+    // Keep the original duration so reordering an open-ended cut never needs a catalog read.
+    internal SonosClip Normalize(int durationMs) =>
+        new(StartMs ?? 0, Math.Min(EndMs ?? durationMs, durationMs), durationMs);
+}
+
+internal sealed record SonosClip(int StartMs, int EndMs, int RecordingDurationMs)
+{
+    internal bool Valid =>
+        StartMs >= 0 && EndMs - (long)StartMs >= PlaylistValidation.MinimumRangeMs;
+
+    // Match relisten-sonos/src/smapi/clip.ts. Full recordings can use other providers.
+    internal static bool Supports(string? url)
+    {
+        if (
+            !Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            || uri.Scheme is not ("https" or "http")
+            || !uri.IsDefaultPort
+            || uri.Query.Length != 0
+            || uri.Fragment.Length != 0
+            || url.Contains("%2e", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return false;
+        }
+
+        var path = uri.Host switch
+        {
+            "audio.relisten.net" or "audio-bare.relisten.net" => uri.AbsolutePath,
+            "archive.org" or "phish.in" => $"/{uri.Host}{uri.AbsolutePath}",
+            _ => "",
         };
+        return (
+                path.StartsWith("/archive.org/download/", StringComparison.Ordinal)
+                || path.StartsWith("/phish.in/", StringComparison.Ordinal)
+                || path.StartsWith("/trey/", StringComparison.Ordinal)
+                || path.StartsWith("/jgb/", StringComparison.Ordinal)
+            )
+            && path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)
+            && !path.Contains("//")
+            && !path.Contains("%2f", StringComparison.OrdinalIgnoreCase)
+            && !path.Contains("%5c", StringComparison.OrdinalIgnoreCase);
+    }
 }
 
 // Id is Sonos's item ID for this queue occurrence. OccurrenceId identifies the
 // same entry to mobile across edits. Keep the requested SourceTrackId alongside
-// the resolved TrackU ID in Track.Id so catalog redirects don't change edit identity.
+// the resolved recording in Track.Id so catalog redirects don't change edit identity.
 internal sealed record QueueTrack(
     string Id,
     QueueTrackMetadata Track,
@@ -48,7 +132,8 @@ internal sealed record QueueTrack(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         string? PlaylistId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        string? PlaylistEntryId = null
+        string? PlaylistEntryId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SonosClip? Clip = null
 )
 {
     // Queues stored before edits used the Sonos ID and the resolved recording ID.
@@ -59,7 +144,7 @@ internal sealed record QueueTrack(
     public string CatalogTrackId => SourceTrackId ?? ResolvedTrackId;
 
     [JsonIgnore]
-    public string ResolvedTrackId => Track.Id.ObjectId["TrackU:".Length..];
+    public string ResolvedTrackId => Track.Id.RecordingId;
 }
 
 internal sealed record RemovedQueueTrack(QueueTrack Item, string? AfterItemId);
@@ -78,7 +163,20 @@ internal sealed record QueueTrackMetadata(
 
 internal sealed record QueueDisplayName(string Name);
 
-internal sealed record MusicObjectId(string ServiceId, string ObjectId);
+internal sealed record MusicObjectId(string ServiceId, string ObjectId)
+{
+    // Both SMAPI object formats put the resolved catalog ID in the second field.
+    [JsonIgnore]
+    public string RecordingId => ObjectId.Split(':', 3)[1];
+
+    internal static MusicObjectId ForTrack(string serviceId, string trackId, SonosClip? clip) =>
+        new(
+            serviceId,
+            clip is null
+                ? $"TrackU:{trackId}"
+                : FormattableString.Invariant($"ClipV1:{trackId}:{clip.StartMs}:{clip.EndMs}")
+        );
+}
 
 internal sealed record SonosGroup(string HouseholdId, string Id, string Name);
 
@@ -254,21 +352,34 @@ public sealed class SonosHandoff(
 
     internal async Task<QueueTrack[]?> ResolveTracksAsync(
         string serviceId,
-        string[] trackIds,
+        SonosOccurrenceInput[] entries,
         CancellationToken ct
     )
     {
         var catalog = clients.CreateClient("SonosCatalog");
-        var playable = await ResolvePlayableTracksAsync(catalog, trackIds, ct);
+        var playable = await ResolvePlayableTracksAsync(
+            catalog,
+            entries.Select(entry => entry.TrackId).ToArray(),
+            ct
+        );
         if (playable is null)
         {
             return null;
         }
 
         var artists = await ResolveArtistNamesAsync(catalog, playable.ByRequestedId.Values, ct);
+        var items = new QueueTrack[entries.Length];
+        for (var index = 0; index < entries.Length; index++)
+        {
+            if (CreateQueueTrack(serviceId, entries[index], playable, artists) is not { } item)
+            {
+                return null;
+            }
 
-        // Rebuild from the original order so repeated recordings get distinct Sonos item IDs.
-        return trackIds.Select(id => CreateQueueTrack(serviceId, id, playable, artists)).ToArray();
+            items[index] = item;
+        }
+
+        return items;
     }
 
     private static async Task<PlayableTracks?> ResolvePlayableTracksAsync(
@@ -322,14 +433,32 @@ public sealed class SonosHandoff(
         return new PlayableTracks(resolved, shows, sources);
     }
 
-    private static QueueTrack CreateQueueTrack(
+    private static QueueTrack? CreateQueueTrack(
         string serviceId,
-        string requestedId,
+        SonosOccurrenceInput entry,
         PlayableTracks playable,
         Dictionary<string, string> artists
     )
     {
-        var track = playable.ByRequestedId[requestedId];
+        var track = playable.ByRequestedId[entry.TrackId];
+        int? durationMs = track.Duration is >= 0 and <= int.MaxValue / 1000
+            ? track.Duration * 1000
+            : null;
+        SonosClip? clip = null;
+        if (entry.IsClip)
+        {
+            if (durationMs is not int duration || !SonosClip.Supports(track.Mp3Url))
+            {
+                return null;
+            }
+
+            clip = entry.Normalize(duration);
+            if (!clip.Valid)
+            {
+                return null;
+            }
+        }
+
         var show = track.ShowId is { } showKey ? playable.Shows.GetValueOrDefault(showKey) : null;
         var source = track.SourceId is { } sourceKey
             ? playable.Sources.GetValueOrDefault(sourceKey)
@@ -345,18 +474,23 @@ public sealed class SonosHandoff(
             : null;
 
         return new QueueTrack(
-            Guid.CreateVersion7().ToString(),
+            entry.LegacyItemId ?? Guid.CreateVersion7().ToString(),
             new QueueTrackMetadata(
-                new MusicObjectId(serviceId, $"TrackU:{track.Id}"),
+                MusicObjectId.ForTrack(serviceId, track.Id, clip),
                 track.Title,
-                track.Duration is >= 0 and <= int.MaxValue / 1000 ? track.Duration * 1000 : null,
+                clip is null ? durationMs : clip.EndMs - clip.StartMs,
                 "audio/mpeg",
                 DisplayName(
                     track.ArtistId is { } artistKey ? artists.GetValueOrDefault(artistKey) : null
                 ),
                 DisplayName(album),
                 imageUrl
-            )
+            ),
+            entry.OccurrenceId,
+            entry.TrackId,
+            entry.PlaylistId,
+            entry.PlaylistEntryId,
+            clip
         );
     }
 
