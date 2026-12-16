@@ -49,6 +49,17 @@ public static class AccountApiBehavior
                 ),
                 _ => (StatusCodes.Status400BadRequest, AccountErrorCodes.InvalidRequest),
             };
+            if (
+                context.HttpContext.Request.Path.StartsWithSegments("/v1/integrations/sonos")
+                && (
+                    HasErrorFor(context.ModelState.Keys, "start_ms", "StartMs")
+                    || HasErrorFor(context.ModelState.Keys, "end_ms", "EndMs")
+                )
+            )
+            {
+                status = StatusCodes.Status422UnprocessableEntity;
+            }
+
             var problem = new ValidationProblemDetails(context.ModelState)
             {
                 Status = status,
