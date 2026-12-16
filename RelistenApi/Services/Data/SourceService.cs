@@ -286,17 +286,6 @@ namespace Relisten.Data
             string providerName
         ) => ReadArtistSources(artist, readOnly: false, providerName);
 
-        public Task<IEnumerable<string>> IdentifiersUnderOtherArtists(
-            int artistId,
-            string[] identifiers
-        ) =>
-            db.WithWriteConnection(connection =>
-                connection.QueryAsync<string>(
-                    "SELECT DISTINCT upstream_identifier FROM sources WHERE upstream_identifier = ANY(@identifiers) AND artist_id <> @artistId",
-                    new { artistId, identifiers }
-                )
-            );
-
         private Task<IEnumerable<Source>> ReadArtistSources(
             Artist artist,
             bool readOnly,

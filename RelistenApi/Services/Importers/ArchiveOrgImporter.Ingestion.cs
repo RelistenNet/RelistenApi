@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Threading.Tasks;
 using Dapper;
@@ -21,9 +22,9 @@ public partial class ArchiveOrgImporter
     {
         var search = new ArchiveOrgSearchClient(http);
         var intake = IsIntake(context);
-        var labels = intake ? await ReadIntakeLabelsAsync(context.Artist.id) : [];
+        var creators = intake ? await ReadCreatorsAsync(context.Artist.id) : [];
         var assignments = await AssignedIdentifiers(context.Artist.uuid);
-        if (intake && labels.Length == 0 && assignments.Length == 0)
+        if (intake && creators.Length == 0 && assignments.Length == 0)
         {
             return new([], [], SkipDeletionCheck: true);
         }
@@ -32,12 +33,8 @@ public partial class ArchiveOrgImporter
         var native = intake
             ? []
             : await search.FetchAllAsync(context.Source.upstream_identifier, year);
-        var creators = labels
-            .SelectMany(label => label.Creators)
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
         var extra = await search.FetchByCreatorsAsync(creators, year, assignments);
-        var eligible = await FilterIntakeListingAsync(context.Artist.id, labels, extra);
+        var eligible = await FilterIntakeListingAsync(context.Artist.id, extra);
         var nativeIds = native.Select(d => d.identifier).ToHashSet(StringComparer.Ordinal);
         var docs = native.Concat(eligible.Where(d => !nativeIds.Contains(d.identifier))).ToArray();
 
@@ -321,8 +318,7 @@ public partial class ArchiveOrgImporter
 
         if (intake)
         {
-            var labels = IsIntake(context) ? await ReadIntakeLabelsAsync(context.Artist.id) : [];
-            var eligible = await FilterIntakeListingAsync(context.Artist.id, labels, [document]);
+            var eligible = await FilterIntakeListingAsync(context.Artist.id, [document]);
             if (eligible.Count == 0)
             {
                 throw new ApplicationFailureException(
@@ -346,11 +342,11 @@ public partial class ArchiveOrgImporter
             ? _sourceService.AllForArtistWithLinkFromPrimary(context.Artist, "archive.org")
             : _sourceService.AllForArtistFromPrimary(context.Artist);
 
-    private Task<IntakeLabel[]> ReadIntakeLabelsAsync(int artistId) =>
+    private Task<string[]> ReadCreatorsAsync(int artistId) =>
         db.WithWriteConnection(async connection =>
             (
-                await connection.QueryAsync<IntakeLabel>(
-                    "SELECT normalized_label AS label, creators FROM intake_labels WHERE artist_id = @artistId",
+                await connection.QueryAsync<string>(
+                    "SELECT DISTINCT unnest(creators) FROM intake_labels WHERE artist_id = @artistId",
                     new { artistId }
                 )
             ).ToArray()
@@ -366,52 +362,8 @@ public partial class ArchiveOrgImporter
             ).ToArray()
         );
 
-    // A row lock alone cannot protect an absent exception. Assignment writers take
-    // the same transaction lock before replacing a credit for this identifier.
-    private Task<bool> LockApprovedCreditAsync(int artistId, SearchDoc doc, bool intake) =>
-        db.WithWriteConnection(async connection =>
-        {
-            var key = new
-            {
-                artistId,
-                id = doc.identifier,
-                intake,
-                intakeMapping = ArchiveItemScrapeClient.TapersSection,
-                label = ArtistLabel.Normalize(doc.creator ?? []),
-            };
-            await connection.ExecuteAsync(
-                "SELECT pg_advisory_xact_lock(hashtextextended(@id, 4821))",
-                key
-            );
-            return await connection.QuerySingleAsync<bool>(
-                """
-                WITH credit AS (
-                    SELECT a.id FROM norm.archive_item_decisions d JOIN artists a ON a.uuid=d.artist_uuid
-                    WHERE d.archive_identifier=@id AND d.ended_at IS NULL
-                )
-                SELECT coalesce(
-                    (SELECT id=@artistId FROM credit),
-                    NOT @intake OR EXISTS(
-                        SELECT FROM intake_labels WHERE artist_id=@artistId AND normalized_label=@label FOR SHARE
-                    )
-                ) AND NOT EXISTS (
-                    -- Native collections can share a recording. Only intake or an explicit
-                    -- credit requires a single owner across collections.
-                    SELECT FROM sources s
-                    WHERE s.upstream_identifier=@id AND s.artist_id<>@artistId
-                      AND (@intake OR EXISTS(SELECT FROM credit) OR EXISTS(
-                          SELECT FROM artists_upstream_sources m WHERE m.artist_id=s.artist_id
-                          AND m.upstream_source_id=1 AND m.upstream_identifier=@intakeMapping
-                      ))
-                )
-                """,
-                key
-            );
-        });
-
     private async Task<IList<SearchDoc>> FilterIntakeListingAsync(
         int artistId,
-        IntakeLabel[] labels,
         IList<SearchDoc> docs
     )
     {
@@ -419,47 +371,84 @@ public partial class ArchiveOrgImporter
         {
             return [];
         }
-        var ids = docs.Select(d => d.identifier).ToArray();
-        var decisions = await db.WithWriteConnection(async connection =>
-            (
-                await connection.QueryAsync<(string Id, int Artist)>(
-                    """
-                    SELECT d.archive_identifier, a.id FROM norm.archive_item_decisions d
-                    JOIN artists a ON a.uuid=d.artist_uuid
-                    WHERE d.ended_at IS NULL AND d.archive_identifier=ANY(@ids)
-                    """,
-                    new { ids }
-                )
-            ).ToDictionary(x => x.Id, x => x.Artist)
+
+        var approved = await db.WithWriteConnection(connection =>
+            ApprovedRecordingIdsAsync(connection, artistId, docs, intake: true)
         );
-        var approved = labels.Select(l => l.Label).ToHashSet(StringComparer.Ordinal);
-        var matching = docs.Where(doc =>
-                decisions.TryGetValue(doc.identifier, out var owner)
-                    ? owner == artistId
-                    : approved.Contains(ArtistLabel.Normalize(doc.creator ?? []))
-            )
-            .ToArray();
-        var alreadyOwned = (
-            await _sourceService.IdentifiersUnderOtherArtists(
-                artistId,
-                matching.Select(doc => doc.identifier).ToArray()
-            )
-        ).ToHashSet(StringComparer.Ordinal);
-        foreach (var id in alreadyOwned)
-        {
-            log.LogWarning(
-                "Archive recording {Identifier} already belongs to another artist; skipping for {ArtistId}",
-                id,
-                artistId
-            );
-        }
-        return matching.Where(doc => !alreadyOwned.Contains(doc.identifier)).ToArray();
+        return docs.Where(doc => approved.Contains(doc.identifier)).ToArray();
     }
 
-    private sealed class IntakeLabel
+    private Task<bool> LockApprovedCreditAsync(int artistId, SearchDoc doc, bool intake) =>
+        db.WithWriteConnection(async connection =>
+        {
+            // Lock separately so the next statement sees any credit committed while
+            // we waited. A row lock alone cannot protect a missing item decision.
+            await connection.ExecuteAsync(
+                "SELECT pg_advisory_xact_lock(hashtextextended(@id, 4821))",
+                new { id = doc.identifier }
+            );
+            var approved = await ApprovedRecordingIdsAsync(connection, artistId, [doc], intake);
+            return approved.Contains(doc.identifier);
+        });
+
+    // Discovery checks a batch. At write time the same query runs under the item
+    // lock, and FOR SHARE keeps an approved label valid until the write commits.
+    private async Task<HashSet<string>> ApprovedRecordingIdsAsync(
+        IDbConnection connection,
+        int artistId,
+        IList<SearchDoc> docs,
+        bool intake
+    )
     {
-        public string Label { get; init; } = null!;
-        public string[] Creators { get; init; } = [];
+        var rows = await connection.QueryAsync<(string Identifier, bool OwnedElsewhere)>(
+            """
+            SELECT item.id, EXISTS (
+                -- Native collections may share recordings unless a reviewed
+                -- credit or a shared-collection artist requires a single owner.
+                SELECT FROM sources s
+                WHERE s.upstream_identifier=item.id AND s.artist_id<>@artistId
+                  AND (@intake OR credit.uuid IS NOT NULL OR EXISTS (
+                    SELECT FROM artists_upstream_sources m WHERE m.artist_id=s.artist_id
+                      AND m.upstream_source_id=1 AND m.upstream_identifier=@intakeMapping
+                  ))
+            )
+            FROM unnest(@ids, @labels) AS item(id, label)
+            LEFT JOIN norm.archive_item_decisions credit
+              ON credit.archive_identifier=item.id AND credit.ended_at IS NULL
+            WHERE CASE WHEN credit.uuid IS NOT NULL
+                THEN credit.artist_uuid = (SELECT uuid FROM artists WHERE id=@artistId)
+                ELSE NOT @intake OR EXISTS (
+                    SELECT FROM intake_labels
+                    WHERE artist_id=@artistId AND normalized_label=item.label FOR SHARE
+                )
+            END
+            """,
+            new
+            {
+                artistId,
+                intake,
+                intakeMapping = ArchiveItemScrapeClient.TapersSection,
+                ids = docs.Select(d => d.identifier).ToArray(),
+                labels = docs.Select(d => ArtistLabel.Normalize(d.creator ?? [])).ToArray(),
+            }
+        );
+
+        var approved = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (id, ownedElsewhere) in rows)
+        {
+            if (ownedElsewhere)
+            {
+                log.LogWarning(
+                    "Archive recording {Identifier} already belongs to another artist; skipping for {ArtistId}",
+                    id,
+                    artistId
+                );
+                continue;
+            }
+            approved.Add(id);
+        }
+
+        return approved;
     }
 }
 
