@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Relisten.Search;
 
@@ -24,6 +25,8 @@ public sealed record SearchReadings(
 
 public sealed record SearchAvailability(string Catalog, string Playlists);
 
+public sealed record SearchCollection(string Id, string Name, int ShowCount, int ArtistCount);
+
 public record SearchPage(
     string Q,
     string? RequestId,
@@ -35,6 +38,13 @@ public record SearchPage(
     string[] MoreScopes
 )
 {
+    /// <summary>
+    /// Collection links for All. Older clients can ignore these without encountering
+    /// an unknown result kind in the ranked catalog and playlist rows.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SearchCollection[]? Collections { get; init; }
+
     /// <summary>Minimum totals for tabs whose complete result count was unavailable.</summary>
     public IReadOnlyDictionary<string, int> CountLowerBounds { get; init; } =
         new Dictionary<string, int>();
@@ -74,6 +84,7 @@ public sealed record SearchResponse : SearchPage
         )
         {
             CountLowerBounds = page.CountLowerBounds,
+            Collections = page.Collections,
         };
 }
 

@@ -142,6 +142,7 @@ public sealed class TestSearchUnavailableHttp
             )
         );
         var builder = WebApplication.CreateSlimBuilder();
+        builder.Services.AddSingleton(new Relisten.Catalog.CuratedCollectionReader(null!, null!));
         var typesense = new TypesenseClient(typesenseHttp);
         if (aliasProbe != null)
         {

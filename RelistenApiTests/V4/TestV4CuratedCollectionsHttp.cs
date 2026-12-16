@@ -31,6 +31,13 @@ public sealed partial class TestV4CatalogHttp
                 .Single(x => x!["slug"]!.ToString() == "aadam-jacobs")!;
             var path = $"{CollectionsPath}/{entry["id"]}";
             entry["show_count"]!.GetValue<int>().Should().Be(1);
+
+            var matches = (await GetJson("/api/v4/search?q=JACOBS&typing=true"))["collections"]!;
+            matches.AsArray().Single()!["id"]!.ToString().Should().Be(entry["id"]!.ToString());
+            (await GetJson("/api/v4/search?q=jacobs&mode=add_tracks"))["collections"]
+                .Should()
+                .BeNull();
+
             var year = path + "/years/1995";
             var show = (await GetJson(year)).AsArray().Single()!;
             show["id"]!.ToString().Should().Be(ShowId(4));
@@ -51,6 +58,7 @@ public sealed partial class TestV4CatalogHttp
                 """
             );
             (await http.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await GetJson("/api/v4/search?q=jacobs"))["collections"].Should().BeNull();
             var ordinary = await GetJson(ShowPath(4));
             ordinary["sources"]!
                 .AsArray()
@@ -112,10 +120,21 @@ public sealed partial class TestV4CatalogHttp
                 .AsArray()
                 .Single(x => x!["slug"]!.ToString() == "jerry-garcia-family")!;
             var path = $"{CollectionsPath}/{entry["id"]}";
+
+            var matches = (await GetJson("/api/v4/search?q=jerry%20garcia%20collection"))[
+                "collections"
+            ]!;
+            matches.AsArray().Single()!["id"]!.ToString().Should().Be(entry["id"]!.ToString());
+            (await GetJson("/api/v4/search?q=co"))["collections"].Should().BeNull();
+
             var year = path + "/years/1995";
             var shows = (await GetJson(year)).AsArray();
             shows.Select(x => x!["id"]!.ToString()).Should().Equal(ShowId(1), ShowId(2));
             var artist = shows[1]!["artist_id"];
+            (await GetJson($"/api/v4/search?q=garcia&artist_id={artist}"))["collections"]
+                .Should()
+                .BeNull();
+
             var filtered = (await GetJson($"{year}?performer={artist}&sort=popularity")).AsArray();
             filtered.Single()!["id"]!.ToString().Should().Be(ShowId(2));
             (await http.GetAsync(year + "?performer=bad"))

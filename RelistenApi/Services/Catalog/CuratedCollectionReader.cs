@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Dapper;
 using Relisten.Identifiers;
+using Relisten.Search;
 
 namespace Relisten.Catalog;
 
@@ -111,19 +112,62 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
         ).ToArray();
     }
 
-    public async Task<CuratedCollectionSummary[]> List(CancellationToken token, Guid? id = null)
+    public Task<CuratedCollectionSummary[]> List(CancellationToken token, Guid? id = null) =>
+        Summaries(Collections.Where(c => id == null || c.Id == id), token);
+
+    internal async Task<SearchCollection[]> Search(string text, CancellationToken token)
+    {
+        // Match the two names before opening a database connection. A collection
+        // must have the same playable shows here as it does in browse.
+        var query = SearchText.Fold(text);
+        if (query.Length < 2)
+        {
+            return [];
+        }
+
+        var matches = Collections.Where(c => MatchesName(c.Name, query)).ToArray();
+        if (matches.Length == 0)
+        {
+            return [];
+        }
+
+        var summaries = await Summaries(matches, token);
+        return summaries
+            .Select(c => new SearchCollection(c.Id.ToString(), c.Name, c.ShowCount, c.ArtistCount))
+            .ToArray();
+    }
+
+    private static bool MatchesName(string name, string query)
+    {
+        // “Collection” alone lists both, but typing “co” should not promote every collection.
+        if (query is "collection" or "collections")
+        {
+            return true;
+        }
+
+        var folded = SearchText.Fold(name);
+        return (folded + " collection").StartsWith(query, StringComparison.Ordinal)
+            || folded.Contains(" " + query, StringComparison.Ordinal);
+    }
+
+    private async Task<CuratedCollectionSummary[]> Summaries(
+        IEnumerable<Definition> definitions,
+        CancellationToken token
+    )
     {
         await using var session = await CatalogReadSession.Open(db, token);
         List<CuratedCollectionSummary> summaries = [];
-        foreach (var collection in Collections)
+        foreach (var collection in definitions)
         {
-            if (id != null && collection.Id != id)
-            {
-                continue;
-            }
-
-            var shows = await Members(session, collection, token);
-            if (shows.Length != 0)
+            var sql = $"""
+                SELECT count(*)::int AS shows, count(DISTINCT s.artist_id)::int AS artists
+                FROM ({collection.MembershipSql}) members
+                JOIN shows s ON s.id=members.show_id
+                """;
+            var (shows, artists) = await session.Connection.QuerySingleAsync<(int, int)>(
+                session.Command(sql, new { artists = GarciaArtists }, token)
+            );
+            if (shows != 0)
             {
                 summaries.Add(
                     new(
@@ -132,8 +176,8 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
                         collection.Name,
                         collection.Description,
                         collection.Links,
-                        shows.Length,
-                        shows.DistinctBy(m => m.ArtistId).Count()
+                        shows,
+                        artists
                     )
                 );
             }

@@ -104,6 +104,7 @@ internal sealed class MergedSearch(
         )
         {
             CountLowerBounds = lowerBounds,
+            Collections = body?.Page.Collections,
         };
     }
 
