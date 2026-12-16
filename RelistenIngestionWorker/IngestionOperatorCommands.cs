@@ -67,7 +67,7 @@ internal sealed class IngestionOperatorCommands(
             var result = await intake.AssignAsync(rows, moderator, CancellationToken.None);
             var summary =
                 $"Changed {result.DecisionsChanged} Archive credit decisions. "
-                + $"{result.ReadyToImport} ready to import, {result.AlreadyImported} already under the requested artist, "
+                + $"{result.NotImported} absent from the catalog, {result.AlreadyImported} already under the requested artist, "
                 + $"{result.RequiresMove.Length} require a separate move.";
             if (result.RequiresMove.Length == 0)
             {

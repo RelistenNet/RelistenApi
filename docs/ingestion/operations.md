@@ -170,12 +170,14 @@ moderator-owned review items. All proposals wait for moderator review.
 **Assign one recording when the creator label covers several acts.** These
 commands write a moderator decision directly to the selected database. Use
 `--artist=<slug>` for an existing performer or `--new-artist="Name"` for a new
-one. The command saves the decisions and reports how many recordings are ready
-to import or already under the requested artist. Refresh the artist to import
-new recordings. If the command lists an ID under another artist, the decision
-is saved but the recording stays put. Review those IDs separately before moving
-them because a change of artist changes public IDs. Rerunning the command
-reports outstanding moves even when no decisions changed.
+one. The command saves the decisions and reports how many recordings are missing
+from the catalog or already under the requested artist. Refresh the artist to
+import available recordings with playable tracks.
+
+If a recording exists only under another artist, the decision is saved but
+the recording stays put. Review those IDs separately before moving them
+because a change of artist changes public IDs. Rerunning the command reports
+outstanding moves even when no decisions changed.
 
 ```sh
 dotnet run --project RelistenIngestionWorker -- --assign-archive-item=ARCHIVE_ID --artist=SLUG --as=REVIEWER --reason="Billed performer"

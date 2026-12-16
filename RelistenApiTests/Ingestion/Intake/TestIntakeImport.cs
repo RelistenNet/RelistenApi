@@ -350,12 +350,15 @@ public partial class TestIngestionPersistence
         };
         var first = await sync.AssignAsync(batch, "reviewer", default);
         first.DecisionsChanged.Should().Be(2);
-        first.ReadyToImport.Should().Be(1);
+        first.NotImported.Should().Be(1);
         first.AlreadyImported.Should().Be(1);
         first.RequiresMove.Should().Equal(TestTape("native"));
 
+        // A historical copy elsewhere does not require moving a tape already here.
+        await AddBareSource(TestTape("owned"), otherArtist: true);
         var repeat = await sync.AssignAsync(batch, "reviewer", default);
         repeat.DecisionsChanged.Should().Be(0);
+        repeat.AlreadyImported.Should().Be(1);
         repeat.RequiresMove.Should().Equal(TestTape("native"));
         (await IntakeSourceKeys()).Should().BeEquivalentTo(TestTape("owned"), TestTape("native"));
     }

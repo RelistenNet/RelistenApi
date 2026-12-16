@@ -11,7 +11,7 @@ namespace Relisten.Ingestion.Intake;
 
 public sealed record AssignmentResult(
     int DecisionsChanged,
-    int ReadyToImport,
+    int NotImported,
     int AlreadyImported,
     string[] RequiresMove
 );
@@ -227,16 +227,18 @@ public sealed partial class IntakeLabelSync
                 new { run }
             );
 
-            var ready = credits.Count(c => !owners.Contains(c.Identifier));
+            var absent = credits.Count(c => !owners.Contains(c.Identifier));
             var moves = credits
-                .Where(c => owners[c.Identifier].Any(owner => owner != c.Artist))
+                .Where(c =>
+                    owners.Contains(c.Identifier) && !owners[c.Identifier].Contains(c.Artist)
+                )
                 .Select(c => c.Identifier)
                 .Order(StringComparer.Ordinal)
                 .ToArray();
             return new AssignmentResult(
                 changed,
-                ready,
-                credits.Count - ready - moves.Length,
+                absent,
+                credits.Count - absent - moves.Length,
                 moves
             );
         });
