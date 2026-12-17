@@ -111,7 +111,7 @@ internal sealed partial class CatalogSearchProjection
             .Values.GroupBy(show => show.Artist.Row.Id)
             .ToDictionary(group => group.Key, group => group.Count());
         _venueArtists = _shows
-            .Values.GroupBy(show => (string)show.Fields["venue_id"])
+            .Values.GroupBy(show => show.Venue.Id)
             .ToDictionary(
                 group => group.Key,
                 group => group.Select(show => show.Artist.Row.Slug).ToList()
@@ -206,7 +206,7 @@ internal sealed partial class CatalogSearchProjection
             var recording = _recordings[row.SourceId];
             show.Reviews.Add(Fold(text));
 
-            yield return new Document(show.Fields)
+            yield return new ShowFields(show)
             {
                 ["id"] = UuidTypeId.Format("review", row.Uuid),
                 ["kind"] = "review",
@@ -290,7 +290,7 @@ internal sealed partial class CatalogSearchProjection
         source.ImportedVenue = source.venue_id is long venueId
             ? venues.GetValueOrDefault(venueId)
             : null;
-        var document = new Document(_shows[recording.Row.ShowId].Fields)
+        var document = new ShowFields(_shows[recording.Row.ShowId])
         {
             ["id"] = recording.Id,
             ["kind"] = "recording",
@@ -391,12 +391,12 @@ internal sealed partial class CatalogSearchProjection
     private static Document ShowDocument(ShowContext show)
     {
         var date = show.Row.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        return new Document(show.Fields)
+        return new ShowFields(show)
         {
-            ["id"] = show.Fields["show_id"],
+            ["id"] = show.Id,
             ["kind"] = "show",
-            ["label"] = $"{show.Artist.Row.Name} · {date} · {show.Fields["venue_label"]}",
-            ["name"] = Fold((string)show.Fields["venue_label"]),
+            ["label"] = $"{show.Artist.Row.Name} · {date} · {show.Venue.Label}",
+            ["name"] = Fold(show.Venue.Label),
             ["aliases"] = Fold(date),
             ["track_plays"] = show.Plays,
             ["ranking_signal"] = show.Plays,
@@ -641,27 +641,32 @@ internal sealed partial class CatalogSearchProjection
         var tour = show.TourId is long tourId ? _tours.GetValueOrDefault(tourId)?.Name ?? "" : "";
         var run = SearchableRun(show, artist.Row.Slug, venue.Label, tour);
 
-        return new ShowContext(
-            show,
-            artist,
-            new Document
-            {
-                ["show_id"] = UuidTypeId.Format("show", show.Uuid),
-                ["artist_slug"] = artist.Row.Slug,
-                ["artist"] = artist.SearchName,
-                ["artist_label"] = artist.Row.Name,
-                ["date"] = show.Date.Year * 10_000 + show.Date.Month * 100 + show.Date.Day,
-                ["day_key"] = show.Date.Month * 100 + show.Date.Day,
-                ["run"] = run,
-                ["tour_label"] = tour,
-                ["place"] = venue.Place,
-                ["country"] = venue.Country,
-                ["venue_label"] = venue.Label,
-                ["city_label"] = venue.City,
-                ["location_label"] = venue.LocationLabel,
-                ["venue_id"] = venue.Id,
-            }
-        );
+        return new ShowContext(show, artist, venue, tour, run);
+    }
+
+    // Keep typed show facts in memory. Only the current batch needs dictionaries
+    // containing a copy of those fields for each search result.
+    private sealed class ShowFields : Dictionary<string, object>
+    {
+        public ShowFields(ShowContext show)
+            : base(32)
+        {
+            var date = show.Row.Date;
+            this["show_id"] = show.Id;
+            this["artist_slug"] = show.Artist.Row.Slug;
+            this["artist"] = show.Artist.SearchName;
+            this["artist_label"] = show.Artist.Row.Name;
+            this["date"] = date.Year * 10_000 + date.Month * 100 + date.Day;
+            this["day_key"] = date.Month * 100 + date.Day;
+            this["run"] = show.Run;
+            this["tour_label"] = show.Tour;
+            this["place"] = show.Venue.Place;
+            this["country"] = show.Venue.Country;
+            this["venue_label"] = show.Venue.Label;
+            this["city_label"] = show.Venue.City;
+            this["location_label"] = show.Venue.LocationLabel;
+            this["venue_id"] = show.Venue.Id;
+        }
     }
 
     private ShowVenue ResolveShowVenue(SearchProjectionRows.Show show)
@@ -873,12 +878,17 @@ internal sealed partial class CatalogSearchProjection
     private sealed class ShowContext(
         SearchProjectionRows.Show row,
         ArtistContext artist,
-        Document fields
+        ShowVenue venue,
+        string tour,
+        string run
     )
     {
         public SearchProjectionRows.Show Row { get; } = row;
         public ArtistContext Artist { get; } = artist;
-        public Document Fields { get; } = fields;
+        public string Id { get; } = UuidTypeId.Format("show", row.Uuid);
+        public ShowVenue Venue { get; } = venue;
+        public string Tour { get; } = tour;
+        public string Run { get; } = run;
         public List<string> Reviews { get; } = [];
         public long Plays { get; set; }
     }

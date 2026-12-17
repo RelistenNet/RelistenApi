@@ -99,6 +99,7 @@ public static class TemporalIngestionRegistration
             .AddWorkflow<ArchiveIntakeWorkflow>()
             .AddWorkflow<ArtistSearchReindexWorkflow>()
             .AddWorkflow<SearchBuildWorkflow>()
+            .AddWorkflow<SearchReconcileWorkflow>()
             .AddWorkflow<ScheduledSearchBuildWorkflow>()
             .AddWorkflow<SearchRetireWorkflow>()
             .AddWorkflow<SearchCleanupWorkflow>()

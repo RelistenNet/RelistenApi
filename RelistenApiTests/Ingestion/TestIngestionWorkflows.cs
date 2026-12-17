@@ -666,6 +666,42 @@ public class TestIngestionWorkflows
     }
 
     [Test]
+    public async Task NightlyFullImportDefersSearchUntilTheCatalogScan()
+    {
+        var activities = new RecordingActivities(1) { BatchArtists = 1 };
+        await WithWorkers(
+            activities,
+            async () =>
+            {
+                var handle = await environment.Client.StartWorkflowAsync(
+                    (RefreshBatchWorkflow workflow) =>
+                        workflow.RunAsync(new RefreshCatalog(), null, null),
+                    new WorkflowOptions(
+                        $"ingest/scheduled/full-{Guid.NewGuid()}",
+                        IngestionQueues.Workflows
+                    )
+                );
+                (await handle.GetResultAsync()).Should().Be(new ImportBatchResult(1, 0, 0, 0));
+
+                var artist = environment.Client.GetWorkflowHandle(
+                    $"ingest/artist/{activities.Artists[0]}"
+                );
+                var history = await artist.FetchHistoryAsync();
+                history
+                    .Events.Select(e =>
+                        e.ChildWorkflowExecutionStartedEventAttributes?.WorkflowType.Name
+                    )
+                    .Should()
+                    .NotContain(nameof(ArtistSearchReindexWorkflow));
+                await new WorkflowReplayer(
+                    new WorkflowReplayerOptions().AddWorkflow<ArtistRefreshWorkflow>()
+                ).ReplayWorkflowAsync(history);
+                return true;
+            }
+        );
+    }
+
+    [Test]
     public async Task BatchReplacesCompletedArtistsWhileTheFirstArtistIsStillRunning()
     {
         var activities = new RecordingActivities(1)

@@ -43,6 +43,19 @@ internal static class CatalogSteps
 
         await MatchImportedCatalogue(artist, matchVenues, matchSongs);
 
+        // Temporal appends the scheduled timestamp to the full import's ID.
+        // Only this batch is followed by the nightly catalog reconciliation.
+        if (
+            Workflow.Info.Parent?.WorkflowId.StartsWith(
+                "ingest/scheduled/full-",
+                StringComparison.Ordinal
+            ) == true
+            && Workflow.Patched("defer-nightly-artist-search")
+        )
+        {
+            return;
+        }
+
         if (Workflow.Patched("search-after-artist-rebuild"))
         {
             await ArtistSearchReindexWorkflow.Start(artist.Value);
