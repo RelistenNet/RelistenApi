@@ -175,7 +175,12 @@ public sealed partial class IntakeLabelSync(
                     """
                     INSERT INTO artists_upstream_sources (artist_id, upstream_source_id, upstream_identifier)
                     VALUES (@id, 1, @Collection)
-                    ON CONFLICT (upstream_source_id, artist_id) DO NOTHING
+                    ON CONFLICT (upstream_source_id, artist_id) DO NOTHING;
+
+                    -- Existing artists keep their provider settings, but clients need the
+                    -- source picker once Archive can supply another recording of a show.
+                    UPDATE features SET multiple_sources = true
+                    WHERE artist_id = @id AND NOT multiple_sources
                     """,
                     new { artist.Id, Collection },
                     cancellationToken: token

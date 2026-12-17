@@ -31,7 +31,8 @@ public partial class TestIngestionPersistence
         first.Featured.Should().Be((int)ArtistFeaturedFlags.AutoCreated);
         first.Listed.Should().BeFalse();
         first.Mapping.Should().Be("taperssection");
-        first.HasArchiveFeatures.Should().BeTrue();
+        first.MultipleSources.Should().BeTrue();
+        first.PerSourceVenues.Should().BeTrue();
     }
 
     [Test, Category("ArchiveIntake")]
@@ -182,6 +183,8 @@ public partial class TestIngestionPersistence
         var row = (await SyncedArtists(label)).Should().ContainSingle().Subject;
         row.Id.Should().Be(artistId);
         row.Mapping.Should().Be("taperssection");
+        row.MultipleSources.Should().BeTrue();
+        row.PerSourceVenues.Should().BeFalse();
     }
 
     [Test, Category("ArchiveIntake")]
@@ -791,12 +794,19 @@ public partial class TestIngestionPersistence
     }
 
     private Task<
-        IEnumerable<(int Id, int Featured, bool Listed, string Mapping, bool HasArchiveFeatures)>
+        IEnumerable<(
+            int Id,
+            int Featured,
+            bool Listed,
+            string Mapping,
+            bool MultipleSources,
+            bool PerSourceVenues
+        )>
     > SyncedArtists(params string[] labels) =>
         db.WithWriteConnection(c =>
-            c.QueryAsync<(int, int, bool, string, bool)>(
+            c.QueryAsync<(int, int, bool, string, bool, bool)>(
                 """
-                SELECT a.id, a.featured, a.listed, mapping.upstream_identifier, f.multiple_sources AND f.per_source_venues
+                SELECT a.id, a.featured, a.listed, mapping.upstream_identifier, f.multiple_sources, f.per_source_venues
                 FROM intake_labels l JOIN artists a ON a.id = l.artist_id
                 JOIN artists_upstream_sources mapping ON mapping.artist_id = a.id AND mapping.upstream_source_id = 1
                 JOIN features f ON f.artist_id = a.id
