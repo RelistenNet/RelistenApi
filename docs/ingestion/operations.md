@@ -79,9 +79,33 @@ An intake artist with neither approved labels nor assigned items skips listing
 and deletion checks. Otherwise a full refresh checks only Archive-linked sources
 for that intake artist and keeps the five-candidate deletion limit.
 
-`--register-schedules` creates `relisten-search-build` paused. Enable it after
-the production index and endpoint have been verified. Manual and scheduled
-builds use the same workflow ID, so they can't run at the same time.
+## Catalog search
+
+The 07:00 UTC full import leaves search to `relisten-search-build` at 11:00 UTC.
+Keep both schedules enabled together. Daytime and manual artist imports still
+refresh search immediately. An edit committed after the nightly snapshot can
+wait until the next scan if no artist refresh picks it up.
+
+The scan compares each projected document with its stored content hash. A change
+to play counts or any other content always triggers a write. A change to the
+popularity percentile alone triggers a write once it reaches 0.1 percentile
+points from the last published value. The first scan writes every document that
+lacks a hash. Later scans report writes by collection in the child workflow's
+`Counts` result. The worker logs the number of obsolete documents separately.
+
+If the scan fails, successful writes remain searchable. Deletion starts only
+after all four collections finish accepting writes. To retry, trigger the same
+schedule. The scan rechecks the live index and skips documents already updated.
+
+```sh
+temporal schedule trigger --namespace relisten --schedule-id relisten-search-build
+```
+
+On a new installation, `--register-schedules` creates this schedule paused.
+Use `--search-build=true` for the initial index or a schema change. That command
+creates a second generation and needs memory for both copies until retirement.
+Verify search before enabling the schedule. Both paths share the exclusive
+`catalog-search-build` workflow ID.
 
 ## Run the worker
 

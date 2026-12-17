@@ -57,7 +57,7 @@ public sealed class SearchBuildWorkflow
         return snapshot.Result;
     }
 
-    private static async Task CatchUp(DateTime startedAt)
+    internal static async Task CatchUp(DateTime startedAt)
     {
         try
         {
@@ -82,6 +82,31 @@ public sealed class SearchBuildWorkflow
     }
 }
 
+/// <summary>Repairs the published generation without allocating a replacement.</summary>
+[Workflow]
+public sealed class SearchReconcileWorkflow
+{
+    [WorkflowRun]
+    public async Task<SearchBuildResult> RunAsync()
+    {
+        var snapshot = await Workflow.ExecuteActivityAsync(
+            (SearchBuildActivities activities) => activities.Reconcile(),
+            new ActivityOptions
+            {
+                TaskQueue = IngestionQueues.Database,
+                StartToCloseTimeout = TimeSpan.FromHours(3),
+                HeartbeatTimeout = TimeSpan.FromSeconds(30),
+                CancellationType = ActivityCancellationType.WaitCancellationCompleted,
+                RetryPolicy = new RetryPolicy { MaximumAttempts = 2 },
+            }
+        );
+
+        // An artist updated during the scan may have been overwritten by its older snapshot.
+        await SearchBuildWorkflow.CatchUp(snapshot.StartedAt);
+        return snapshot.Result;
+    }
+}
+
 [Workflow]
 public sealed class SearchRetireWorkflow
 {
@@ -91,18 +116,26 @@ public sealed class SearchRetireWorkflow
         // Give searches that resolved the previous aliases time to finish.
         await Workflow.DelayAsync(TimeSpan.FromHours(1));
 
-        try
+        while (true)
         {
-            // A build's collections are unaliased until publication. Reuse its
-            // workflow ID so the sweep cannot run during a newer build.
-            await Workflow.ExecuteChildWorkflowAsync(
-                (SearchCleanupWorkflow cleanup) => cleanup.RunAsync(publishedBuildId),
-                new ChildWorkflowOptions { Id = SearchBuildWorkflow.Id }
-            );
-        }
-        catch (WorkflowAlreadyStartedException)
-        {
-            // A build already owns the collections and handles cleanup.
+            try
+            {
+                await Workflow.ExecuteChildWorkflowAsync(
+                    (SearchCleanupWorkflow cleanup) => cleanup.RunAsync(publishedBuildId),
+                    new ChildWorkflowOptions { Id = SearchBuildWorkflow.Id }
+                );
+                return;
+            }
+            catch (WorkflowAlreadyStartedException)
+            {
+                // Reconciliation shares the build lock but doesn't retire old collections.
+                // Cleanup rechecks the published generation before dropping anything.
+                if (!Workflow.Patched("retry-busy-search-retirement"))
+                {
+                    return;
+                }
+                await Workflow.DelayAsync(TimeSpan.FromMinutes(5));
+            }
         }
     }
 }
@@ -135,7 +168,13 @@ internal sealed class SearchBuildActivities(
 )
 {
     [Activity]
-    public async Task<SearchBuildSnapshot> Build(string? playExportPath, string buildId)
+    public Task<SearchBuildSnapshot> Build(string? playExportPath, string buildId) =>
+        IndexSnapshot(playExportPath, buildId);
+
+    [Activity]
+    public Task<SearchBuildSnapshot> Reconcile() => IndexSnapshot(null, null);
+
+    private async Task<SearchBuildSnapshot> IndexSnapshot(string? playExportPath, string? buildId)
     {
         using var heartbeat = new ActivityHeartbeat();
         var token = ActivityExecutionContext.Current.CancellationToken;
@@ -166,12 +205,17 @@ internal sealed class SearchBuildActivities(
             plays,
             token
         );
-        var counts = await builder.Build(
-            artists.AliasPrefix,
-            buildId,
-            projection.Documents(token),
-            token
-        );
+        var documents = projection.Documents(token);
+        Dictionary<string, long> counts;
+        if (buildId == null)
+        {
+            (buildId, counts) = await builder.Reconcile(artists.AliasPrefix, documents, token);
+        }
+        else
+        {
+            counts = await builder.Build(artists.AliasPrefix, buildId, documents, token);
+        }
+
         return new SearchBuildSnapshot(
             new SearchBuildResult(
                 buildId,

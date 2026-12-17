@@ -77,6 +77,28 @@ public sealed class TestArtistSearchReindex
     }
 
     [Test]
+    public async Task NightlyScanRepairsAnEditWithoutAnArtistRefreshAndKeepsThePublishedIndex()
+    {
+        MigratedTestDatabase.RequireLocalDatabase();
+        await using var connection = await MigratedTestDatabase.OpenAsync();
+        var artist = await SeedArtist(connection);
+        var show = await SeedShow(connection, artist);
+
+        await using var index = new TestIndex();
+        await index.Build();
+        var original = await index.PublishedEntities();
+        const string title = "Corrected title";
+        await connection.ExecuteAsync(
+            "UPDATE source_tracks SET title = @title WHERE uuid = @Track",
+            new { title, show.Track }
+        );
+
+        await index.RunScheduledScan();
+        (await index.PublishedEntities()).Should().Be(original);
+        (await index.PerformanceLabel(show.Show)).Should().Be(title);
+    }
+
+    [Test]
     public async Task BuildCatchesUpATrackChangedDuringTheBuildWithAnOldProviderTimestamp()
     {
         MigratedTestDatabase.RequireLocalDatabase();
@@ -259,13 +281,36 @@ public sealed class TestArtistSearchReindex
                 builds.Build(null, Guid.NewGuid().ToString("N"))
             );
 
-        public async Task BuildDuringImport(Func<Task> beforePublish)
+        public Task<string?> PublishedEntities() =>
+            client.ReadAlias(Alias(SearchIndexSchema.Entities), CancellationToken.None);
+
+        public Task RunScheduledScan() =>
+            WithSearchWorkers(client =>
+                client.ExecuteWorkflowAsync(
+                    (ScheduledSearchBuildWorkflow workflow) => workflow.RunAsync(),
+                    new WorkflowOptions("scheduled-search", IngestionQueues.Workflows)
+                )
+            );
+
+        public Task BuildDuringImport(Func<Task> beforePublish)
         {
             interceptor.BeforePublish = beforePublish;
+            return WithSearchWorkers(client =>
+                client.ExecuteWorkflowAsync(
+                    (SearchBuildWorkflow workflow) => workflow.RunAsync(null),
+                    new WorkflowOptions(SearchBuildWorkflow.Id, IngestionQueues.Workflows)
+                )
+            );
+        }
+
+        private async Task WithSearchWorkers(Func<ITemporalClient, Task> run)
+        {
             await using var environment = await WorkflowEnvironment.StartLocalAsync();
             using var workflows = new TemporalWorker(
                 environment.Client,
                 new TemporalWorkerOptions(IngestionQueues.Workflows)
+                    .AddWorkflow<ScheduledSearchBuildWorkflow>()
+                    .AddWorkflow<SearchReconcileWorkflow>()
                     .AddWorkflow<SearchBuildWorkflow>()
                     .AddWorkflow<SearchRetireWorkflow>()
             );
@@ -274,12 +319,7 @@ public sealed class TestArtistSearchReindex
                 new TemporalWorkerOptions(IngestionQueues.Database).AddAllActivities(builds)
             );
             await workflows.ExecuteAsync(() =>
-                database.ExecuteAsync(() =>
-                    environment.Client.ExecuteWorkflowAsync(
-                        (SearchBuildWorkflow workflow) => workflow.RunAsync(null),
-                        new WorkflowOptions(SearchBuildWorkflow.Id, IngestionQueues.Workflows)
-                    )
-                )
+                database.ExecuteAsync(() => run(environment.Client))
             );
         }
 

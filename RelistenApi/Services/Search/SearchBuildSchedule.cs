@@ -48,12 +48,22 @@ public sealed class ScheduledSearchBuildWorkflow
     {
         try
         {
-            await Workflow.ExecuteChildWorkflowAsync(
-                (SearchBuildWorkflow workflow) => workflow.RunAsync(null),
-                // Temporal gives each scheduled run a new ID. Only this child
-                // can acquire the ID shared with manual builds and retirement.
-                new ChildWorkflowOptions { Id = SearchBuildWorkflow.Id }
-            );
+            // Serialize scheduled writes with manual publication and retirement.
+            var options = new ChildWorkflowOptions { Id = SearchBuildWorkflow.Id };
+            if (Workflow.Patched("reconcile-live-catalog"))
+            {
+                await Workflow.ExecuteChildWorkflowAsync(
+                    (SearchReconcileWorkflow workflow) => workflow.RunAsync(),
+                    options
+                );
+            }
+            else
+            {
+                await Workflow.ExecuteChildWorkflowAsync(
+                    (SearchBuildWorkflow workflow) => workflow.RunAsync(null),
+                    options
+                );
+            }
         }
         catch (WorkflowAlreadyStartedException)
         {
