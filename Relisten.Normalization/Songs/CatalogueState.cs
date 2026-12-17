@@ -19,6 +19,8 @@ public sealed record CatalogueTrack(
     int? Duration = null
 )
 {
+    public bool IsPhishArchiveRecording { get; init; }
+
     /// The track's parts as written so far. Its rulings are carried forward when the track is
     /// matched again (a one-off spelling resolved once has no alias to look up); a person's
     /// row locks the track.
@@ -80,8 +82,8 @@ public sealed class CatalogueState
         bool allTracks = false
     )
     {
-        var artist = await connection.QuerySingleAsync<(int Id, string Name)>(
-            "SELECT id, name FROM artists WHERE uuid = @artistUuid",
+        var artist = await connection.QuerySingleAsync<(int Id, string Name, string Slug)>(
+            "SELECT id, name, slug FROM artists WHERE uuid = @artistUuid",
             new { artistUuid },
             tx
         );
@@ -93,10 +95,18 @@ public sealed class CatalogueState
             int Position,
             long SourceId,
             string? Taper,
-            int? Duration
+            int? Duration,
+            bool IsPhishArchiveRecording
         )>(
             """
-            SELECT t.uuid, s.show_id, t.title, t.track_position, s.id, nullif(trim(s.taper), ''), t.duration
+            SELECT t.uuid, s.show_id, t.title, t.track_position, s.id, nullif(trim(s.taper), ''), t.duration,
+                   -- Apply Archive title rules only to Phish tracks with Archive provenance.
+                   -- A source linked to phish.in keeps the native catalogue's behavior.
+                   @isPhish AND EXISTS (
+                       SELECT 1 FROM links l WHERE l.source_id = s.id AND l.upstream_source_id = 1
+                   ) AND NOT EXISTS (
+                       SELECT 1 FROM links l WHERE l.source_id = s.id AND l.upstream_source_id = 3
+                   )
             FROM source_tracks t JOIN sources s ON s.id = t.source_id
             WHERE t.artist_id = @Id AND NOT t.is_orphaned
               -- unresolved: no parts yet, or a part nobody has placed (an open medley)
@@ -104,7 +114,12 @@ public sealed class CatalogueState
                    OR NOT EXISTS (SELECT 1 FROM norm.track_songs ts WHERE ts.track_uuid = t.uuid)
                    OR EXISTS (SELECT 1 FROM norm.track_songs ts WHERE ts.track_uuid = t.uuid AND NOT ts.resolved))
             """,
-            new { artist.Id, allTracks },
+            new
+            {
+                artist.Id,
+                allTracks,
+                isPhish = artist.Slug == "phish",
+            },
             tx
         );
 
@@ -235,6 +250,7 @@ public sealed class CatalogueState
                 )
                 {
                     Existing = existing[t.Uuid].ToList(),
+                    IsPhishArchiveRecording = t.IsPhishArchiveRecording,
                 })
                 .ToList(),
             UnmappedSetlistSongs = setlist

@@ -23,5 +23,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Sql\*.sql" />
+    <EmbeddedResource
+      Include="../docs/design/2026-12-03-artist-promotion-sheet.md"
+      LogicalName="ArtistPromotionSheet.md"
+    />
   </ItemGroup>
 </Project>

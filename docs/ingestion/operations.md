@@ -61,6 +61,24 @@ Schedules use UTC and skip overlapping runs:
 Thin refresh selection uses `ArtistService.UuidsForImport` and provider-specific
 year rules. A small local seed does not limit a full artist import.
 
+Archive artist discovery finishes with `Intake.Scan` on `ingest-archive` and
+`Intake.SyncLabels` on `ingest-db`.
+The scan logs the number of items listed, items waiting for review, and labels
+waiting per collection. An incomplete listing fails the activity before it
+changes the review queue or source memberships. Check the activity error and let Temporal retry before
+using the queue counts to assess that day's discovery.
+
+Sync retains the `taperssection` mapping for intake artists. Refresh searches
+both Taper’s Section and Aadam Jacobs for approved creators and assigned IDs.
+Artists with their own Archive collections keep that mapping and can receive
+extra tapes by ID. Both full and targeted imports recheck the current credit
+before writing. An explicit item credit takes precedence over a label.
+Recordings without usable tracks are skipped.
+
+An intake artist with neither approved labels nor assigned items skips listing
+and deletion checks. Otherwise a full refresh checks only Archive-linked sources
+for that intake artist and keeps the five-candidate deletion limit.
+
 `--register-schedules` creates `relisten-search-build` paused. Enable it after
 the production index and endpoint have been verified. Manual and scheduled
 builds use the same workflow ID, so they can't run at the same time.
@@ -82,6 +100,14 @@ dotnet run --project RelistenIngestionWorker -- --import=grateful-dead
 # Refresh only Archive or import one of its recordings.
 dotnet run --project RelistenIngestionWorker -- --import=grateful-dead --provider=archive.org
 dotnet run --project RelistenIngestionWorker -- --import=grateful-dead --item=UPSTREAM_IDENTIFIER
+
+# Scan the intake collections and sync decisions without running collection discovery.
+dotnet run --project RelistenIngestionWorker -- --intake
+
+# Propose answers for open intake labels (workflow norm/artist-labels).
+dotnet run --project RelistenIngestionWorker -- --norm-artist-labels --max-chunks=2
+dotnet run --project RelistenIngestionWorker -- --norm-artist-labels --reask="Act A|Act B"
+dotnet run --project RelistenIngestionWorker -- --norm-artist-labels --from-decisions=docs/ingestion/artist-label-decisions.csv
 
 # Preserve the legacy provider-specific year filters.
 dotnet run --project RelistenIngestionWorker -- --import=grateful-dead --year=2026
@@ -126,6 +152,48 @@ dotnet run --project RelistenIngestionWorker -- purge-account --user user_XXXXXX
 # Build playlist search from the accounts and catalog databases, then publish its alias.
 dotnet run --project RelistenIngestionWorker -- --playlist-search-build=true
 ```
+
+The label pass first writes exact-name and promotion-sheet dismissal proposals. It then asks
+OpenAI about remaining open labels in batches of up to 50. Set `OpenAI:Model` and `OpenAI:ApiKey`
+on the worker. `--max-chunks` caps model calls only. A failed model activity counts against the cap
+and the workflow moves to the next batch. Run the command again to revisit labels still missing
+proposals. Three consecutive failed model activities fail the workflow. Open the
+`norm/artist-labels` execution result in the Temporal UI for `FailedChunks`, `InputTokens`, and
+`OutputTokens`. Token totals cover completed activities with a model reply. Failed attempts can
+still incur provider charges.
+
+Use `--reask` with pipe-separated labels, or `--reask-file` with one label per line, to revisit a
+specific set of labels with existing proposals. The old proposal remains available until there's a
+valid replacement. The command rejects a missing option value or an empty list. It skips
+moderator-owned review items. All proposals wait for moderator review.
+
+**Assign one recording when the creator label covers several acts.** These
+commands write a moderator decision directly to the selected database. Use
+`--artist=<slug>` for an existing performer or `--new-artist="Name"` for a new
+one. The command saves the decisions and reports how many recordings are missing
+from the catalog or already under the requested artist. Refresh the artist to
+import available recordings with playable tracks.
+
+If a recording exists only under another artist, the decision is saved but
+the recording stays put. Review those IDs separately before moving them
+because a change of artist changes public IDs. Rerunning the command reports
+outstanding moves even when no decisions changed.
+
+```sh
+dotnet run --project RelistenIngestionWorker -- --assign-archive-item=ARCHIVE_ID --artist=SLUG --as=REVIEWER --reason="Billed performer"
+dotnet run --project RelistenIngestionWorker -- --export-artist-labels=decisions.csv
+dotnet run --project RelistenIngestionWorker -- --assign-archive-items=decisions.csv --as=REVIEWER
+```
+
+The export contains both labels and recording credits. The bulk assignment
+command applies only rows with an `archive_identifier`. The original reviewer
+stays on the credit and the audit run records who applied it. The label
+proposal command ignores recording rows and accepts older eight-column files.
+
+Use `--from-decisions` for a local review export. That run writes the reviewed proposals without a
+model call and prints the slugs it skipped because they were missing or mapped to a native Archive
+collection. It also reports labels whose proposed new artist name matches an existing artist
+with its own Archive collection. Run the ordinary pass afterward for labels the export did not cover.
 
 Playlist search writes use the `user-data` worker and both database connections.
 The User Service signals the playlist's workflow after saving changes. That

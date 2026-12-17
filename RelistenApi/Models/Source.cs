@@ -81,6 +81,10 @@ namespace Relisten.Api.Models
 
     public class Source : SlimSource
     {
+        [JsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string[]? upstream_collections { get; set; }
+
         [V2JsonOnly]
         [Required]
         public int? show_id { get; set; }

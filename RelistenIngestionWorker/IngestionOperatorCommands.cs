@@ -1,12 +1,15 @@
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Relisten;
 using Relisten.Accounts.Contracts.Search;
 using Relisten.Api.Models;
 using Relisten.Data;
 using Relisten.Ingestion;
+using Relisten.Ingestion.Intake;
 using Relisten.Ingestion.Workflows;
 using Relisten.Normalization;
+using Relisten.Normalization.Artists;
 using Relisten.Normalization.Temporal;
 using Relisten.Search;
 using RelistenIngestionWorker.PlaylistSearch;
@@ -24,8 +27,60 @@ internal sealed class IngestionOperatorCommands(
     IConfiguration configuration
 )
 {
+    public static async Task<string> ExportArtistLabelsAsync(DbService database, string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new InvalidImportRequest("Expected a file path after --export-artist-labels.");
+        }
+
+        path = Path.GetFullPath(path);
+        var count = await ArtistLabelExport.ExportAsync(database, path);
+        return $"Exported {count} active artist label decisions to {path}.";
+    }
+
     public async Task<string> RunAsync(string operation)
     {
+        if (operation is "assign-archive-item" or "assign-archive-items")
+        {
+            var moderator =
+                configuration["as"] ?? throw new InvalidImportRequest("Specify --as=<moderator>.");
+            var rows =
+                operation == "assign-archive-item"
+                    ? new ReviewedArtistLabel[]
+                    {
+                        new(
+                            "",
+                            "",
+                            configuration["artist"] == null ? "new_artist" : "artist",
+                            configuration["artist"],
+                            configuration["new-artist"],
+                            false,
+                            moderator,
+                            configuration["reason"] ?? "",
+                            configuration[operation]
+                        ),
+                    }
+                    : ReadAssignments(configuration[operation]!);
+            using var scope = scopeFactory.CreateScope();
+            var intake = scope.ServiceProvider.GetRequiredService<IntakeLabelSync>();
+            var result = await intake.AssignAsync(rows, moderator, CancellationToken.None);
+            var summary =
+                $"Changed {result.DecisionsChanged} Archive credit decisions. "
+                + $"{result.NotImported} absent from the catalog, {result.AlreadyImported} already under the requested artist, "
+                + $"{result.RequiresMove.Length} require a separate move.";
+            if (result.RequiresMove.Length == 0)
+            {
+                return summary;
+            }
+
+            return summary
+                + Environment.NewLine
+                + "Refresh will not move these recordings from another artist:"
+                + Environment.NewLine
+                + string.Join(Environment.NewLine, result.RequiresMove);
+        }
+
         if (operation == "playlist-search-build")
         {
             if (string.IsNullOrEmpty(configuration["ACCOUNTS_DATABASE_URL"]))
@@ -60,6 +115,32 @@ internal sealed class IngestionOperatorCommands(
         if (operation == "batch")
         {
             return await StartBatchAsync(configuration[operation]!);
+        }
+
+        if (operation == "intake")
+        {
+            var result = await temporal.ExecuteWorkflowAsync(
+                (ArchiveIntakeWorkflow workflow) => workflow.RunAsync(),
+                new WorkflowOptions(ArchiveIntakeWorkflow.Id, IngestionQueues.Workflows)
+            );
+            return JsonSerializer.Serialize(
+                new
+                {
+                    Scan = new
+                    {
+                        result.Scan.Listed,
+                        result.Scan.Waiting,
+                        result.Scan.Labels,
+                        result.Scan.SkippedModeratorOwned,
+                    },
+                    result.Sync,
+                }
+            );
+        }
+
+        if (operation == "norm-artist-labels")
+        {
+            return await ProposeArtistLabelsAsync();
         }
 
         // Venues run only for the artists switched on (features.norm_venues): --norm-venues=all
@@ -123,6 +204,51 @@ internal sealed class IngestionOperatorCommands(
         };
     }
 
+    private static ReviewedArtistLabel[] ReadAssignments(string path)
+    {
+        using var source = File.OpenText(path);
+        return ArtistLabelDecisionCsv
+            .Read(source)
+            .Where(row => row.ArchiveIdentifier != null)
+            .ToArray();
+    }
+
+    private async Task<string> ProposeArtistLabelsAsync()
+    {
+        var maxChunks = MaxChunks();
+        var reask = ReaskTitles(rejectEmpty: true)
+            ?.Select(ArtistLabel.NormalizeDisplay)
+            .Distinct()
+            .ToArray();
+        if (configuration["from-decisions"] is not { } path)
+        {
+            var workflow = await normalization.ProposeArtistLabelsAsync(new(maxChunks, reask));
+            return workflow.Id;
+        }
+
+        if (maxChunks != null || reask != null)
+        {
+            throw new InvalidImportRequest(
+                "--from-decisions cannot be combined with --max-chunks or --reask."
+            );
+        }
+
+        using var source = File.OpenText(path);
+        // Importing label proposals must never approve an item-level credit.
+        var rows = ArtistLabelDecisionCsv
+            .Read(source)
+            .Where(row => row.ArchiveIdentifier == null)
+            .ToArray();
+        if (rows.Length == 0)
+        {
+            throw new InvalidImportRequest(
+                "No label proposals. Apply reviewed item rows with --assign-archive-items=<path> --as=<moderator>."
+            );
+        }
+        var reviewed = await normalization.ProposeArtistLabelsAsync(new(Reviewed: rows));
+        return JsonSerializer.Serialize(await reviewed.GetResultAsync());
+    }
+
     /// --max-chunks caps a run's model calls; a value that isn't a positive number is an error,
     /// never an uncapped run.
     private int? MaxChunks()
@@ -145,12 +271,19 @@ internal sealed class IngestionOperatorCommands(
 
     /// --reask="A|B" or --reask-file=path (one per line): titles to ask about again, or for
     /// venues "Name@Location" rows ("The Greek Theatre@Redlands, CA"; a bare name is any town).
-    private IReadOnlyList<string>? ReaskTitles()
+    private IReadOnlyList<string>? ReaskTitles(bool rejectEmpty = false)
     {
-        var titles = configuration["reask-file"] is { } file
-            ? File.ReadAllLines(file)
-            : (configuration["reask"] ?? "").Split('|');
+        var file = configuration["reask-file"];
+        var reask = configuration["reask"];
+        var titles = file != null ? File.ReadAllLines(file) : (reask ?? "").Split('|');
         var list = titles.Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
+        if (rejectEmpty && list.Count == 0 && (file != null || reask != null))
+        {
+            throw new InvalidImportRequest(
+                "--reask and --reask-file must specify at least one artist label."
+            );
+        }
+
         return list.Count == 0 ? null : list;
     }
 

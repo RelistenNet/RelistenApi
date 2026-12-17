@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Relisten.Api.Models;
 using Relisten.Ingestion;
+using Relisten.Ingestion.Intake;
 using Relisten.Ingestion.Providers.Archive;
 using Relisten.Ingestion.Providers.PhantasyTour;
 using Relisten.Ingestion.Providers.PhishIn;
@@ -33,6 +34,84 @@ public class TestIngestionWorkflows
 
     [OneTimeTearDown]
     public async Task StopServer() => await environment.DisposeAsync();
+
+    [Test]
+    public async Task DiscoveryRunsTheScanAfterTheLastPage()
+    {
+        var activities = new DiscoveryActivities();
+        using var workflowWorker = new TemporalWorker(
+            environment.Client,
+            new TemporalWorkerOptions(
+                IngestionQueues.Workflows
+            ).AddWorkflow<ArchiveArtistDiscoveryWorkflow>()
+        );
+        using var databaseWorker = new TemporalWorker(
+            environment.Client,
+            new TemporalWorkerOptions(IngestionQueues.Database)
+                .AddActivity(activities.ApplyPage)
+                .AddActivity(activities.Sync)
+        );
+        using var archiveWorker = new TemporalWorker(
+            environment.Client,
+            new TemporalWorkerOptions(IngestionQueues.Providers[UpstreamProvider.ArchiveOrg])
+                .AddActivity(activities.FetchPage)
+                .AddActivity(activities.Scan)
+        );
+
+        var count = await workflowWorker.ExecuteAsync(() =>
+            databaseWorker.ExecuteAsync(() =>
+                archiveWorker.ExecuteAsync(() =>
+                    environment.Client.ExecuteWorkflowAsync(
+                        (ArchiveArtistDiscoveryWorkflow workflow) =>
+                            workflow.RunAsync(new DiscoverArchiveArtists(), null),
+                        Options()
+                    )
+                )
+            )
+        );
+
+        count.Should().Be(2);
+        activities.Applied.Should().Equal("first", "second");
+        activities.AppliedWhenScanned.Should().Equal("first", "second");
+        activities.SyncRanAfterScan.Should().BeTrue();
+    }
+
+    private sealed class DiscoveryActivities
+    {
+        public List<string> Applied { get; } = [];
+        public string[]? AppliedWhenScanned { get; private set; }
+        public bool SyncRanAfterScan { get; private set; }
+
+        [Activity("Archive.FetchCollectionPage")]
+        public ArchiveCollectionPage FetchPage(ArchiveDiscoveryProgress progress) =>
+            progress.Cursor == null
+                ? new([new() { identifier = "first" }], new("second"))
+                : new([new() { identifier = "second" }], null);
+
+        [Activity("Archive.ApplyCollectionPage")]
+        public int ApplyPage(IngestionExecution execution, ArchiveCollectionPage page)
+        {
+            Applied.Add(page.Items.Single().identifier);
+            return page.Items.Length;
+        }
+
+        [Activity("Intake.Scan")]
+        public IntakeScanResult Scan()
+        {
+            AppliedWhenScanned = Applied.ToArray();
+            return new(0, 0, 0, 0);
+        }
+
+        [Activity("Intake.SyncLabels")]
+        public IntakeSyncResult Sync(
+            IngestionExecution execution,
+            Dictionary<string, string[]> observedCreators
+        )
+        {
+            SyncRanAfterScan = AppliedWhenScanned != null;
+            return new(0, 0, 0);
+        }
+    }
 
     [Test]
     public async Task FullImportRetainsSuccessfulItemsAndReportsPartialFailure()

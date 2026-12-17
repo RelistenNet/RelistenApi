@@ -138,6 +138,13 @@ creates each artist and upstream mapping together; a retry finds the mapping
 and avoids another artist. A non-advancing cursor or a listing ending before its
 declared total fails discovery. See [provider rules](providers.md) for item writes.
 
+After the last collection page, Archive discovery scans Taper's Section and
+Aadam Jacobs for performer labels. Both listings must complete before the scan
+updates the artist review queue. The scan skips imported identifiers and labels
+that match artists with their own Archive collection. Other undecided labels
+share one review item across both collections. The scan keeps moderator answers
+and moderator-owned open items intact.
+
 An exhausted item failure increments the failure count and allows other items to
 continue. Empty and partial imports still rebuild. Ordinary provider failure
 triggers a rebuild of committed data before propagating the failure. Failed

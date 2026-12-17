@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Relisten.Api.Models;
 using Relisten.Data;
+using Relisten.Ingestion.Intake;
 using Relisten.Ingestion.Providers.Archive;
 using Relisten.Ingestion.Providers.Jerry;
 using Relisten.Ingestion.Providers.Local;
@@ -64,6 +65,8 @@ public static class TemporalIngestionRegistration
     {
         services.AddTemporalIngestionClient(configuration);
         services.AddScoped<CatalogImportTransaction>();
+        services.AddScoped<IntakeScan>();
+        services.AddScoped<IntakeLabelSync>();
         services.AddSingleton<ProviderActivityRunner>();
         services.AddSingleton<IngestionHttpClientFactory>();
         // IngestionHttpHandler logs paths without query parameters that may contain credentials.
@@ -93,6 +96,7 @@ public static class TemporalIngestionRegistration
             .AddWorkflow<LocalWorkflow>()
             .AddWorkflow<RefreshBatchWorkflow>()
             .AddWorkflow<ArchiveArtistDiscoveryWorkflow>()
+            .AddWorkflow<ArchiveIntakeWorkflow>()
             .AddWorkflow<ArtistSearchReindexWorkflow>()
             .AddWorkflow<SearchBuildWorkflow>()
             .AddWorkflow<ScheduledSearchBuildWorkflow>()
@@ -104,6 +108,7 @@ public static class TemporalIngestionRegistration
             .AddScopedActivities<CatalogActivities>()
             .AddNormalizationActivities()
             .AddScopedActivities<IngestionBatchActivities>()
+            .AddScopedActivities<IntakeSyncActivities>()
             .AddScopedActivities<SearchBuildActivities>()
             .ConfigureOptions(o =>
             {
@@ -116,7 +121,9 @@ public static class TemporalIngestionRegistration
             switch (provider)
             {
                 case UpstreamProvider.ArchiveOrg:
-                    builder.AddScopedActivities<ArchiveActivities>();
+                    builder
+                        .AddScopedActivities<ArchiveActivities>()
+                        .AddScopedActivities<IntakeActivities>();
                     break;
                 case UpstreamProvider.Phishin:
                     builder.AddScopedActivities<PhishInActivities>();

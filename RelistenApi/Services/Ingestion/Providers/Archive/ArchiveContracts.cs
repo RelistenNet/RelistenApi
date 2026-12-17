@@ -3,11 +3,16 @@ using Relisten.Vendor.ArchiveOrg;
 
 namespace Relisten.Ingestion.Providers.Archive;
 
-public sealed record ArchiveSelectedItem(SearchDoc Document, string Reason);
+public sealed record ArchiveSelectedItem(
+    SearchDoc Document,
+    string Reason,
+    bool FromIntake = false
+);
 
 public sealed record ArchiveSelection(
     DiscoveredItem<ArchiveItemId, ArchiveSelectedItem>[] Items,
-    ArchiveItemId[] ObservedIdentifiers
+    ArchiveItemId[] ObservedIdentifiers,
+    bool SkipDeletionCheck = false
 );
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
@@ -27,6 +32,8 @@ public enum ArchiveSkipReason
     DarkItem,
     UnrepairedDate,
     NoVbrMp3,
+    NoPlayableTracks,
+    LabelNoLongerApproved,
 }
 
 /// <summary>

@@ -28,6 +28,11 @@ public class ArchiveArtistDiscoveryWorkflow
             );
         }
 
+        if (Workflow.Patched("intake-scan"))
+        {
+            await ArchiveIntakeWorkflow.ScanAndSyncAsync(_progress.Execution);
+        }
+
         return _progress.Processed;
     }
 

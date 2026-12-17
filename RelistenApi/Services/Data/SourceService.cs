@@ -364,7 +364,8 @@ namespace Relisten.Data
         // item can reattach those same track identities on import.
         public async Task<int> RemoveSourcesWithUpstreamIdentifiers(
             int artistId,
-            IEnumerable<string> upstreamIdentifiers
+            IEnumerable<string> upstreamIdentifiers,
+            string? providerName = null
         )
         {
             return await db.WithWriteConnection(con =>
@@ -372,9 +373,13 @@ namespace Relisten.Data
                     @"
                 WITH source_ids AS MATERIALIZED (
                     SELECT id
-                    FROM sources
+                    FROM sources s
                     WHERE upstream_identifier = ANY(@upstreamIdentifiers)
                         AND artist_id = @artistId
+                        AND (@providerName::text IS NULL OR EXISTS (
+                            SELECT 1 FROM links l JOIN upstream_sources u ON u.id = l.upstream_source_id
+                            WHERE l.source_id = s.id AND u.name = @providerName
+                        ))
                 ), deleted_review_counts AS (
                     DELETE FROM source_review_counts
                     WHERE source_id IN (SELECT id FROM source_ids)
@@ -382,7 +387,12 @@ namespace Relisten.Data
                 DELETE FROM sources
                 WHERE id IN (SELECT id FROM source_ids)
             ",
-                    new { artistId, upstreamIdentifiers = upstreamIdentifiers.ToList() }
+                    new
+                    {
+                        artistId,
+                        upstreamIdentifiers = upstreamIdentifiers.ToList(),
+                        providerName,
+                    }
                 )
             );
         }
@@ -391,6 +401,7 @@ namespace Relisten.Data
         {
             var p = new
             {
+                scannedCollections = Vendor.ArchiveOrg.ArchiveItemScrapeClient.IntakeCollections,
                 source.id,
                 source.artist_id,
                 source.show_id,
@@ -399,6 +410,7 @@ namespace Relisten.Data
                 source.avg_rating,
                 source.num_reviews,
                 source.upstream_identifier,
+                source.upstream_collections,
                 source.has_jamcharts,
                 source.description,
                 source.taper_notes,
@@ -426,6 +438,7 @@ namespace Relisten.Data
                         avg_rating,
                         num_reviews,
                         upstream_identifier,
+                        upstream_collections,
                         has_jamcharts,
                         description,
                         taper_notes,
@@ -449,6 +462,7 @@ namespace Relisten.Data
                         @avg_rating,
                         @num_reviews,
                         @upstream_identifier,
+                        @upstream_collections,
                         @has_jamcharts,
                         @description,
                         @taper_notes,
@@ -473,6 +487,18 @@ namespace Relisten.Data
                         avg_rating = EXCLUDED.avg_rating,
                         num_reviews = EXCLUDED.num_reviews,
                         upstream_identifier = EXCLUDED.upstream_identifier,
+                        -- IntakeScan owns these memberships after insertion, even when a retry
+                        -- fetched older metadata before the scan committed.
+                        upstream_collections = CASE WHEN EXCLUDED.upstream_collections IS NULL
+                            THEN sources.upstream_collections
+                            ELSE ARRAY(
+                                SELECT name FROM unnest(sources.upstream_collections) name
+                                WHERE name = ANY(@scannedCollections)
+                                UNION
+                                SELECT name FROM unnest(EXCLUDED.upstream_collections) name
+                                WHERE name <> ALL(@scannedCollections)
+                                ORDER BY 1
+                            ) END,
                         has_jamcharts = EXCLUDED.has_jamcharts,
                         description = EXCLUDED.description,
                         taper_notes = EXCLUDED.taper_notes,

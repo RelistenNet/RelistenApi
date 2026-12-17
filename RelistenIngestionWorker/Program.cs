@@ -32,6 +32,25 @@ if (purgeAccount && (args is not [_, "--user", var user] || !UserId.TryParse(use
     return;
 }
 
+if (
+    args.LastOrDefault()
+    is "--assign-archive-item"
+        or "--assign-archive-items"
+        or "--export-artist-labels"
+)
+{
+    Console.Error.WriteLine($"Expected a value after {args[^1]}.");
+    Environment.ExitCode = 1;
+    return;
+}
+
+if (MissingArtistLabelReaskValue(args) is { } reaskOption)
+{
+    Console.Error.WriteLine($"Expected a value after {reaskOption}.");
+    Environment.ExitCode = 1;
+    return;
+}
+
 var registerSchedules = args.Contains("--register-schedules");
 var migrate = args.Contains("--migrate");
 var builder = CreateWorkerBuilder(purgeAccount ? [] : args);
@@ -61,9 +80,14 @@ var operations = new[]
 {
     "import",
     "batch",
+    "intake",
     "cancel",
     "rebuild-artist",
     "norm-songs",
+    "norm-artist-labels",
+    "export-artist-labels",
+    "assign-archive-item",
+    "assign-archive-items",
     "norm-venues",
     "repair-jerry-venues",
     "search-build",
@@ -121,6 +145,17 @@ try
         return;
     }
 
+    if (operations[0] == "export-artist-labels")
+    {
+        Console.WriteLine(
+            await IngestionOperatorCommands.ExportArtistLabelsAsync(
+                host.Services.GetRequiredService<DbService>(),
+                builder.Configuration["export-artist-labels"]!
+            )
+        );
+        return;
+    }
+
     using var scope = host.Services.CreateScope();
     var commands = scope.ServiceProvider.GetRequiredService<IngestionOperatorCommands>();
     Console.WriteLine(await commands.RunAsync(operations[0]));
@@ -132,6 +167,7 @@ catch (Exception error)
                 or InvalidImportRequest
                 or UnsupportedImportOperation
                 or ArtistNotFound
+                or InvalidDataException
     )
 {
     Console.Error.WriteLine(
@@ -152,7 +188,11 @@ static HostApplicationBuilder CreateWorkerBuilder(string[] arguments)
         arguments
             .Where(argument => argument != "--register-schedules" && argument != "--migrate")
             // A bare flag has no value for configuration: --rematch reads as --rematch=true.
-            .Select(argument => argument == "--rematch" ? "--rematch=true" : argument)
+            .Select(argument =>
+                argument is "--rematch" or "--intake" or "--norm-artist-labels"
+                    ? argument + "=true"
+                    : argument
+            )
             .ToArray()
     );
     SqlMapper.AddTypeHandler(new PersistentIdentifierHandler());
@@ -207,6 +247,41 @@ static HostApplicationBuilder CreateWorkerBuilder(string[] arguments)
     return builder;
 }
 
+// The configuration provider drops a trailing option without a value. For a paid artist
+// label run, dropping a re-ask option would change a targeted request to the entire queue.
+static string? MissingArtistLabelReaskValue(string[] arguments)
+{
+    if (
+        !arguments.Any(argument =>
+            argument.Equals("--norm-artist-labels", StringComparison.OrdinalIgnoreCase)
+            || argument.StartsWith("--norm-artist-labels=", StringComparison.OrdinalIgnoreCase)
+        )
+    )
+    {
+        return null;
+    }
+
+    for (var i = 0; i < arguments.Length; i++)
+    {
+        var argument = arguments[i];
+        if (
+            (
+                argument.Equals("--reask", StringComparison.OrdinalIgnoreCase)
+                || argument.Equals("--reask-file", StringComparison.OrdinalIgnoreCase)
+            )
+            && (
+                i + 1 == arguments.Length
+                || arguments[i + 1].StartsWith("--", StringComparison.Ordinal)
+            )
+        )
+        {
+            return argument;
+        }
+    }
+
+    return null;
+}
+
 static bool ValidateOperationSelection(
     IConfiguration configuration,
     string[] operations,
@@ -229,6 +304,12 @@ static bool ValidateOperationSelection(
     )
     {
         Console.Error.WriteLine("Provider, item, and year options require --import.");
+        return false;
+    }
+
+    if (configuration["norm-artist-labels"] == null && configuration["from-decisions"] != null)
+    {
+        Console.Error.WriteLine("--from-decisions requires --norm-artist-labels.");
         return false;
     }
 

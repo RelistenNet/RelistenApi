@@ -30,6 +30,7 @@ namespace Relisten.Import
 
         private readonly LinkService linkService;
         private readonly IDiscordWebhookNotifier discordWebhookNotifier;
+        private readonly DbService db;
 
         private IDictionary<string, SourceReviewInformation?> existingSourceReviewInformation =
             new Dictionary<string, SourceReviewInformation?>();
@@ -46,12 +47,14 @@ namespace Relisten.Import
             SourceReviewService sourceReviewService,
             LinkService linkService,
             SourceTrackService sourceTrackService,
-            IDiscordWebhookNotifier discordWebhookNotifier
+            IDiscordWebhookNotifier discordWebhookNotifier,
+            DbService db
         )
             : base(catalog, log)
         {
             this.linkService = linkService;
             this.discordWebhookNotifier = discordWebhookNotifier;
+            this.db = db;
             _sourceService = sourceService;
             _venueService = venueService;
             _tourService = tourService;
@@ -145,6 +148,7 @@ namespace Relisten.Import
                 {
                     var source = existingSources.GetValue(doc.identifier);
                     var reason = ImportReason(
+                        artist,
                         doc,
                         source,
                         existingSourceReviewInformation.GetValue(doc.identifier),
@@ -355,7 +359,8 @@ namespace Relisten.Import
             RootObject detailsRoot,
             ArtistUpstreamSource upstreamSrc,
             string properDisplayDate,
-            PerformContext? ctx
+            PerformContext? ctx,
+            bool fromIntake = false
         )
         {
             var stats = new ImportStats();
@@ -364,14 +369,21 @@ namespace Relisten.Import
             var isUpdate = dbSource != null;
 
             var meta = detailsRoot.metadata!;
+            var files = detailsRoot.files?.AsEnumerable();
+            if (
+                fromIntake
+                || upstreamSrc.upstream_identifier == ArchiveItemScrapeClient.TapersSection
+            )
+            {
+                // Malformed files must not poison the name lookup for playable tracks.
+                files = files?.Where(file => file?.name != null);
+            }
 
             var mp3Files =
-                detailsRoot.files?.Where(file => file?.format == "VBR MP3")
-                ?? Enumerable.Empty<File>();
+                files?.Where(file => file?.format == "VBR MP3") ?? Enumerable.Empty<File>();
             var flacFiles =
-                detailsRoot.files?.Where(file =>
-                    file?.format == "Flac" || file?.format == "24bit Flac"
-                ) ?? Enumerable.Empty<File>();
+                files?.Where(file => file?.format == "Flac" || file?.format == "24bit Flac")
+                ?? Enumerable.Empty<File>();
 
             if (HasNoVbrMp3Files(detailsRoot))
             {
@@ -498,9 +510,7 @@ namespace Relisten.Import
                 .ToDictionary(g => g.Key, g => (File?)g.First());
 
             var allFilesByName =
-                detailsRoot
-                    .files?.GroupBy(f => f.name)
-                    .ToDictionary(g => g.Key, g => (File?)g.First())
+                files?.GroupBy(f => f.name).ToDictionary(g => g.Key, g => (File?)g.First())
                 ?? new Dictionary<string, File?>();
 
             var dbTracks = CreateSourceTracksForFiles(
@@ -632,6 +642,7 @@ namespace Relisten.Import
                 avg_rating = 0, // dbReviews.Average(rev => 1.0 * rev.rating),
                 num_reviews = 0, // dbReviews.Count,
                 upstream_identifier = meta.identifier,
+                upstream_collections = meta.CollectionNames(),
                 description = meta.description.EmptyIfNull(),
                 taper_notes = meta.notes.EmptyIfNull(),
                 source = meta.source.EmptyIfNull(),
@@ -658,14 +669,7 @@ namespace Relisten.Import
             var trackNum = 0;
 
             return mp3Files
-                .Where(file =>
-                {
-                    return !(
-                        (file.title == null && file.original == null && file.name == null)
-                        || file.length == null
-                        || file.name == null
-                    );
-                })
+                .Where(HasRequiredTrackFields)
                 .OrderBy(file => file.name)
                 .Select(file =>
                 {
@@ -684,6 +688,9 @@ namespace Relisten.Import
                     return r;
                 });
         }
+
+        private static bool HasRequiredTrackFields(File file) =>
+            file.length != null && file.name != null;
 
         private SourceTrack CreateSourceTrackForFile(
             Artist artist,

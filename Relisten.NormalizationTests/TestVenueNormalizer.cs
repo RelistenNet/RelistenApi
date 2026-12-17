@@ -37,6 +37,7 @@ public class TestVenueNormalizer
     [TestCase("Huber Heights Ohio", "huber heights|oh|US")]
     [TestCase("Broomfield. CO", "broomfield|co|US")]
     [TestCase("Dayton Ohio/Huber Heights Ohio", "dayton|oh|US")]
+    [TestCase("Lyon/Villeurbanne, France", "villeurbanne||FR")]
     [TestCase("Richmond, VIC, Australia", "richmond|vic|AU")]
     [TestCase("Nashville, Tenn.", "nashville|tn|US")]
     [TestCase("Dallas, TX USA", "dallas|tx|US")]

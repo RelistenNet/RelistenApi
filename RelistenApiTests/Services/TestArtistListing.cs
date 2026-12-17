@@ -7,6 +7,7 @@ using Npgsql;
 using Relisten;
 using Relisten.Api.Models;
 using Relisten.Data;
+using Relisten.Normalization;
 
 namespace RelistenApiTests.Services;
 
@@ -77,6 +78,45 @@ public sealed class TestArtistListing
     }
 
     [Test]
+    public async Task PromotedNewArtistIsListedAtFiveShows()
+    {
+        var promoted = await AddArtist();
+        var ordinary = await AddArtist();
+        await Promote(promoted, newArtist: true);
+        await AddRecordings(promoted, 1, 4);
+        await rebuild.RebuildShows(promoted);
+        (await ListingState(promoted)).Should().Be((4, false));
+
+        await AddRecordings(promoted, 5, 5);
+        await AddRecordings(ordinary, 1, 5);
+        await rebuild.RebuildShows(promoted);
+        await rebuild.RebuildShows(ordinary);
+
+        (await ListingState(promoted)).Should().Be((5, true));
+        (await ListingState(ordinary)).Should().Be((5, false));
+
+        await AddRecordings(promoted, 6, 6);
+        await rebuild.RebuildShows(promoted);
+        await Unlist(promoted);
+        await AddRecordings(promoted, 7, 7);
+        await rebuild.RebuildShows(promoted);
+        (await ListingState(promoted)).Should().Be((7, false));
+    }
+
+    [TestCase(ArtistFeaturedFlags.AutoCreated)]
+    [TestCase(ArtistFeaturedFlags.None)]
+    public async Task PromotedExistingArtistIsListedAtFiveShows(ArtistFeaturedFlags featured)
+    {
+        var artist = await AddArtist(predatesLongTail: true, featured: featured);
+        await Promote(artist, newArtist: false);
+        await AddRecordings(artist, 1, 5);
+
+        await rebuild.RebuildShows(artist);
+
+        (await ListingState(artist)).Should().Be((5, true));
+    }
+
+    [Test]
     public async Task UnlistedArtistStaysUnlistedAboveTwenty()
     {
         var artist = await AddArtist();
@@ -138,17 +178,85 @@ public sealed class TestArtistListing
         (await ListingState(artist)).Should().Be((20, false));
     }
 
-    private async Task<Artist> AddArtist(bool predatesLongTail = false)
+    private async Task<Artist> AddArtist(
+        bool predatesLongTail = false,
+        ArtistFeaturedFlags featured = ArtistFeaturedFlags.AutoCreated
+    )
     {
         var id = await connection.ExecuteScalarAsync<int>(
             """
             INSERT INTO artists (name, slug, uuid, updated_at, featured, predates_long_tail)
-            VALUES ('Listing fixture', @slug, gen_random_uuid(), now(), 2, @predatesLongTail)
+            VALUES ('Listing fixture', @slug, gen_random_uuid(), now(), @featured, @predatesLongTail)
             RETURNING id
             """,
-            new { slug = $"listing-{Guid.NewGuid():N}", predatesLongTail }
+            new
+            {
+                slug = $"listing-{Guid.NewGuid():N}",
+                predatesLongTail,
+                featured = (int)featured,
+            }
         );
         return new Artist { id = id, features = new Features() };
+    }
+
+    private async Task Promote(Artist artist, bool newArtist)
+    {
+        await using var transaction = await connection.BeginTransactionAsync();
+        var run = await NormStore.BeginAsync(
+            connection,
+            transaction,
+            AuthorTypes.Moderator,
+            "listing-reviewer"
+        );
+        var label = $"listing fixture {artist.id}";
+        await run.WriteReviewItemsAsync([
+            new(
+                null,
+                label,
+                Key: label,
+                Subject: ReviewSubjects.Artist,
+                Question: ReviewQuestions.Label
+            ),
+        ]);
+        var decision = await connection.QuerySingleAsync<Guid>(
+            """
+            INSERT INTO norm.artist_label_decisions
+                (uuid, review_item_uuid, normalized_label, label, action,
+                 artist_uuid, new_artist_name, promote, run_uuid, author_type, author_ref)
+            SELECT gen_random_uuid(), item.uuid, @label, @label,
+                   CASE WHEN @newArtist THEN 'new_artist' ELSE 'artist' END,
+                   CASE WHEN NOT @newArtist THEN a.uuid END, CASE WHEN @newArtist THEN a.name END,
+                   true, @run, @authorType, @authorRef
+            FROM norm.review_items item CROSS JOIN artists a
+            WHERE item.subject = 'artist' AND item.key = @label AND a.id = @id
+            RETURNING uuid
+            """,
+            new
+            {
+                artist.id,
+                label,
+                newArtist,
+                run.Run,
+                run.AuthorType,
+                run.AuthorRef,
+            },
+            transaction
+        );
+        if (newArtist)
+        {
+            await connection.ExecuteAsync(
+                "INSERT INTO intake_labels(normalized_label, artist_id, decision_uuid, creators) VALUES (@label, @id, @decision, ARRAY[@label])",
+                new
+                {
+                    artist.id,
+                    label,
+                    decision,
+                },
+                transaction
+            );
+        }
+        await run.FinishAsync();
+        await transaction.CommitAsync();
     }
 
     private Task AddRecordings(Artist artist, int firstDay, int lastDay) =>

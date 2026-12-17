@@ -81,10 +81,11 @@ Targeted imports use the same item activity, verify membership in the artist's
 Archive collection, and never reconcile unrelated recordings. An item outside
 that collection fails explicitly. Exact-year imports also omit reconciliation.
 
-**Shared ownership caveat:** Archive's candidate query currently considers all
-sources for the artist, and source identity does not include a provider. Do not
-assume its deletion candidates are isolated to Archive-owned rows. Changing this
-requires an explicit catalog ownership change, not just a workflow filter.
+For artists connected through `taperssection`, only sources linked to Archive
+can become deletion candidates. Phish.in recordings stay out of that comparison.
+For artists with their own Archive collection the query still considers every
+source for the artist. Check the candidate list before allowing cleanup on
+those artists.
 
 Archive collection discovery creates artists and their upstream mappings in one
 transaction per fetched page. Unlike recording writes, page application takes a

@@ -280,6 +280,9 @@ namespace Relisten.Vendor.ArchiveOrg
         public DateTime? addeddate { get; set; }
         public DateTime? publicdate { get; set; }
 
+        [JsonConverter(typeof(SingleOrArrayConverter<string>))]
+        public List<string>? creator { get; set; }
+
         [JsonConverter(typeof(SingleOrArrayConverter<DateTime>))]
         public List<DateTime> updatedate { get; set; } = null!;
 
@@ -368,6 +371,37 @@ namespace Relisten.Vendor.ArchiveOrg.Metadata
 
     public class Metadata
     {
+        // The global tolerant string converter would silently take only the first name.
+        public JToken? collection { get; set; }
+
+        public string[]? CollectionNames()
+        {
+            if (
+                collection is null
+                || collection.Type is not (JTokenType.String or JTokenType.Array)
+            )
+            {
+                return null;
+            }
+
+            var names = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (var token in collection as JArray ?? new JArray(collection))
+            {
+                if (token.Type != JTokenType.String || string.IsNullOrWhiteSpace((string?)token))
+                {
+                    return null;
+                }
+
+                var name = token.ToString().Trim();
+                if (!name.StartsWith("fav-", StringComparison.OrdinalIgnoreCase))
+                {
+                    names.Add(name);
+                }
+            }
+
+            return names.ToArray();
+        }
+
         public string identifier { get; set; } = null!;
         public string date { get; set; } = null!;
         public string title { get; set; } = null!;

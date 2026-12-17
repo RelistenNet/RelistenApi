@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Relisten.Normalization.Artists;
 using Relisten.Normalization.Songs;
 using Relisten.Normalization.Temporal;
 using Temporalio.Extensions.Hosting;
@@ -12,6 +13,8 @@ public static class NormalizationRegistration
     {
         services.AddSingleton<ICatalogueModel, OpenAiCatalogueModel>();
         services.AddScoped<CatalogueLlm>();
+        services.AddScoped<ArtistLabelProposals>();
+        services.AddScoped<ArtistLabelLlm>();
         services.AddScoped<CatalogueMatch>();
         services.AddScoped<SongCounts>();
         services.AddScoped<Venues.VenueMatch>();
@@ -29,6 +32,7 @@ public static class NormalizationRegistration
     ) =>
         workflows
             .AddWorkflow<SongCatalogueWorkflow>()
+            .AddWorkflow<ArtistLabelWorkflow>()
             .AddWorkflow<VenueCatalogueWorkflow>()
             .AddWorkflow<NightlyVenueCatalogueWorkflow>();
 
@@ -38,6 +42,7 @@ public static class NormalizationRegistration
     ) =>
         database
             .AddScopedActivities<SongActivities>()
+            .AddScopedActivities<ArtistLabelActivities>()
             .AddScopedActivities<VenueActivities>()
             .AddScopedActivities<VenueMatchActivities>();
 }

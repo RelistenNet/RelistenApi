@@ -75,6 +75,28 @@ public sealed class NormalizationClient(ITemporalClient client)
         }
     }
 
+    /// Each artist-label pass works from the same queue, so all modes share one workflow id.
+    public async Task<
+        WorkflowHandle<ArtistLabelWorkflow, ArtistLabelResult>
+    > ProposeArtistLabelsAsync(ProposeArtistLabels request)
+    {
+        try
+        {
+            return await client.StartWorkflowAsync(
+                (ArtistLabelWorkflow workflow) => workflow.RunAsync(request),
+                new WorkflowOptions(ArtistLabelWorkflow.Id, NormalizationQueues.Workflows)
+                {
+                    ExecutionTimeout = TimeSpan.FromDays(7),
+                    IdReusePolicy = WorkflowIdReusePolicy.AllowDuplicate,
+                }
+            );
+        }
+        catch (WorkflowAlreadyStartedException)
+        {
+            throw new NormalizationAlreadyRunning(ArtistLabelWorkflow.Id);
+        }
+    }
+
     /// Starts the LLM song catalogue for one artist. Its workflow id is separate from imports,
     /// so a long run never blocks the artist's import; one run per artist at a time.
     public async Task<string> BuildSongCatalogueAsync(BuildSongCatalogue request)

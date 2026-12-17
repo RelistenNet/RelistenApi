@@ -27,7 +27,7 @@ namespace RelistenApiTests.Ingestion;
 
 /// <summary>Opt-in tests use a disposable catalog database and a Temporal server owned by this fixture.</summary>
 [TestFixture, NonParallelizable, Category("LocalIngestion")]
-public class TestIngestionPersistence
+public partial class TestIngestionPersistence
 {
     private readonly IngestionLogCapture logs = new();
     private readonly RecordingNotifier notifications = new();
@@ -1840,23 +1840,26 @@ public class TestIngestionPersistence
     public async Task DiscoveryCreatesOneArtistMappingAndRepeatingItDoesNotDuplicateTheArtist()
     {
         var identifier = "FixtureCollection-" + artistUuid;
-        upstream.Respond = _ =>
-            JsonConvert.SerializeObject(
-                new
-                {
-                    total = 1,
-                    items = new[]
+        upstream.Respond = uri =>
+            Uri.UnescapeDataString(uri.Query)
+                .Contains("fields=identifier,creator", StringComparison.Ordinal)
+                ? """{"total":0,"items":[]}"""
+                : JsonConvert.SerializeObject(
+                    new
                     {
-                        new
+                        total = 1,
+                        items = new[]
                         {
-                            identifier,
-                            title = identifier,
-                            item_count = 12,
-                            month = 1,
+                            new
+                            {
+                                identifier,
+                                title = identifier,
+                                item_count = 12,
+                                month = 1,
+                            },
                         },
-                    },
-                }
-            );
+                    }
+                );
         for (var i = 0; i < 2; i++)
         {
             var handle = await host
