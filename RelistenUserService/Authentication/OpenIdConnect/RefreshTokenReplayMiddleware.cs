@@ -1,4 +1,4 @@
-using System.Runtime.ExceptionServices;
+using Microsoft.AspNetCore;
 using Microsoft.EntityFrameworkCore;
 using OpenIddict.Abstractions;
 using RelistenUserService.Persistence;
@@ -9,7 +9,7 @@ namespace RelistenUserService.Authentication.OpenIdConnect;
 public sealed class RefreshTokenReplayMiddleware(RequestDelegate next)
 {
     private const string TokenEndpointPath = "/connect/token";
-    private static readonly TimeSpan RevocationDeadline = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(10);
 
     public async Task InvokeAsync(
         HttpContext context,
@@ -19,6 +19,7 @@ public sealed class RefreshTokenReplayMiddleware(RequestDelegate next)
         RefreshTokenLockProvider refreshTokenLocks,
         TimeProvider timeProvider,
         IHostApplicationLifetime applicationLifetime,
+        RefreshRetry retry,
         ILogger<RefreshTokenReplayMiddleware> logger
     )
     {
@@ -31,78 +32,73 @@ public sealed class RefreshTokenReplayMiddleware(RequestDelegate next)
 
         // PostgreSQL serializes the same reference token across replicas. Without this lock,
         // two requests can both validate the active token before either one records redemption.
-        using var lockDeadline = CreateSecurityDeadline(applicationLifetime);
+        using var lockDeadline = CreateDeadline(applicationLifetime);
         await using var refreshTokenLock = await refreshTokenLocks.AcquireAsync(
             refreshToken,
             lockDeadline.Token
         );
-        var replayDetected = await RevokeIfRedeemedAsync(
-            tokenManager,
-            authorizationManager,
-            dbContext,
-            timeProvider,
-            refreshToken,
-            applicationLifetime
-        );
+        var token = await tokenManager.FindByReferenceIdAsync(refreshToken, lockDeadline.Token);
+        var authorizationId = token is null
+            ? null
+            : await tokenManager.GetAuthorizationIdAsync(token, lockDeadline.Token);
+        if (
+            token is not null
+            && await tokenManager.HasTypeAsync(
+                token,
+                TokenTypeIdentifiers.RefreshToken,
+                lockDeadline.Token
+            )
+            && await tokenManager.HasStatusAsync(token, Statuses.Redeemed, lockDeadline.Token)
+        )
+        {
+            var redeemed = await tokenManager.GetRedemptionDateAsync(token, lockDeadline.Token);
+            if (redeemed is null || redeemed + RefreshRetry.Window <= timeProvider.GetUtcNow())
+            {
+                await RevokeFamilyAsync(
+                    authorizationManager,
+                    dbContext,
+                    timeProvider,
+                    authorizationId,
+                    lockDeadline.Token
+                );
+                logger.LogWarning(
+                    "Late refresh token replay for grant {AuthorizationId}",
+                    authorizationId
+                );
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                context.Response.Headers.CacheControl = "no-store";
+                await context.Response.WriteAsJsonAsync(new { error = Errors.InvalidGrant });
+                return;
+            }
+
+            // OpenIddict still validates the request and TokenController checks the
+            // current session. A retry must never perform a second rotation.
+            retry.RedeemedAt = redeemed;
+        }
 
         var requestAborted = context.RequestAborted;
-        using var downstreamDeadline = CreateDownstreamDeadline(
-            requestAborted,
-            applicationLifetime
-        );
-        ExceptionDispatchInfo? downstreamFailure = null;
+        int? status = null;
+        using var downstreamDeadline = CreateDeadline(applicationLifetime, requestAborted);
         try
         {
-            // Pass the bounded token through ASP.NET instead of timing out the await. The
-            // advisory-lock lease must stay alive until every downstream operation has really
-            // stopped using the token and its OpenIddict/EF state.
             context.RequestAborted = downstreamDeadline.Token;
             await next(context);
-        }
-        catch (Exception exception)
-        {
-            downstreamFailure = ExceptionDispatchInfo.Capture(exception);
+            status = context.Response.StatusCode;
         }
         finally
         {
             context.RequestAborted = requestAborted;
+            var client = McpOAuth.FindClient(context.GetOpenIddictServerRequest()?.ClientId);
+            logger.LogInformation(
+                "OAuth refresh for {Client} grant {AuthorizationId}. Retry={Retry} Status={Status} Error={Error} Aborted={Aborted}",
+                client?.ConnectionId ?? "native-or-unknown",
+                authorizationId,
+                retry.IsRetry,
+                status,
+                context.GetOpenIddictServerResponse()?.Error,
+                downstreamDeadline.IsCancellationRequested
+            );
         }
-
-        if (
-            !replayDetected
-            && (
-                downstreamFailure is not null
-                || context.Response.StatusCode >= StatusCodes.Status400BadRequest
-                || downstreamDeadline.IsCancellationRequested
-            )
-        )
-        {
-            try
-            {
-                // OpenIddict can mark a token redeemed while processing the request. Recheck
-                // failed, timed-out, and disconnected requests without trusting the client to
-                // stay present. Exceptions matter even when no error status reached the response.
-                await RevokeIfRedeemedAsync(
-                    tokenManager,
-                    authorizationManager,
-                    dbContext,
-                    timeProvider,
-                    refreshToken,
-                    applicationLifetime
-                );
-            }
-            catch (Exception exception) when (downstreamFailure is not null)
-            {
-                // The pipeline's exception remains the actionable cause for this request. The
-                // recheck failure is still operationally urgent, but must not replace that cause.
-                logger.LogError(
-                    exception,
-                    "Refresh-token safety recheck failed after the token pipeline threw."
-                );
-            }
-        }
-
-        downstreamFailure?.Throw();
     }
 
     private static async Task<string?> ReadRefreshTokenAsync(HttpContext context)
@@ -127,33 +123,14 @@ public sealed class RefreshTokenReplayMiddleware(RequestDelegate next)
         string.Equals(path.Value, TokenEndpointPath, StringComparison.OrdinalIgnoreCase)
         || string.Equals(path.Value, $"{TokenEndpointPath}/", StringComparison.OrdinalIgnoreCase);
 
-    private static async Task<bool> IsRedeemedAsync(
-        IOpenIddictTokenManager tokenManager,
-        string refreshToken,
-        CancellationToken cancellationToken
-    )
-    {
-        var token = await tokenManager.FindByReferenceIdAsync(refreshToken, cancellationToken);
-        return token is not null
-            && await tokenManager.HasStatusAsync(token, Statuses.Redeemed, cancellationToken);
-    }
-
     private static async Task RevokeFamilyAsync(
-        IOpenIddictTokenManager tokenManager,
         IOpenIddictAuthorizationManager authorizationManager,
         AccountsDbContext dbContext,
         TimeProvider timeProvider,
-        string refreshToken,
+        string? authorizationId,
         CancellationToken cancellationToken
     )
     {
-        var token = await tokenManager.FindByReferenceIdAsync(refreshToken, cancellationToken);
-        if (token is null)
-        {
-            return;
-        }
-
-        var authorizationId = await tokenManager.GetAuthorizationIdAsync(token, cancellationToken);
         if (!Guid.TryParse(authorizationId, out var authorizationUuid))
         {
             return;
@@ -170,6 +147,7 @@ public sealed class RefreshTokenReplayMiddleware(RequestDelegate next)
         {
             var now = timeProvider.GetUtcNow();
             session.RevokedAt ??= now;
+            session.RevocationReason ??= "refresh_replay";
             session.UpdatedAt = now;
         }
 
@@ -186,57 +164,16 @@ public sealed class RefreshTokenReplayMiddleware(RequestDelegate next)
         await transaction.CommitAsync(cancellationToken);
     }
 
-    private static async Task<bool> RevokeIfRedeemedAsync(
-        IOpenIddictTokenManager tokenManager,
-        IOpenIddictAuthorizationManager authorizationManager,
-        AccountsDbContext dbContext,
-        TimeProvider timeProvider,
-        string refreshToken,
-        IHostApplicationLifetime applicationLifetime
-    )
-    {
-        // Parsing the request remains client-cancellable. Once a complete reference token is
-        // available, replay detection and revocation become a bounded server-side operation.
-        using var deadline = CreateSecurityDeadline(applicationLifetime);
-        if (!await IsRedeemedAsync(tokenManager, refreshToken, deadline.Token))
-        {
-            return false;
-        }
-
-        // A redeemed reference token presented again is evidence that the token family
-        // escaped its original client. Revoke the server-side session, not only this token.
-        await RevokeFamilyAsync(
-            tokenManager,
-            authorizationManager,
-            dbContext,
-            timeProvider,
-            refreshToken,
-            deadline.Token
-        );
-        return true;
-    }
-
-    private static CancellationTokenSource CreateSecurityDeadline(
-        IHostApplicationLifetime applicationLifetime
-    )
-    {
-        var deadline = CancellationTokenSource.CreateLinkedTokenSource(
-            applicationLifetime.ApplicationStopping
-        );
-        deadline.CancelAfter(RevocationDeadline);
-        return deadline;
-    }
-
-    private static CancellationTokenSource CreateDownstreamDeadline(
-        CancellationToken requestAborted,
-        IHostApplicationLifetime applicationLifetime
+    private static CancellationTokenSource CreateDeadline(
+        IHostApplicationLifetime applicationLifetime,
+        CancellationToken requestAborted = default
     )
     {
         var deadline = CancellationTokenSource.CreateLinkedTokenSource(
             requestAborted,
             applicationLifetime.ApplicationStopping
         );
-        deadline.CancelAfter(RevocationDeadline);
+        deadline.CancelAfter(OperationTimeout);
         return deadline;
     }
 }

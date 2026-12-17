@@ -215,6 +215,9 @@ public sealed class TestAccountDeletionSchema
             VALUES (@NativeSessionId, @UserId, @AuthorizationId, 'relisten-mobile-ios-dev', 1,
                     now(), now(), now() + interval '1 day', now(), now());
 
+            INSERT INTO identity.refresh_retries (authorization_id, protected_response)
+            VALUES (@AuthorizationId, @Hash);
+
             INSERT INTO identity.sessions
                 (id, user_id, purpose, validator_hash, security_version, authenticated_at,
                  created_at, updated_at, last_seen_at, sliding_expires_at, absolute_expires_at,

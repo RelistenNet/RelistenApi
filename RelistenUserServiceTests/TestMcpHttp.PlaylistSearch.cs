@@ -573,7 +573,7 @@ public sealed partial class TestMcpHttp
     [Test]
     public async Task SearchRequiresRefreshWhenTheBearerExpires()
     {
-        var clock = new SearchValidationClock();
+        var clock = new OAuthClock();
         await StartApp(validationClock: clock);
         var fields = AuthorizeFields(Native, NativeRedirect, ReadScopes);
         var cookie = await SignIn(fields);
@@ -583,17 +583,14 @@ public sealed partial class TestMcpHttp
 
         using var valid = await Get(path, native.Access);
         valid.StatusCode.Should().Be(HttpStatusCode.OK);
-        clock.Offset = TimeSpan.FromMinutes(20);
+        clock.Offset = TimeSpan.FromMinutes(45);
+        using var stillValid = await Get(path, native.Access);
+        stillValid.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        clock.Offset = TimeSpan.FromMinutes(70);
 
         using var expired = await Get(path, native.Access);
         expired.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
-    private sealed class SearchValidationClock : TimeProvider
-    {
-        public TimeSpan Offset { get; set; }
-
-        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UtcNow + Offset;
     }
 
     [Test]

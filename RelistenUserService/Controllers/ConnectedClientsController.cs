@@ -113,6 +113,7 @@ public sealed class ConnectedClientsController(
                 return Conflict();
             }
             session.RevokedAt = now;
+            session.RevocationReason = "disconnect";
             session.UpdatedAt = now;
         }
 

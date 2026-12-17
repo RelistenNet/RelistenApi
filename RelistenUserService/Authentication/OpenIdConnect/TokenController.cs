@@ -18,6 +18,7 @@ public sealed class TokenController(
     WebBootstrapPrincipalFactory webPrincipalFactory,
     IdentitySessionLifecycle identitySessions,
     McpAccountAuthorization mcpAuthorization,
+    RefreshRetry retry,
     TimeProvider timeProvider
 ) : Controller
 {
@@ -64,6 +65,23 @@ public sealed class TokenController(
             return InvalidGrant("The session is no longer active.");
         }
 
+        if (retry.IsRetry)
+        {
+            var response = await retry.ReadAsync(
+                Guid.Parse(principal.GetAuthorizationId()!),
+                request,
+                cancellationToken
+            );
+            if (response is null)
+            {
+                return InvalidGrant("The refresh token has already been used.");
+            }
+
+            Response.Headers.CacheControl = "no-store";
+            Response.Headers.Pragma = "no-cache";
+            return new JsonResult(response);
+        }
+
         // OpenIddict commits issuance before writing the response, still inside the user lock.
         await HttpContext.SignInAsync(
             OpenIddictServerAspNetCoreDefaults.AuthenticationScheme,
@@ -105,9 +123,13 @@ public sealed class TokenController(
             return null;
         }
 
-        session.LastUsedAt = now;
-        session.UpdatedAt = now;
-        await dbContext.SaveChangesAsync(cancellationToken);
+        if (!retry.IsRetry)
+        {
+            session.LastUsedAt = now;
+            session.AbsoluteExpiresAt = now + AuthenticationConstants.NativeSessionInactivityLimit;
+            session.UpdatedAt = now;
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
 
         return principalFactory.Create(user, session, source.GetScopes());
     }

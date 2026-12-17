@@ -29,6 +29,7 @@ public sealed class LogoutController(
         );
         var now = timeProvider.GetUtcNow();
         session.RevokedAt ??= now;
+        session.RevocationReason ??= "logout";
         session.UpdatedAt = now;
 
         var authorization = await authorizationManager.FindByIdAsync(

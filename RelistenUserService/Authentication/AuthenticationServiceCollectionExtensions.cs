@@ -62,6 +62,7 @@ public static class AuthenticationServiceCollectionExtensions
         // Validate the direct-primary exception during startup, not on the first refresh.
         _ = DatabaseConnectionString.ResolveRefreshTokenLocks(configuration, environment);
         services.AddSingleton<RefreshTokenLockProvider>();
+        services.AddScoped<RefreshRetry>();
         services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders =
@@ -464,7 +465,10 @@ public static class AuthenticationServiceCollectionExtensions
             .RequireProofKeyForCodeExchange()
             .UseReferenceRefreshTokens()
             .SetAccessTokenLifetime(TimeSpan.FromMinutes(10))
-            .SetRefreshTokenLifetime(AuthenticationConstants.NativeSessionAbsoluteLifetime)
+            .SetRefreshTokenLifetime(AuthenticationConstants.NativeSessionInactivityLimit)
+            // Allow a duplicate to pass protocol validation. Only the original response
+            // may be returned, and only within the shorter application retry window.
+            .SetRefreshTokenReuseLeeway(RefreshRetry.Window + TimeSpan.FromSeconds(10))
             .RegisterScopes(
                 Scopes.OpenId,
                 Scopes.Profile,

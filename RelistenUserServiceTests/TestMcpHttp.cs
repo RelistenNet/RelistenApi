@@ -581,6 +581,8 @@ public sealed partial class TestMcpHttp
         ChallengeFrom(await Call("my_library", new { }, refreshed.Access))
             .Should()
             .Contain("invalid_token");
+        using var disconnectedRetry = await Refresh(write.Refresh);
+        (await OAuthError(disconnectedRetry)).Should().Be("invalid_grant");
         using var invalidRefresh = await Refresh(refreshed.Refresh);
         (await OAuthError(invalidRefresh)).Should().Be("invalid_grant");
         using var sameNativeSession = await Get(AccountsOrigin + "/v1/me", native.Access);
@@ -908,6 +910,13 @@ public sealed partial class TestMcpHttp
         segments = new[] { new { entries = new[] { new { description = "Opening note" } } } },
     };
 
+    private sealed class OAuthClock : TimeProvider
+    {
+        public TimeSpan Offset { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UtcNow + Offset;
+    }
+
     private async Task StartApp(
         bool mountCatalog = true,
         Func<Uri, object?>? catalogResponse = null,
@@ -915,6 +924,7 @@ public sealed partial class TestMcpHttp
         string? playlistAlias = null,
         HttpMessageHandler? playlistSearch = null,
         TimeProvider? validationClock = null,
+        TimeProvider? issuanceClock = null,
         string? temporalAddress = null
     )
     {
@@ -1015,6 +1025,13 @@ public sealed partial class TestMcpHttp
                             playlistSearch
                             ?? new PlaylistSearchStub(HttpStatusCode.ServiceUnavailable)
                     )
+            );
+        }
+        if (issuanceClock is not null)
+        {
+            builder.Services.AddSingleton(issuanceClock);
+            builder.Services.PostConfigure<OpenIddict.Server.OpenIddictServerOptions>(options =>
+                options.TimeProvider = issuanceClock
             );
         }
         if (validationClock is not null)
