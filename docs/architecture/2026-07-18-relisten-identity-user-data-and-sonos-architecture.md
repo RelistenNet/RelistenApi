@@ -399,21 +399,25 @@ The first-party clients may receive their registered grants without a repetitive
 
 ### Token and session policy
 
-Use the following launch policy, then tune it from real usage:
+Mobile and MCP connections share the following policy. Browser sessions have separate deadlines.
 
-- Access tokens expire after 10 minutes.
-- Native refresh-token families expire after 180 days and after 90 days of inactivity.
+- Mobile and MCP access tokens expire after one hour. The web bootstrap token lasts ten minutes.
+- Each successful exchange gives the session and its refresh token another 365 days. Active sessions have no fixed end date. The migration extends existing active sessions from their last exchange and leaves expired and revoked credentials unusable.
 - Every native login creates a distinct native session and OpenIddict authorization. Do not reuse one permanent authorization across devices.
-- Every native refresh rotates the refresh token with no redeemed-token reuse window. The first concurrent refresh wins; any later use of that token atomically revokes the native session and authorization and requires a new login.
+- Each new refresh rotates the credential. For 60 seconds an identical request can recover the same token pair if the session is still active and the replacement has not rotated again. Anyone holding the same credential and request parameters can use this window. Reuse after 60 seconds revokes the session and authorization.
 - Web sessions have a 30-day sliding lifetime and a 180-day absolute lifetime.
 - The auth-host SSO session has a 30-day lifetime.
 - Logout revokes the current session or token family. “Log out all devices” increments the user's `security_version` and revokes every session and OpenIddict authorization.
 
-OpenIddict token storage remains enabled. A focused token handler enforces the replay contract atomically against the native-session record even if the pinned OpenIddict release has different default leeway. Refresh grants reload the active user and native session instead of trusting old claims.
+The User Service stores one encrypted response per grant in the same transaction as token rotation. A failure before commit leaves the original token usable. If the response is lost after commit, either replica can recover it. Each retry still passes OAuth, user, and session checks. The retry never extends a deadline.
+
+Deploy the migration and replace every User Service replica before releasing mobile retries. Older replicas revoke sessions on the first duplicate. A server rollback restores that behavior, so disable mobile retries first and leave the additive database changes in place.
+
+For a reconnect, compare the grant ID in the new connection and refresh logs with the previous grant. A new sign-in alone does not show a failed refresh. Check the previous grant for refresh errors, cancellation, and the session’s `revocation_reason` (`logout`, `disconnect`, or `refresh_replay`). Older revocations have no recorded reason.
 
 The User Service has three non-interchangeable authorization policies:
 
-- Native user tokens require the accounts audience plus `sub`, `sid`, and `security_version`. Every request loads the native session and user by `sid`, requires both to be active, and compares the claim with the current user row. This one indexed lookup makes session revocation, account-wide security invalidation, and deletion immediate rather than waiting ten minutes for expiry.
+- Native user tokens require the accounts audience plus `sub`, `sid`, and `security_version`. Every request loads the native session and user by `sid`, requires both to be active, and compares the claim with the current user row. This lookup enforces logout, security-version changes, and completed account purges on the next request.
 - The confidential web client's code exchange returns an OIDC bootstrap access token with no accounts-resource audience. The server-side callback validates the token response, creates an opaque web session from the verified OIDC identity, and discards the bootstrap access token. No resource endpoint accepts it.
 - The Sonos adapter's client-credentials token has no `sub` or `sid`. Its audience is `https://accounts.relisten.net/internal/sonos`; its launch scopes are `sonos.smapi`, `sonos.cloudqueue.read`, `sonos.playback.report`, and `sonos.events.write`, granted per adapter client and route. It is accepted only at `http://relisten-user-service.default.svc.cluster.local/internal/sonos/v1/*`, with the adapter's network identity also required. This one plaintext cluster-only hop is an explicit launch tradeoff: pod-selected NetworkPolicy, a short token lifetime, per-route scopes, and token-entry validation constrain it, but the design does not claim confidentiality from a compromised node or CNI. No Ingress routes `/internal/sonos/*`; `sonos.relisten.net` is the public protocol edge and calls this cluster-local base URL. Every request confirms that the stored token entry remains valid.
 
@@ -1714,8 +1718,8 @@ Production uses separate, durable RSA signing and encryption certificates for Op
 
 Routine rotation has different overlap windows:
 
-- A previous signing key remains in JWKS and validators for the 10-minute access-token lifetime plus the measured JWKS cache window.
-- A previous OpenIddict encryption certificate remains able to decrypt the longest still-valid 180-day refresh token, unless a forced reauthentication intentionally shortens that window.
+- Keep previous public signing keys in JWKS for the one-hour access-token lifetime plus the measured JWKS cache window. Keep verification keys for signed refresh tokens until the last such token expires.
+- A previous OpenIddict encryption certificate remains able to decrypt the longest still-valid 365-day refresh token, unless a forced reauthentication intentionally shortens that window.
 - A previous Data Protection wrapping certificate remains in `UnprotectKeysWithAnyCertificate` until persisted Data Protection keys have been rewrapped or can no longer protect a valid artifact.
 - A previous Sonos envelope key remains available until every stored grant is rewrapped and a restore test proves the new key inventory.
 

@@ -181,7 +181,7 @@ public sealed class AuthorizationController(
             SecurityVersion = user.SecurityVersion,
             AuthenticatedAt = now,
             LastUsedAt = now,
-            AbsoluteExpiresAt = now + AuthenticationConstants.NativeSessionAbsoluteLifetime,
+            AbsoluteExpiresAt = now + AuthenticationConstants.NativeSessionInactivityLimit,
             CreatedAt = now,
             UpdatedAt = now,
         };

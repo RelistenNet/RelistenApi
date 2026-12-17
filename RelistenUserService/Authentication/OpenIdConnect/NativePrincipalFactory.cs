@@ -28,6 +28,7 @@ public sealed class NativePrincipalFactory(Configuration.AccountsRuntimeConfigur
         );
 
         var principal = new ClaimsPrincipal(identity);
+        principal.SetAccessTokenLifetime(TimeSpan.FromHours(1));
         principal.SetScopes(scopes);
         principal.SetResources(
             McpOAuth.FindClient(session.ClientId) is not null

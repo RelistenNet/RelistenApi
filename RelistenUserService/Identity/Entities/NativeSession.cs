@@ -11,7 +11,10 @@ public sealed class NativeSession
     public int SecurityVersion { get; set; }
     public DateTimeOffset AuthenticatedAt { get; set; }
     public DateTimeOffset LastUsedAt { get; set; }
+
+    // Legacy column name. Each successful exchange now moves this deadline forward.
     public DateTimeOffset AbsoluteExpiresAt { get; set; }
+    public string? RevocationReason { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

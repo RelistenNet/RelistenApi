@@ -120,7 +120,6 @@ assert_equal "$logout_refresh_status" "400"
 assert_equal "$(jq -r '.error' "$smoke_tmp_dir/logout-refresh.json")" "invalid_grant"
 
 initial="$(sign_in refresh-replay-smoke)"
-initial_access="$(printf '%s' "$initial" | jq -r '.access_token')"
 initial_refresh="$(printf '%s' "$initial" | jq -r '.refresh_token')"
 
 refresh_once() {
@@ -141,48 +140,19 @@ second_refresh_pid=$!
 wait "$first_refresh_pid"
 wait "$second_refresh_pid"
 
-refresh_statuses="$(sort \
-  "$smoke_tmp_dir/refresh-1.status" \
-  "$smoke_tmp_dir/refresh-2.status" | paste -sd, -)"
-if [[ "$refresh_statuses" != "200,400" && "$refresh_statuses" != "400,400" ]]; then
-  echo "Expected concurrent refresh statuses 200/400 or 400/400; received $refresh_statuses." >&2
-  exit 1
-fi
-
 for slot in 1 2; do
-  if [[ "$(< "$smoke_tmp_dir/refresh-$slot.status")" == "400" ]]; then
-    assert_equal "$(jq -r '.error' "$smoke_tmp_dir/refresh-$slot.json")" "invalid_grant"
-  fi
+  assert_equal "$(< "$smoke_tmp_dir/refresh-$slot.status")" "200"
 done
 
+# Compare without printing credentials on failure.
+jq -e -s '.[0].access_token == .[1].access_token and .[0].refresh_token == .[1].refresh_token' \
+  "$smoke_tmp_dir/refresh-1.json" "$smoke_tmp_dir/refresh-2.json" > /dev/null
+rotated_access="$(jq -er '.access_token' "$smoke_tmp_dir/refresh-1.json")"
 access_status="$(curl --silent --show-error \
   "$accounts_url/v1/me" \
-  --header "Authorization: Bearer $initial_access" \
+  --header "Authorization: Bearer $rotated_access" \
   --output /dev/null \
   --write-out '%{http_code}')"
-assert_equal "$access_status" "401"
+assert_equal "$access_status" "200"
 
-for slot in 1 2; do
-  if [[ "$(< "$smoke_tmp_dir/refresh-$slot.status")" == "200" ]]; then
-    rotated_access="$(jq -r '.access_token' "$smoke_tmp_dir/refresh-$slot.json")"
-    rotated_refresh="$(jq -r '.refresh_token' "$smoke_tmp_dir/refresh-$slot.json")"
-    rotated_access_status="$(curl --silent --show-error \
-      "$accounts_url/v1/me" \
-      --header "Authorization: Bearer $rotated_access" \
-      --output /dev/null \
-      --write-out '%{http_code}')"
-    assert_equal "$rotated_access_status" "401"
-
-    family_status="$(curl --silent --show-error \
-      --request POST "$auth_url/connect/token" \
-      --data-urlencode 'grant_type=refresh_token' \
-      --data-urlencode 'client_id=relisten-mobile-ios-dev' \
-      --data-urlencode "refresh_token=$rotated_refresh" \
-      --output "$smoke_tmp_dir/family.json" \
-      --write-out '%{http_code}')"
-    assert_equal "$family_status" "400"
-    assert_equal "$(jq -r '.error' "$smoke_tmp_dir/family.json")" "invalid_grant"
-  fi
-done
-
-echo "Account wire errors, username idempotency, logout, and concurrent refresh replay behaved as expected."
+echo "Account wire errors, username idempotency, logout, and concurrent refresh recovery behaved as expected."
