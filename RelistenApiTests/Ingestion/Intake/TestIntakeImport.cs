@@ -31,7 +31,8 @@ public partial class TestIngestionPersistence
         first.Featured.Should().Be((int)ArtistFeaturedFlags.AutoCreated);
         first.Listed.Should().BeFalse();
         first.Mapping.Should().Be("taperssection");
-        first.HasArchiveFeatures.Should().BeTrue();
+        first.MultipleSources.Should().BeTrue();
+        first.PerSourceVenues.Should().BeTrue();
     }
 
     [Test, Category("ArchiveIntake")]
@@ -182,6 +183,8 @@ public partial class TestIngestionPersistence
         var row = (await SyncedArtists(label)).Should().ContainSingle().Subject;
         row.Id.Should().Be(artistId);
         row.Mapping.Should().Be("taperssection");
+        row.MultipleSources.Should().BeTrue();
+        row.PerSourceVenues.Should().BeFalse();
     }
 
     [Test, Category("ArchiveIntake")]
@@ -534,6 +537,69 @@ public partial class TestIngestionPersistence
         (await IntakeSourceKeys()).Should().BeEquivalentTo(otherKeys);
     }
 
+    [Category("ArchiveIntake")]
+    [TestCase("Phish<br />October 22nd, 1996<br />Madison Square Garden", "1996-10-22")]
+    [TestCase("Phish<br />October 22nd, 1996<br />Madison Square Garden", "1996-10-22", true)]
+    [TestCase("Phish<br />1/1/2000<br />Master dated 10/22/1996", "2000-01-01")]
+    [TestCase("Phish<br />Madison Square Garden<br />Transfer<br />10/22/1996", "2000-01-01")]
+    public async Task PhishTapeDateNeedsAgreementFromTheRecordingHeader(
+        string description,
+        string expectedDate,
+        bool alreadyImported = false
+    )
+    {
+        var creator = $"Phish {artistId}";
+        await MapIntakeArtist(creator);
+        var identifier = $"phish1996-10-22.fixture-{artistId}";
+        var details = JObject.Parse(FixtureMetadata(identifier));
+        details["metadata"]!["description"] = description;
+        var metadataRequests = 0;
+        upstream.Respond = uri =>
+        {
+            if (!uri.AbsolutePath.StartsWith("/metadata/"))
+            {
+                return IntakeListing((identifier, creator));
+            }
+
+            metadataRequests++;
+            return details.ToString();
+        };
+
+        Guid? showBeforeRepair = null;
+        if (alreadyImported)
+        {
+            (await Import()).CompletedItems.Should().Be(1);
+            showBeforeRepair = (await Catalog()).Should().ContainSingle().Which.show_uuid;
+        }
+
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                "UPDATE artists SET slug = 'phish' WHERE id = @artistId",
+                new { artistId }
+            )
+        );
+
+        (await Import()).CompletedItems.Should().Be(1);
+        var dates = await db.WithWriteConnection(c =>
+            c.QuerySingleAsync<(string Source, string Show)>(
+                """
+                SELECT s.display_date, sh.display_date
+                FROM sources s JOIN shows sh ON sh.id = s.show_id
+                WHERE s.artist_id = @artistId
+                """,
+                new { artistId }
+            )
+        );
+        dates.Should().Be((expectedDate, expectedDate));
+        if (showBeforeRepair is { } priorShow)
+        {
+            (await Catalog()).Should().ContainSingle().Which.show_uuid.Should().NotBe(priorShow);
+        }
+
+        await Import();
+        metadataRequests.Should().Be(alreadyImported ? 2 : 1);
+    }
+
     [Test, Category("ArchiveIntake")]
     public async Task TapeWithNoPlayableTracksIsSkipped()
     {
@@ -728,12 +794,19 @@ public partial class TestIngestionPersistence
     }
 
     private Task<
-        IEnumerable<(int Id, int Featured, bool Listed, string Mapping, bool HasArchiveFeatures)>
+        IEnumerable<(
+            int Id,
+            int Featured,
+            bool Listed,
+            string Mapping,
+            bool MultipleSources,
+            bool PerSourceVenues
+        )>
     > SyncedArtists(params string[] labels) =>
         db.WithWriteConnection(c =>
-            c.QueryAsync<(int, int, bool, string, bool)>(
+            c.QueryAsync<(int, int, bool, string, bool, bool)>(
                 """
-                SELECT a.id, a.featured, a.listed, mapping.upstream_identifier, f.multiple_sources AND f.per_source_venues
+                SELECT a.id, a.featured, a.listed, mapping.upstream_identifier, f.multiple_sources, f.per_source_venues
                 FROM intake_labels l JOIN artists a ON a.id = l.artist_id
                 JOIN artists_upstream_sources mapping ON mapping.artist_id = a.id AND mapping.upstream_source_id = 1
                 JOIN features f ON f.artist_id = a.id

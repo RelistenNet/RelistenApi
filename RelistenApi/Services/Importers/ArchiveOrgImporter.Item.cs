@@ -24,6 +24,7 @@ public partial class ArchiveOrgImporter
     private record ItemMetadata(RootObject Details, string DisplayDate);
 
     private string? ImportReason(
+        Artist artist,
         SearchDoc doc,
         Source? source,
         SourceReviewInformation? review,
@@ -56,7 +57,12 @@ public partial class ArchiveOrgImporter
             }
         }
 
-        var date = ArchiveOrgImporterUtils.FixDisplayDate(doc.raw_display_date, doc.identifier);
+        var date = ResolveArchiveDate(
+            artist,
+            doc.raw_display_date,
+            doc.identifier,
+            source.description
+        );
         if (date != null && source.display_date != date)
         {
             return "date_updated";
@@ -171,9 +177,13 @@ public partial class ArchiveOrgImporter
             return null;
         }
 
-        var properDate = ArchiveOrgImporterUtils.FixDisplayDate(detailsRoot.metadata);
+        var properDate = ResolveArchiveDate(
+            artist,
+            detailsRoot.metadata.date,
+            doc.identifier,
+            detailsRoot.metadata.description
+        );
 
-        // Log if date was remapped (invalid month/day converted to XX)
         var originalDate = detailsRoot.metadata?.date;
         if (properDate != null && originalDate != null && properDate != originalDate)
         {
@@ -226,6 +236,21 @@ public partial class ArchiveOrgImporter
         }
 
         return new ItemMetadata(detailsRoot, properDate);
+    }
+
+    // Selection uses the same evidence saved by import, so a corrected tape isn't
+    // fetched on every refresh just because the listing still has the old date.
+    private static string? ResolveArchiveDate(
+        Artist artist,
+        string? date,
+        string identifier,
+        string? description
+    )
+    {
+        var displayDate = ArchiveOrgImporterUtils.FixDisplayDate(date, identifier);
+        return artist.slug == "phish"
+            ? PhishArchiveDate.CorroboratedDate(displayDate, identifier, description) ?? displayDate
+            : displayDate;
     }
 
     private async Task ReportDeletionGuard(

@@ -27,6 +27,14 @@ public static partial class VenueNormalizer
 {
     public const string Version = "venue-normalize/1";
 
+    private static readonly Dictionary<string, string> LocationAliases = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        // Phish.in writes the larger city and the municipality for Le Transbordeur.
+        ["Lyon/Villeurbanne, France"] = "Villeurbanne, France",
+    };
+
     private static readonly HashSet<string> Placeholders =
     [
         "unknown",
@@ -350,6 +358,8 @@ public static partial class VenueNormalizer
         {
             return null;
         }
+
+        location = LocationAliases.GetValueOrDefault(location.Trim(), location);
 
         // "Dayton Ohio/Huber Heights Ohio": the first place named; a note in brackets
         // ("Englewood, CO (Denver)") is not part of it.
