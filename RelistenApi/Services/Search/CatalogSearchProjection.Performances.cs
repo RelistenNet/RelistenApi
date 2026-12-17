@@ -232,7 +232,7 @@ internal sealed partial class CatalogSearchProjection
             var label = group.Label.Length == 0 ? "Untitled track" : group.Label;
 
             var preview = Preview(group.Files);
-            var document = new Document(show.Fields)
+            var document = new ShowFields(show)
             {
                 ["id"] = PerformanceId(show.Row.Uuid, key),
                 ["kind"] = "performance",
