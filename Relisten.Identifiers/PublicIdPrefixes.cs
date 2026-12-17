@@ -4,6 +4,7 @@ namespace Relisten.Identifiers;
 public static class PublicIdPrefixes
 {
     public const string Artist = "artist";
+    public const string Collection = "collection";
     public const string Show = "show";
     public const string Source = "source";
     public const string SourceSet = "source_set";

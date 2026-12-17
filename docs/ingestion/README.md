@@ -139,11 +139,17 @@ and avoids another artist. A non-advancing cursor or a listing ending before its
 declared total fails discovery. See [provider rules](providers.md) for item writes.
 
 After the last collection page, Archive discovery scans Taper's Section and
-Aadam Jacobs for performer labels. Both listings must complete before the scan
-updates the artist review queue. The scan skips imported identifiers and labels
-that match artists with their own Archive collection. Other undecided labels
-share one review item across both collections. The scan keeps moderator answers
-and moderator-owned open items intact.
+Aadam Jacobs. Both listings must complete before the scan updates the artist
+review queue and reconciles the two names in `sources.upstream_collections`.
+Every Archive-linked copy gets the same membership. Dropping a collection name
+leaves the recording in place. Other names come from the item metadata.
+
+The review queue skips imported and individually assigned IDs and labels that
+match artists with their own Archive collection. Other undecided labels share
+one review item across both collections. The scan preserves moderator answers
+and moderator-owned open items. See [operator commands](operations.md#operator-commands)
+for recording credits and the local proofs for [Aadam and Taper’s Section](collections-local-proof.md)
+and [Jerry Garcia](garcia-local-proof.md).
 
 An exhausted item failure increments the failure count and allows other items to
 continue. Empty and partial imports still rebuild. Ordinary provider failure

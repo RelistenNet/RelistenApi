@@ -11,6 +11,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Relisten.Catalog;
 using Relisten.Identifiers;
 using Relisten.Search;
 using Relisten.Services.Popularity;
@@ -23,6 +24,7 @@ namespace Relisten.Controllers.V4;
 [ProducesResponseType(typeof(ProblemDetails), 422, "application/problem+json")]
 public sealed class CatalogSearchController(
     CatalogSearchCoordinator coordinator,
+    CuratedCollectionReader collections,
     PopularityRefreshRequest refresh,
     ILogger<CatalogSearchController> logger
 ) : CatalogControllerBase(logger, refresh)
@@ -89,6 +91,22 @@ public sealed class CatalogSearchController(
         );
         Response.Headers.CacheControl = "no-store";
         var result = await coordinator.Search(input, cancellationToken);
+        if (input is { Scope: SearchScope.All, AddTracks: false, ArtistId: null, Page: 1 })
+        {
+            try
+            {
+                var matches = await collections.Search(input.Text, cancellationToken);
+                if (matches.Length > 0)
+                {
+                    result = result with { Page = result.Page with { Collections = matches } };
+                }
+            }
+            catch (Npgsql.NpgsqlException error) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogWarning(error, "Collection links unavailable for search");
+            }
+        }
+
         var json = exchange
             ? System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(result, SearchJson.Options)
             : System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(

@@ -111,6 +111,7 @@ public static class V4CatalogRegistration
         ));
         services.AddTransient<CatalogRankingReader>();
         services.AddTransient<CatalogShowDiscoveryReader>();
+        services.AddTransient<CuratedCollectionReader>();
         services.AddTransient<CatalogImportedVenueMetadataReader>();
         services.AddTransient<CatalogShowMetadataReader>();
         services.AddTransient<CatalogPopularityMetadataReader>();
@@ -141,6 +142,7 @@ public static class V4CatalogRegistration
                 document == "v4" ? action.GroupName == "v4" : action.GroupName != "v4"
         );
         MapId<ArtistId>(options);
+        MapId<CuratedCollectionId>(options);
         MapId<ShowId>(options);
         MapId<SourceId>(options);
         MapId<SourceSetId>(options);

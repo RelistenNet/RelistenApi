@@ -191,3 +191,19 @@ public readonly record struct SourceReviewId(Guid Value) : IUuidCatalogId<Source
 
     public override string ToString() => UuidTypeId.Format(Prefix, Value);
 }
+
+public readonly record struct CuratedCollectionId(Guid Value) : IUuidCatalogId<CuratedCollectionId>
+{
+    public static string Prefix => PublicIdPrefixes.Collection;
+
+    public static CuratedCollectionId Parse(string value) => new(UuidTypeId.Parse(value, Prefix));
+
+    public static bool TryParse(string? value, out CuratedCollectionId id)
+    {
+        var valid = UuidTypeId.TryParse(value, Prefix, out var uuid);
+        id = new(uuid);
+        return valid;
+    }
+
+    public override string ToString() => UuidTypeId.Format(Prefix, Value);
+}
