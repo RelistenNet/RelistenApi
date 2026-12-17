@@ -411,7 +411,9 @@ Mobile and MCP connections share the following policy. Browser sessions have sep
 
 The User Service stores one encrypted response per grant in the same transaction as token rotation. A failure before commit leaves the original token usable. If the response is lost after commit, either replica can recover it. Each retry still passes OAuth, user, and session checks. The retry never extends a deadline.
 
-Deploy the migration and replace every User Service replica before releasing mobile retries. Older replicas revoke sessions on the first duplicate. A server rollback restores that behavior, so disable mobile retries first and leave the additive database changes in place.
+Deploy the migration and replace every User Service replica before releasing mobile retries. An old replica can still issue a 180-day credential after the migration. Once all replicas are ready, check live sessions and unspent refresh tokens against the 365-day deadline from the last exchange. Investigate any short deadlines before publishing.
+
+After the mobile release, roll back only to a version that supports identical retries, starting with [25ac6ae6](https://github.com/RelistenNet/RelistenApi/commit/25ac6ae6cb85d7d5392abc4c9084eb9313516743). Leave the additive database changes in place. Reversing an OTA cannot disable retries on devices already running the update. An emergency downgrade to an older server can revoke a session after a lost response.
 
 For a reconnect, compare the grant ID in the new connection and refresh logs with the previous grant. A new sign-in alone does not show a failed refresh. Check the previous grant for refresh errors, cancellation, and the session’s `revocation_reason` (`logout`, `disconnect`, or `refresh_replay`). Older revocations have no recorded reason.
 
