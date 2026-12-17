@@ -168,6 +168,42 @@ internal sealed class TypesenseClient(HttpClient http)
             cancellationToken
         );
 
+    // Only retain one collection's IDs and comparison fields. Pre-size the
+    // dictionary so a resize doesn't duplicate millions of entries mid-build.
+    public async Task<Dictionary<SearchDocumentKey, SearchFingerprint>> ReadFingerprints(
+        string collection,
+        CancellationToken cancellationToken
+    )
+    {
+        using var metadata = await http.GetFromJsonAsync<JsonDocument>(
+            $"collections/{collection}",
+            cancellationToken
+        );
+        var count = metadata!.RootElement.GetProperty("num_documents").GetInt32();
+        var rows = new Dictionary<SearchDocumentKey, SearchFingerprint>(count);
+        await foreach (
+            var row in Export<StoredFingerprint>(
+                collection,
+                "id,content_hash,popularity_percentile",
+                "",
+                cancellationToken
+            )
+        )
+        {
+            rows.Add(
+                SearchDocumentKey.Parse(row.Id),
+                new SearchFingerprint(row.ContentHash, row.PopularityPercentile)
+            );
+        }
+        return rows;
+    }
+
+    private sealed record StoredFingerprint(
+        string Id,
+        Guid ContentHash,
+        double PopularityPercentile
+    );
+
     public IAsyncEnumerable<IndexedSongName> ExportSongNames(
         string collection,
         string filter,

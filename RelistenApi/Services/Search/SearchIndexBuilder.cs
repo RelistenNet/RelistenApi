@@ -11,7 +11,7 @@ namespace Relisten.Search;
 
 using Document = Dictionary<string, object>;
 
-internal sealed class SearchIndexBuilder(
+internal sealed partial class SearchIndexBuilder(
     TypesenseClient typesense,
     ILogger<SearchIndexBuilder> logger
 )
@@ -158,7 +158,8 @@ internal sealed class SearchIndexBuilder(
         string collection,
         IAsyncEnumerable<Document> documents,
         CancellationToken cancellationToken,
-        bool upsert = false
+        bool upsert = false,
+        Dictionary<SearchDocumentKey, SearchFingerprint>? existing = null
     )
     {
         var batch = new StringBuilder();
@@ -167,6 +168,19 @@ internal sealed class SearchIndexBuilder(
 
         await foreach (var document in documents.WithCancellation(cancellationToken))
         {
+            var next = SearchFingerprint.Stamp(document);
+            if (
+                existing != null
+                && existing.Remove(
+                    SearchDocumentKey.Parse((string)document["id"]),
+                    out var previous
+                )
+                && previous.Matches(next)
+            )
+            {
+                continue;
+            }
+
             batch.AppendLine(JsonSerializer.Serialize(document, TypesenseClient.Json));
             size++;
 

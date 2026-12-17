@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Relisten.Search;
 
@@ -6,6 +7,56 @@ namespace RelistenApiTests.Search;
 [TestFixture, Category("LocalIngestion")]
 public sealed class TestSearchIndexBuild
 {
+    [Test]
+    public async Task ReconcileSkipsSmallRankShiftsUntilTheyAccumulateAndAlwaysWritesContent()
+    {
+        MigratedTestDatabase.RequireLocalDatabase();
+        await using var index = new TestIndex();
+        var buildId = Guid.NewGuid().ToString("N");
+        await index.Build(buildId, Show(0.008));
+
+        Assert.That(await index.Reconcile(Show(0.0087)), Is.Zero);
+        Assert.That(
+            (await index.Show())!.PopularityPercentile,
+            Is.EqualTo(0.008).Within(0.0000001)
+        );
+        Assert.That(await index.Reconcile(Show(0.009)), Is.EqualTo(1));
+        Assert.That(await index.Reconcile(Show(0.0091, "New venue")), Is.EqualTo(1));
+        Assert.That((await index.Show())!.Label, Is.EqualTo("New venue"));
+        Assert.That(await index.Reconcile(Show(0.0091, "New venue")), Is.Zero);
+        await index.AssertPublished(buildId);
+        Assert.That(await index.Collections(), Is.EquivalentTo(index.Names(buildId)));
+    }
+
+    [Test]
+    public async Task ReconcileDefersDeletesUntilEveryCollectionSucceedsAndCanResumePartialWrites()
+    {
+        MigratedTestDatabase.RequireLocalDatabase();
+        await using var index = new TestIndex();
+        await index.Build();
+        await index.AddLegacyPerformance();
+        var added = new Dictionary<string, object> { ["id"] = "added" };
+        var invalid = new Dictionary<string, object>
+        {
+            ["id"] = "bad",
+            ["date"] = new { invalid = true },
+        };
+        Assert.ThrowsAsync<InvalidOperationException>(() => index.Reconcile(added, invalid));
+        Assert.That(await index.HasLegacyPerformance(), Is.True);
+        Assert.That(await index.Show(), Is.Not.Null);
+        Assert.That(await index.Reconcile(added), Is.Zero);
+        Assert.That(await index.Show(), Is.Null);
+        Assert.That(await index.HasLegacyPerformance(), Is.False);
+    }
+
+    private static Dictionary<string, object> Show(double percentile, string label = "Venue") =>
+        new()
+        {
+            ["id"] = "show",
+            ["label"] = label,
+            ["popularity_percentile"] = percentile,
+        };
+
     [Test]
     public async Task RejectedDocumentRemovesTheFailedBuildAndKeepsThePublishedCollections()
     {
@@ -114,18 +165,43 @@ public sealed class TestSearchIndexBuild
             return buildId;
         }
 
+        private static SearchBuildDocuments Documents(Dictionary<string, object>[] entities) =>
+            new(
+                Rows("review"),
+                Rows("performance"),
+                Rows("recording"),
+                entities.ToAsyncEnumerable()
+            );
+
         public Task Build(string buildId, params Dictionary<string, object>[] entities) =>
-            builder.Build(
+            builder.Build(prefix, buildId, Documents(entities), CancellationToken.None);
+
+        public async Task<long> Reconcile(params Dictionary<string, object>[] entities)
+        {
+            var result = await builder.Reconcile(
                 prefix,
-                buildId,
-                new SearchBuildDocuments(
-                    Rows("review"),
-                    Rows("performance"),
-                    Rows("recording"),
-                    entities.ToAsyncEnumerable()
-                ),
+                Documents(entities),
                 CancellationToken.None
             );
+            return result.Writes.Values.Sum();
+        }
+
+        private const string LegacyId = "perf_0000000abcde000000012345";
+
+        public Task AddLegacyPerformance() =>
+            client.Import(
+                Alias("performances"),
+                JsonSerializer.Serialize(new { id = LegacyId }),
+                false,
+                CancellationToken.None
+            );
+
+        public async Task<bool> HasLegacyPerformance() =>
+            await client.ReadDocument(Alias("performances"), LegacyId, CancellationToken.None)
+            != null;
+
+        public Task<SearchDocument?> Show() =>
+            client.ReadDocument(Alias("entities"), "show", CancellationToken.None);
 
         public async Task<string> CreatePerformanceCollection(string suffix)
         {
