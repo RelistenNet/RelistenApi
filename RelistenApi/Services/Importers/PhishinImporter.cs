@@ -36,7 +36,12 @@ namespace Relisten.Import
         private IDictionary<string, VenueWithShowCount?> existingVenues =
             new Dictionary<string, VenueWithShowCount?>();
 
+        private readonly RecordingIngestor recordings;
+        private readonly DbService recordingDb;
+
         public PhishinImporter(
+            RecordingIngestor recordings,
+            DbService recordingDb,
             CatalogRebuildService catalog,
             VenueService venueService,
             TourService tourService,
@@ -54,6 +59,8 @@ namespace Relisten.Import
             : base(catalog, log)
         {
             this.linkService = linkService;
+            this.recordings = recordings;
+            this.recordingDb = recordingDb;
             _setlistSongService = setlistSongService;
             _setlistShowService = setlistShowService;
             _sourceService = sourceService;
@@ -684,7 +691,14 @@ namespace Relisten.Import
 
                     try
                     {
-                        await ProcessOneShow(stats, artist, src, show, ctx);
+                        var recording = await recordings.PhishAsync(
+                            artist,
+                            show.id.ToString(),
+                            show.date,
+                            show.taper_notes,
+                            ctx?.CancellationToken.ShutdownToken ?? default
+                        );
+                        await ProcessOneShow(stats, artist, src, show, ctx, recording);
                     }
                     catch (Exception e)
                     {
@@ -722,25 +736,29 @@ namespace Relisten.Import
             return stats;
         }
 
-        private async Task ProcessOneShow(
+        private async Task<bool> ProcessOneShow(
             ImportStats stats,
             Artist artist,
             ArtistUpstreamSource src,
             PhishinShow show,
-            PerformContext? ctx
+            PerformContext? ctx,
+            PreparedRecording? recording
         )
         {
             using var scope = new TransactionScope(
                 TransactionScopeOption.Required,
-                new TransactionOptions()
+                new TransactionOptions
                 {
                     IsolationLevel =
                         Transaction.Current?.IsolationLevel ?? IsolationLevel.RepeatableRead,
                 },
                 TransactionScopeAsyncFlowOption.Enabled
             );
-
-            Source? dbSource = existingSources.GetValue(show.id.ToString());
+            var listed = existingSources.GetValue(show.id.ToString());
+            var dbSource =
+                listed == null
+                    ? null
+                    : await _sourceService.ForArtistAndIdForUpdate(artist, listed.id);
 
             if (dbSource == null)
             {
@@ -787,7 +805,13 @@ namespace Relisten.Import
                     )
                 ).Count();
             }
-            else if (show.updated_at > dbSource.updated_at)
+            else if (
+                show.updated_at > dbSource.updated_at
+                || (
+                    show.updated_at == dbSource.updated_at
+                    && (show.taper_notes ?? "") != (dbSource.taper_notes ?? "")
+                )
+            )
             {
                 dbSource.updated_at = show.updated_at;
                 dbSource.venue_id = existingVenues[show.venue.id.ToString()]!.id;
@@ -818,7 +842,21 @@ namespace Relisten.Import
                 );
             }
 
+            var changed = false;
+            if ((dbSource.taper_notes ?? "") == (show.taper_notes ?? ""))
+            {
+                changed = (
+                    await RecordingStore.SaveAsync(
+                        recordingDb,
+                        dbSource,
+                        recording,
+                        recordings.Policy,
+                        log
+                    )
+                ).FieldsChanged;
+            }
             scope.Complete();
+            return changed;
         }
     }
 }
