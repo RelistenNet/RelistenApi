@@ -596,6 +596,13 @@ public static partial class VenueNormalizer
         : key.Length <= 3 && RegionsByKey.TryGetValue(key.Replace(" ", ""), out region) ? region
         : null;
 
+    // In a heading, a recognised region distinguishes "Toronto, Ontario,
+    // Canada" from "The Crossing, Birmingham, UK". Both parse as trusted
+    // localities when the caller has already isolated the city.
+    internal static bool IsCountry(string field) => Countries.ContainsKey(Normalize(field));
+
+    internal static bool IsRegionOrCountry(string field) => Recognised(Normalize(field));
+
     private static bool Recognised(string key) =>
         Region(key) != null || Countries.ContainsKey(key) || NearRegion(key) != null;
 
