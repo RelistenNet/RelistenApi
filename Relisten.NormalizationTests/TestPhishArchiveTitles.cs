@@ -49,6 +49,29 @@ public class TestPhishArchiveTitles
     }
 
     [Test]
+    public void TapeCutsCanSplitAnAliasOrSeparateTwoWords()
+    {
+        var song = SongId.New();
+        var alternate = SongId.New();
+        var lookup = new SongLookup(
+            [],
+            new Dictionary<string, SongId>
+            {
+                ["yem"] = song,
+                ["divided sky"] = alternate,
+                ["dividedsky"] = song,
+            }
+        );
+
+        lookup.Resolve(TitleParser.Parse("YE//M").Parts.Single())!.Songs.Should().Equal(song);
+        lookup
+            .Resolve(TitleParser.Parse("Divided//Sky").Parts.Single())!
+            .Songs.Should()
+            .Equal(alternate);
+        lookup.Resolve(TitleParser.Parse("YE//X").Parts.Single()).Should().BeNull();
+    }
+
+    [Test]
     public void TheArticleFallbackKeepsTheExactSongWhenBothNamesExist()
     {
         var first = new CatalogueSong(SongId.New(), "The Song", SongKind.Song);

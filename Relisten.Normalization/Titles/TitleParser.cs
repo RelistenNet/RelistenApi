@@ -52,7 +52,7 @@ public sealed record ParsedTitle(string Raw, IReadOnlyList<TitlePart> Parts)
 /// Version is part of every claim's author_ref that depends on the parse.
 public static partial class TitleParser
 {
-    public const string Version = "title-parse/2";
+    public const string Version = "title-parse/3";
 
     private static readonly Dictionary<string, TrackQualifier> QualifierWords = new()
     {
@@ -63,6 +63,8 @@ public static partial class TitleParser
         ["rep"] = TrackQualifier.Reprise,
         ["partial"] = TrackQualifier.Partial,
         ["cut"] = TrackQualifier.Partial,
+        ["cut in"] = TrackQualifier.Partial,
+        ["cut out"] = TrackQualifier.Partial,
         ["fade"] = TrackQualifier.Partial,
         ["fade in"] = TrackQualifier.Partial,
         ["fade out"] = TrackQualifier.Partial,
@@ -168,6 +170,13 @@ public static partial class TitleParser
         text = StripIdentifier(text);
         text = StripTrackNumber(text, trackPosition, fromFileName);
         text = EncorePrefix().Replace(text, "");
+        text = EncoreSuffix().Replace(text, "");
+        var soundcheck = SoundcheckMarker().Match(text);
+        if (soundcheck.Success)
+        {
+            text = text.Remove(soundcheck.Index, soundcheck.Length).Trim();
+        }
+        text = MedleyContents(text) ?? text;
         // "(>)" is a segue marker in brackets; any other arrow in brackets is a note.
         text = BracketedSegue().Replace(text, " > ");
 
@@ -220,7 +229,7 @@ public static partial class TitleParser
         }
 
         // A soundcheck covers the whole track: "(Check) Jam > Leaves" is a soundcheck medley.
-        if (parts.Any(p => p.Qualifiers.Contains(TrackQualifier.Soundcheck)))
+        if (soundcheck.Success || parts.Any(p => p.Qualifiers.Contains(TrackQualifier.Soundcheck)))
         {
             parts = parts
                 .Select(p =>
@@ -236,6 +245,20 @@ public static partial class TitleParser
 
         return new ParsedTitle(raw, parts);
     }
+
+    // An explicit medley label names the contents of the parentheses,
+    // unlike a recording note such as "(aud > sbd)" after a song.
+    internal static string? MedleyContents(string label)
+    {
+        var match = NamedMedley().Match(label);
+        return match.Success ? match.Groups["songs"].Value.Trim() : null;
+    }
+
+    [GeneratedRegex(
+        @"^med(?:ley|ely)\s*\((?<songs>[^()]{1,180}>[^()]{1,180})\)$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex NamedMedley();
 
     private static string StripFileName(string text)
     {
@@ -261,17 +284,57 @@ public static partial class TitleParser
         return text;
     }
 
+    // Version 2 could consume a song's first word as part of a dated
+    // filename, a number before a hyphen, or an initial as an encore marker.
+    // Reproduce that boundary only to verify an existing single-part match.
+    internal static bool PreviouslyStrippedPrefix(string raw, string written)
+    {
+        var text = StripFileName(raw.Trim());
+        var prefix = Identifier().Match(text);
+        if (!prefix.Success)
+        {
+            prefix = LegacyPrefix().Match(text);
+        }
+
+        if (!prefix.Success)
+        {
+            return false;
+        }
+
+        var rest = text[prefix.Length..].TrimStart(' ', '-', '_', '.');
+        return Parse(rest).Parts is [var part] && part.Text == written;
+    }
+
+    [GeneratedRegex(
+        @"^(?:\d{1,3}-(?=\d)|e\.(?=\p{L}\.))",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex LegacyPrefix();
+
     private static string StripIdentifier(string text)
     {
+        var code = DatedTrack().Match(text);
+        if (code.Success)
+        {
+            var label = text[code.Length..].Replace('_', ' ');
+            return CodecSuffix().IsMatch(label) ? "" : DerivativePrefix().Replace(label, "");
+        }
+
         var stripped = Identifier().Replace(text, "");
         return stripped.Length == text.Length ? text : stripped.TrimStart(' ', '-', '_', '.');
     }
 
-    private static string StripTrackNumber(string text, int? trackPosition, bool fromFileName)
+    internal static string StripTrackNumber(string text, int? trackPosition, bool fromFileName)
     {
         // A time before the name ("05:12 - Nebraska", "4:43) Nebraska") is a duration or a
         // cue; "5:15" alone is a name.
         text = DurationPrefix().Replace(text, "");
+        var disc = DiscAndTrack().Match(text);
+        if (disc.Success)
+        {
+            return text[disc.Length..];
+        }
+
         var punctuated = PunctuatedTrackNumber().Match(text);
         if (punctuated.Success)
         {
@@ -325,6 +388,9 @@ public static partial class TitleParser
                             || raw.Contains('→')
                             || words.Any(RecordingWords.Contains)
                             || words.Contains("cover")
+                            || inner is "live debut" or "debut" or "first time played"
+                            || inner is "a cappella" or "a capella" or "acapella" or "acappella"
+                            || inner.StartsWith("song by ", StringComparison.Ordinal)
                             || words.Any(w => w is "tease" or "teases" or "quote")
                             || words.Length > 0 && words.All(w => w.All(char.IsDigit))
                         )
@@ -336,6 +402,7 @@ public static partial class TitleParser
 
                     if (inner.StartsWith("w ") || inner.StartsWith("with "))
                     {
+                        notes.Add(raw);
                         qualifiers.Add(TrackQualifier.WithGuest);
                         return " ";
                     }
@@ -370,6 +437,8 @@ public static partial class TitleParser
 
         text = Markers().Replace(text, "");
         text = TrailingPlus().Replace(text, "").Trim(' ', '-', '_', '.', ',', ':', ';');
+        // An unbracketed "w/" can join songs ("Happy w/ Mountain Jam").
+        // Capitalization alone cannot establish a guest credit.
         var recording = TrailingRecordingWords().Match(text);
         if (recording.Success && recording.Index > 0)
         {
@@ -407,7 +476,13 @@ public static partial class TitleParser
         var tokens = key.Split(' ');
         // A title that is only "Encore" is the encore break, not a song.
         var noise =
-            key == "encore"
+            key
+                is "encore"
+                    or "call for encore"
+                    or "call for an encore"
+                    or "encore call"
+                    or "encore break"
+                    or "encore intro"
             || tokens.All(t => NoiseWords.Contains(t) || t.All(char.IsDigit))
                 && tokens.Any(t => !SetWords.Contains(t) && !t.All(char.IsDigit));
         return noise ? PartHint.Noise : PartHint.Song;
@@ -431,30 +506,86 @@ public static partial class TitleParser
     [GeneratedRegex(@"^[1-9]\d{2}\s+")]
     private static partial Regex DiscTrackCode();
 
+    private const string CodecLabel =
+        @"(?:fixed|fix|vbr|split|flac|remaster|edit|mp3|new|patched|repaired|24bit|16bit)";
+
+    // "new vbr" names a derivative. "New Orleans" can be the song.
+    [GeneratedRegex(
+        @"^" + CodecLabel + @"(?: (?:" + CodecLabel + @"|[0-9]+))?$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    internal static partial Regex CodecSuffix();
+
+    [GeneratedRegex(
+        @"^(?:vbr|mp3|flac)\s+(?=\S)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex DerivativePrefix();
+
+    // Unpadded dates and underscores are common in tags copied from
+    // filenames. Stop at the track code so the first word survives.
+    [GeneratedRegex(
+        @"^[a-z_]*(?:\d{4}|\d{2})[-.]\d{1,2}[-.]\d{1,2}[\w.]{0,40}?t\d{1,3}[ _-]+(?=\p{L}|\d{1,4}$)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex DatedTrack();
+
     // A taper's file identifier: optional letters, a date, then disc/set/track codes, up to a
     // separator: "wsp2007-04-14set2t05-", "gd83-03-27 s2t08 ", "Abear_2023-09-28_S202".
+    // A trailing -NN on a recorder stem is the file index. DatedTrack
+    // handles actual numeric song titles after explicit track codes first.
     [GeneratedRegex(
-        @"^[a-z_]*(?:\d{4}|\d{2})[-._]?\d{2}[-._]?\d{2}[a-z0-9._]*(?:\s+(?:[sd]\d+t\d+|t\d+)\b)?(?=[\s\-]|$)",
+        @"^[a-z_]*(?:\d{4}|\d{2})[-._]?\d{2}[-._]?\d{2}[a-z0-9._]*(?:-\d{2}(?:\s+[^\p{L}\p{N}]+)?$|\s+(?:[sd]\d+t\d+|t\d+)\b)?(?=[\s\-]|$)",
         RegexOptions.IgnoreCase
     )]
     private static partial Regex Identifier();
 
-    [GeneratedRegex(@"^(?:d|cd|disc|s|set)?\s*\d{1,3}\s*(?:[.)\]_-]|:(?!\d)|t\d+)\s*")]
+    // A bare disc number is one digit. Requiring the track and a word
+    // keeps both "7-11" and "32-20 Blues" intact.
+    [GeneratedRegex(
+        @"^(?:(?:d|cd|disc|s|set)\s*\d{1,2}|\d)-\d{2}\s+(?=\p{L})",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex DiscAndTrack();
+
+    [GeneratedRegex(
+        @"^(?:(?:d|cd|disc|s|set)\d{1,3}-(?=\d)|0[1-9]-\d{2}-(?=\p{L})|0\d-(?=\d)|(?:d|cd|disc|s|set)\s*\d{1,2}[,._ -]*t(?:rack|rk)?[._ -]*\d{1,3}\b[. _-]*|(?:d|cd|disc|s|set)?\s*\d{1,3}\s*(?:[.)\]_]|[-:](?!\d)|t\d+)\s*)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
     private static partial Regex PunctuatedTrackNumber();
 
-    [GeneratedRegex(@"^\d{1,2}:\d{2}(?::\d{2})?\s*[-)\]]\s*")]
+    [GeneratedRegex(
+        @"^(?:\d{1,2}:\d{2}(?::\d{2})?\s+){2,}(?=\S)|^\d{1,2}:\d{2}(?::\d{2})?\s*[-)\]]\s*"
+    )]
     private static partial Regex DurationPrefix();
 
     [GeneratedRegex(@"^(\d{1,3})\s+(?=\S)")]
     private static partial Regex BareTrackNumber();
 
-    [GeneratedRegex(@"^(?:encore|enc|e)\s*[:.]\s*", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(
+        @"^(?:e[1-4]\s*:|(?:encore|enc|e)\s*(?::|\.(?!\p{L}\.))|[\[(]e(?:ncore)?[\])](?=\s*\S)|encore\s*-(?=\s+\S))\s*",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
     private static partial Regex EncorePrefix();
+
+    // "Ripple (Encore)" and "E: Ripple" name the same song. Keep
+    // standalone "Encore" available to classify as a break.
+    [GeneratedRegex(
+        @"(?<=\S)\s+[\[(](?:enc(?:ore)?\.?|e)[\])]\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    internal static partial Regex EncoreSuffix();
+
+    [GeneratedRegex(
+        @"^sound[ -]?check\s*:\s*(?=\S)|\s+-\s+sound[ -]?check$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    internal static partial Regex SoundcheckMarker();
 
     // Segue markers: "->", "-->", ">", "→", "»", and a slash between words ("Drums/Space",
     // "crowd / tuning") but not inside a name ("AC/DC Bag", "w/ Branford").
     [GeneratedRegex(@"\s*(?:-+>|>+|→|»)\s*|(?<=\p{L}{3})/(?=\p{L}{3})|\s+/\s+")]
-    private static partial Regex SegueSplit();
+    internal static partial Regex SegueSplit();
 
     [GeneratedRegex(@"[\(\[](?<inner>[^\)\]]*)[\)\]]")]
     private static partial Regex Parenthetical();
@@ -487,9 +618,9 @@ public static partial class TitleParser
 
     // A recorder's file code after the name: "Cassidy 080925_201809_TrMic".
     [GeneratedRegex(@"(?<=\p{L}.*)\s+\S*\d{4,}\S*_\S*$|(?<=\p{L}.*)\s+\S*_\S*\d{4,}\S*$")]
-    private static partial Regex TrailingFileCode();
+    internal static partial Regex TrailingFileCode();
 
     // Footnote markers taper notes refer to: "Drive*", "Magic Carpet Ride*#", "bearsong **".
-    [GeneratedRegex(@"[\*#%\^~@†‡]+")]
+    [GeneratedRegex(@"(?<=\p{L})@\d{1,2}$|[\*#%\^~@†‡]+")]
     private static partial Regex Markers();
 }

@@ -11,6 +11,9 @@ internal static class PhishArchiveTitles
     [
         "intro",
         "encore break",
+        "encore intro",
+        "callback",
+        "trey banter",
         "rowdy wooks",
         // phish.in's catalogue treats the audience game as non-song.
         "big ball jam",
@@ -27,7 +30,7 @@ internal static class PhishArchiveTitles
             return null;
         }
 
-        if (Noise.Contains(key))
+        if (Noise.Contains(key) || key.StartsWith("banter ", StringComparison.Ordinal))
         {
             return new PartDecision([], TrackMatcher.Exact, TrackBasis.Noise);
         }
@@ -43,6 +46,9 @@ internal static class PhishArchiveTitles
 
         return known.TryGetValue(alternate, out var hit)
             ? new PartDecision([hit.Song], TrackMatcher.Exact, TrackBasis.Alias, qualifier)
+            {
+                MatchedKey = alternate,
+            }
             : null;
     }
 }

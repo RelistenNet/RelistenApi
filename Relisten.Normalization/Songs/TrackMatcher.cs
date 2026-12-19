@@ -16,6 +16,10 @@ public sealed record PartDecision(
     TrackQualifier? Qualifier = null
 )
 {
+    /// Catalogue spelling that actually matched, after folding a track
+    /// number, dropping a qualifier or trying the alternate article.
+    internal string? MatchedKey { get; init; }
+
     /// For a ruling kept by position: the normalised text it was written for.
     public string? Text { get; init; }
 }
@@ -39,7 +43,7 @@ public sealed record MatchResult(
 /// Archive names. A person's row locks the track.
 public static class TrackMatcher
 {
-    public const string Author = "title-matcher@2.3.0";
+    public const string Author = "title-matcher@2.4.0";
     public const float Threshold = 0.9f;
     internal const float Exact = 0.95f;
 
@@ -48,36 +52,8 @@ public static class TrackMatcher
         IReadOnlyDictionary<string, PartDecision>? extra = null
     )
     {
-        var known = state
-            .SongNames.Select(n => (n.Key, Song: n.Value, Basis: TrackBasis.SongName))
-            .Concat(
-                state
-                    .Aliases.Where(a => !state.SongNames.ContainsKey(a.Key))
-                    .Select(a => (a.Key, Song: a.Value, Basis: TrackBasis.Alias))
-            )
-            .ToDictionary(k => k.Key, k => (k.Song, k.Basis));
-        var typoIndex = known.Keys.GroupBy(k => k[0]).ToDictionary(g => g.Key, g => g.ToList());
+        var lookup = new SongLookup(state.SongNames, state.Aliases, state.ExactOnlyAliases);
         var cache = new Dictionary<(TitlePart, bool), PartDecision?>();
-
-        PartDecision? Lookup(string key, TrackQualifier? qualifier)
-        {
-            key = TrackNumberFold.Fold(
-                key,
-                k => known.ContainsKey(k) || extra?.ContainsKey(k) == true
-            );
-            if (known.TryGetValue(key, out var hit))
-            {
-                return new PartDecision([hit.Song], Exact, hit.Basis, qualifier);
-            }
-
-            return extra != null && extra.TryGetValue(key, out var given)
-                ? given with
-                {
-                    Basis = TrackBasis.Ruling,
-                    Qualifier = qualifier,
-                }
-                : null;
-        }
 
         PartDecision? Decide(TitlePart part, bool phishArchive)
         {
@@ -87,35 +63,7 @@ public static class TrackMatcher
                 return cached;
             }
 
-            var bare = part.Bare != null ? Lookup(part.Bare, part.BareQualifier) : null;
-            var decision = Lookup(part.Key, null) ?? bare;
-            // An alias that is its song's name and a qualifier word ("sweet emotion jam" for
-            // Sweet Emotion) is that song played that way: it keeps the word, as the bare
-            // name would have. A song's own name ("Tweezer Reprise") keeps none.
-            if (
-                decision is { Basis: TrackBasis.Alias, Qualifier: null }
-                && bare != null
-                && bare.Songs.SequenceEqual(decision.Songs)
-            )
-            {
-                decision = decision with { Qualifier = bare.Qualifier };
-            }
-            if (decision == null && phishArchive)
-            {
-                decision =
-                    PhishArchiveTitles.Match(part.Key, known)
-                    ?? PhishArchiveTitles.Match(part.Bare, known, part.BareQualifier);
-            }
-
-            if (decision == null && part.Hint == PartHint.Noise)
-            {
-                decision = new PartDecision([], Exact, TrackBasis.Noise);
-            }
-            else if (decision == null && TypoMatch(part.Key, typoIndex) is { } near)
-            {
-                decision = new PartDecision([known[near].Song], Threshold, known[near].Basis);
-            }
-
+            var decision = lookup.Resolve(part, phishArchive, extra) ?? lookup.Suggest(part.Key);
             cache[cacheKey] = decision;
             return decision;
         }
@@ -183,7 +131,7 @@ public static class TrackMatcher
             var anySong = decisions.Any(d => d.Decision is { Songs.Count: > 0 });
             if (decisions.Any(d => d.Decision == null) && !(anySong && decisions.Count > 1))
             {
-                if (track.Existing.Count > 0)
+                if (track.Existing.Count > 0 && !KeepEarlierMatch(track, lookup))
                 {
                     cleared.Add(track.Uuid);
                 }
@@ -191,64 +139,97 @@ public static class TrackMatcher
                 continue;
             }
 
-            var number = 1;
-            foreach (var (part, decision) in decisions)
-            {
-                if (decision == null)
-                {
-                    records.Add(
-                        new TrackPartRecord(
-                            track.Uuid,
-                            number++,
-                            null,
-                            part.Text,
-                            part.SegueAfter,
-                            part.Qualifiers,
-                            Threshold,
-                            Resolved: false,
-                            Basis: TrackBasis.Open,
-                            Notes: part.Notes
-                        )
-                    );
-                    continue;
-                }
-
-                var qualifiers =
-                    decision.Qualifier is not { } qualifier || part.Qualifiers.Contains(qualifier)
-                        ? part.Qualifiers
-                        : [.. part.Qualifiers, qualifier];
-                // A part naming several songs (an unparsed "space wrangler walkin") becomes one
-                // record per song, each segueing into the next; a soundcheck covers them all.
-                IReadOnlyList<TrackQualifier> everySong = qualifiers.Contains(
-                    TrackQualifier.Soundcheck
-                )
-                    ? [TrackQualifier.Soundcheck]
-                    : [];
-                var songs =
-                    decision.Songs.Count == 0
-                        ? [(SongId?)null]
-                        : decision.Songs.Select(s => (SongId?)s).ToList();
-                for (var i = 0; i < songs.Count; i++)
-                {
-                    var last = i == songs.Count - 1;
-                    records.Add(
-                        new TrackPartRecord(
-                            track.Uuid,
-                            number++,
-                            songs[i],
-                            part.Text,
-                            last ? part.SegueAfter : true,
-                            last ? qualifiers : everySong,
-                            decision.Confidence,
-                            Basis: decision.Basis,
-                            Notes: last ? part.Notes : []
-                        )
-                    );
-                }
-            }
+            records.AddRange(PlaceParts(track.Uuid, decisions));
         }
 
         return new MatchResult(records, cleared);
+    }
+
+    // Leave the original decision and its provenance untouched if the new
+    // parser recovers a prefix but cannot resolve the longer title. A removed
+    // alias must still invalidate its derived rows, even on a legacy title.
+    private static bool KeepEarlierMatch(CatalogueTrack track, SongLookup lookup)
+    {
+        if (
+            track.Title.Parts.Count != 1
+            || track.Existing is not [{ Resolved: true, Text: { } written } previous]
+            || !TitleParser.PreviouslyStrippedPrefix(track.Title.Raw, written)
+        )
+        {
+            return false;
+        }
+
+        if (previous.Basis == TrackBasis.Ruling)
+        {
+            return true;
+        }
+
+        return previous.SongId is { } song
+            && TitleParser.Parse(written).Parts is [var part]
+            && lookup.Resolve(part, track.IsPhishArchiveRecording)?.Songs is [var confirmed]
+            && confirmed == song;
+    }
+
+    internal static List<TrackPartRecord> PlaceParts(
+        Guid trackUuid,
+        IEnumerable<(TitlePart Part, PartDecision? Decision)> decisions
+    )
+    {
+        var records = new List<TrackPartRecord>();
+        var number = 1;
+        foreach (var (part, decision) in decisions)
+        {
+            if (decision == null)
+            {
+                records.Add(
+                    new TrackPartRecord(
+                        trackUuid,
+                        number++,
+                        null,
+                        part.Text,
+                        part.SegueAfter,
+                        part.Qualifiers,
+                        Threshold,
+                        Resolved: false,
+                        Basis: TrackBasis.Open,
+                        Notes: part.Notes
+                    )
+                );
+                continue;
+            }
+
+            var qualifiers =
+                decision.Qualifier is not { } qualifier || part.Qualifiers.Contains(qualifier)
+                    ? part.Qualifiers
+                    : [.. part.Qualifiers, qualifier];
+            // A part naming several songs (an unparsed "space wrangler walkin") becomes one
+            // record per song, each segueing into the next; a soundcheck covers them all.
+            IReadOnlyList<TrackQualifier> everySong = qualifiers.Contains(TrackQualifier.Soundcheck)
+                ? [TrackQualifier.Soundcheck]
+                : [];
+            var songs =
+                decision.Songs.Count == 0
+                    ? [(SongId?)null]
+                    : decision.Songs.Select(s => (SongId?)s).ToList();
+            for (var i = 0; i < songs.Count; i++)
+            {
+                var last = i == songs.Count - 1;
+                records.Add(
+                    new TrackPartRecord(
+                        trackUuid,
+                        number++,
+                        songs[i],
+                        part.Text,
+                        last ? part.SegueAfter : true,
+                        last ? qualifiers : everySong,
+                        decision.Confidence,
+                        Basis: decision.Basis,
+                        Notes: last ? part.Notes : []
+                    )
+                );
+            }
+        }
+        return records;
     }
 
     /// A track's written rows as decisions, in title order. Consecutive rows of one kind
@@ -392,19 +373,4 @@ public static class TrackMatcher
             .Where(s => s.Song != null)
             .Select(s => new EvidenceRecord(s.Uuid, s.Song!.Value, confidence))
             .ToList();
-
-    private static string? TypoMatch(string key, IReadOnlyDictionary<char, List<string>> index)
-    {
-        if (key.Length < 4 || !index.TryGetValue(key[0], out var candidates))
-        {
-            return null;
-        }
-
-        var limit = key.Length >= 10 ? 2 : 1;
-        var near = candidates
-            .Where(c => TitleGrouper.BoundedLevenshtein(key, c, limit) <= limit)
-            .Take(2)
-            .ToList();
-        return near.Count == 1 ? near[0] : null; // ambiguous typos stay unresolved
-    }
 }

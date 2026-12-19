@@ -60,6 +60,10 @@ public sealed class CatalogueState
     public required IReadOnlyList<CatalogueSong> Songs { get; init; }
     public required IReadOnlyDictionary<string, SongId> Aliases { get; init; }
 
+    /// Spelling imports validate the listed keys only. A later full match must
+    /// not expand a reviewed abbreviation by a typo ("2000" for "2001").
+    public IReadOnlySet<string> ExactOnlyAliases { get; init; } = new HashSet<string>();
+
     public IEnumerable<CatalogueTrack> UnresolvedTracks => Tracks.Where(t => t.Unresolved);
 
     /// Titles a person has an open review item about: theirs to settle, never the LLM's.
@@ -68,10 +72,7 @@ public sealed class CatalogueState
     /// Song names are looked up directly, so a name needs no alias. A name two songs share
     /// matches neither.
     public IReadOnlyDictionary<string, SongId> SongNames =>
-        songNames ??= Songs
-            .GroupBy(s => TitleNormalizer.Normalize(s.Name))
-            .Where(g => g.Key.Length > 0 && g.Count() == 1)
-            .ToDictionary(g => g.Key, g => g.Single().Id);
+        songNames ??= SongLookup.UniqueNames(Songs);
 
     private IReadOnlyDictionary<string, SongId>? songNames;
 
@@ -82,11 +83,7 @@ public sealed class CatalogueState
         bool allTracks = false
     )
     {
-        var artist = await connection.QuerySingleAsync<(int Id, string Name, string Slug)>(
-            "SELECT id, name, slug FROM artists WHERE uuid = @artistUuid",
-            new { artistUuid },
-            tx
-        );
+        var artist = await SongVocabulary.LoadAsync(connection, tx, artistUuid);
 
         var tracks = await connection.QueryAsync<(
             Guid Uuid,
@@ -116,7 +113,7 @@ public sealed class CatalogueState
             """,
             new
             {
-                artist.Id,
+                Id = artist.ArtistId,
                 allTracks,
                 isPhish = artist.Slug == "phish",
             },
@@ -165,7 +162,7 @@ public sealed class CatalogueState
                 """,
                 new
                 {
-                    artist.Id,
+                    Id = artist.ArtistId,
                     artistUuid,
                     allTracks,
                     open = allTracks ? [] : tracks.Select(t => t.Uuid).ToArray(),
@@ -193,34 +190,7 @@ public sealed class CatalogueState
             WHERE ss.artist_id = @Id
               AND NOT EXISTS (SELECT 1 FROM norm.song_evidence e WHERE e.setlist_song_uuid = ss.uuid)
             """,
-            new { artist.Id },
-            tx
-        );
-
-        var songs = await connection.QueryAsync<CatalogueSong>(
-            """
-            SELECT id, name, kind FROM norm.songs
-            WHERE artist_uuid = @artistUuid AND merged_into IS NULL ORDER BY name, id
-            """,
-            new { artistUuid },
-            tx
-        );
-
-        // An alias of a merged song names its survivor (readers follow merged_into).
-        var aliases = await connection.QueryAsync<(string Normalized, SongId Song)>(
-            """
-            WITH RECURSIVE survivor AS (
-                SELECT id AS song, id, merged_into, 0 AS depth FROM norm.songs WHERE artist_uuid = @artistUuid
-                UNION ALL
-                SELECT s.song, m.id, m.merged_into, s.depth + 1
-                FROM survivor s JOIN norm.songs m ON m.id = s.merged_into
-                WHERE s.depth < 20
-            )
-            SELECT a.normalized, v.id
-            FROM norm.song_aliases a JOIN survivor v ON v.song = a.song_id AND v.merged_into IS NULL
-            WHERE a.artist_uuid = @artistUuid
-            """,
-            new { artistUuid },
+            new { Id = artist.ArtistId },
             tx
         );
 
@@ -262,8 +232,9 @@ public sealed class CatalogueState
                 ))
                 .Where(s => s.Key.Length > 0)
                 .ToList(),
-            Songs = songs.ToList(),
-            Aliases = aliases.ToDictionary(a => a.Normalized, a => a.Song),
+            Songs = artist.Songs,
+            ExactOnlyAliases = artist.ExactOnlyAliases ?? [],
+            Aliases = artist.Aliases,
         };
     }
 }

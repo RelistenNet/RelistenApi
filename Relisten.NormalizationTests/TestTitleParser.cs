@@ -35,16 +35,23 @@ public class TestTitleParser
     [TestCase("Magic Carpet Ride*#", null, "magic carpet ride")]
     [TestCase("bearsong **", null, "bearsong")]
     [TestCase("E: Six Of One", null, "six of one")]
+    [TestCase("Ripple > (Encore)", null, "ripple >")]
     [TestCase("Blue sky blues (12:50)", null, "blue sky blues")]
     [TestCase("Axilla (Part II)", null, "axilla part ii")]
     [TestCase("Paris (Ooh La La)", null, "paris ooh la la")]
     [TestCase("AC/DC Bag", null, "ac dc bag")]
+    [TestCase(
+        "18 Medley(Dixie Chicken>West LA Fadeaway).mp3",
+        null,
+        "dixie chicken > | west la fadeaway"
+    )]
     [TestCase("Drums/Space", null, "drums | space")]
     [TestCase("NO2", null, "no2")]
     [TestCase("(Check) Harpua", null, "harpua [soundcheck]")]
     [TestCase("(Check) Jam > Leaves", null, "jam [soundcheck] > | leaves [soundcheck]")]
     [TestCase("(Check) Banter", null, "banter [soundcheck] (noise)")]
     [TestCase("Introduction", null, "introduction (noise)")]
+    [TestCase("(encore)", null, "encore (noise)")]
     [TestCase("Encore", null, "encore (noise)")]
     [TestCase("audience", null, "audience (noise)")]
     [TestCase("Guitar", null, "guitar")]
@@ -58,6 +65,16 @@ public class TestTitleParser
     [TestCase("06. set 2 intro", 6, "set 2 intro")]
     [TestCase("[I didn't fuck up today]", null, "i didnt fuck up today")]
     [TestCase("Mama Tried (cont)", null, "mama tried [continued]")]
+    [TestCase(
+        "ph2022-06-05_mk41_t02_While My Guitar Gently Weeps",
+        null,
+        "while my guitar gently weeps"
+    )]
+    [TestCase("Band2012-4-28DCCDT02 Open The Gates", null, "open the gates")]
+    [TestCase("band2022-06-05d1t02-New Orleans", null, "new orleans")]
+    [TestCase("band2022-06-05d1t02_new_vbr", null, "")]
+    [TestCase("Happy w/ Mountain Jam", null, "happy with mountain jam")]
+    [TestCase("Encore Une Fois", null, "encore une fois")]
     [TestCase("Jam (w/ Branford Marsalis)", null, "jam [with_guest]")]
     [TestCase("Morning Dew (partial)", null, "morning dew [partial]")]
     public void SplitsSeguesQualifiersAndMarkers(string raw, int? position, string expected) =>
@@ -77,9 +94,15 @@ public class TestTitleParser
     [TestCase("09. Mama Tried.mp3", 9, "mama tried")]
     [TestCase("16 I Need A Miracle.flac", 16, "i need a miracle")]
     [TestCase("02 Fat Man in the Bathtub", 2, "fat man in the bathtub")]
+    [TestCase("ph2022-06-05d1t02-22", 2, "22")]
     [TestCase("75 and Sunny", 11, "75 and sunny")]
+    [TestCase("7-11", 4, "7 11")]
+    [TestCase("d301-13 Days", 4, "13 days")]
+    [TestCase("32-20 Blues", 4, "32 20 blues")]
+    [TestCase("01-02-Johnny-2-Bad", 2, "johnny 2 bad")]
     [TestCase("08 Sugaree.mp3", 99, "sugaree")]
     [TestCase("gd83-03-27 s2t08 Space", 8, "space")]
+    [TestCase("Disc02,Track01 Help On The Way", 11, "help on the way")]
     public void StripsFileNamesIdentifiersAndTrackNumbers(
         string raw,
         int position,
@@ -110,6 +133,7 @@ public class TestTitleParser
     /// position, file name, marks or notes about the recording.
     [TestCase("05 - Scarlet Begonias **(aud -> sbd)", 5, "scarlet begonias {aud -> sbd}")]
     [TestCase("gd74-09-11d1t05 Scarlet Begonias.flac", 5, "scarlet begonias")]
+    [TestCase("S1t01. Papa Legba>Jam>", 1, "papa legba > | jam >")]
     [TestCase("Bertha *", 1, "bertha")]
     [TestCase("Playing in the Band >", 4, "playing in the band >")]
     [TestCase(
@@ -128,6 +152,7 @@ public class TestTitleParser
         15,
         "ol rickard {2} > | ruebens train {2}"
     )]
+    [TestCase("Grind (a capella)", 1, "grind {a capella}")]
     [TestCase("Not Fade Away SBB", 9, "not fade away {SBB}")]
     [TestCase(
         "Hard To Handle * SBB -> Hey Bulldog Jam SBB -> Hard To Handle Reprise SBB *",
@@ -155,8 +180,10 @@ public class TestTitleParser
     public void CutsATitleDownToSongNames(string raw, int position, string expected) =>
         DescribeNotes(TitleParser.Parse(raw, position)).Should().Be(expected);
 
+    [TestCase("dw2023-08-18dpa4022-01")]
     [TestCase("wsp2007-07-13d2t02")]
     [TestCase("kglw2017-04-10t06.flac")]
+    [TestCase("gd87-05-10d1t01_vbr.mp3")]
     [TestCase("gsbg20110324d01t07.mp3")]
     [TestCase("moe2019-07-26.s1t09.suraci.mc950.mp3")]
     [TestCase("NM2008-10-31.flac16/NM2008-10-31S3D4T06.mp3")]
@@ -236,10 +263,19 @@ public class TestTitleGrouper
 
 public class TestTrackNumberFold
 {
-    private static readonly HashSet<string> Known = ["waiting for the punchline", "rebubula"];
+    private static readonly HashSet<string> Known =
+    [
+        "waiting for the punchline",
+        "rebubula",
+        "theme",
+        "days",
+        "46 days",
+    ];
 
     [TestCase("10 waiting for the punchline", "waiting for the punchline")]
     [TestCase("56 rebubula", "rebubula")]
+    [TestCase("204 rebubula", "rebubula")]
+    [TestCase("007 theme", "007 theme")]
     [TestCase("46 days", "46 days")]
     [TestCase("18 wheels of love", "18 wheels of love")]
     [TestCase("1999", "1999")]
@@ -249,6 +285,33 @@ public class TestTrackNumberFold
 
 public class TestTrackMatcher
 {
+    [TestCase("1-01 Bertha")]
+    [TestCase("d1-01 Bertha")]
+    [TestCase("2-10 Bertha")]
+    [TestCase("012 Bertha")]
+    [TestCase("gd77-05-08d1t01_vbr Bertha")]
+    public void RematchKeepsKnownSongsWhenPrintedNumbersDifferFromPlayback(string title)
+    {
+        var id = SongId.New();
+        var track = new CatalogueTrack(Guid.NewGuid(), null, TitleParser.Parse(title, 4))
+        {
+            Existing = [new("Bertha", id, true, 0.95f, TrackBasis.SongName)],
+        };
+        var state = new CatalogueState
+        {
+            ArtistUuid = Guid.NewGuid(),
+            ArtistName = "Grateful Dead",
+            Tracks = [track],
+            Songs = [new(id, "Bertha", null)],
+            Aliases = new Dictionary<string, SongId>(),
+            UnmappedSetlistSongs = [],
+        };
+
+        var match = TrackMatcher.Match(state);
+        match.Cleared.Should().BeEmpty();
+        match.Records.Select(r => r.SongId).Should().Equal(id);
+    }
+
     [Test]
     public void ARulingWrittenUnderAnEarlierParseStillMatches()
     {
@@ -421,6 +484,33 @@ public class TestTrackMatcher
             )
             .Should()
             .Equal(expected);
+    }
+
+    [TestCase("7-11 (unf) ->", "11 (unf)")]
+    [TestCase("E.M.D. (Eat My Dust)", "M.D. (Eat My Dust)")]
+    public void RestoringATitlePrefixDoesNotEraseAnEarlierRuling(string raw, string written)
+    {
+        var state = OneTrack(raw, new ExistingPart(written, SongId.New(), true, 0.95f));
+        var match = TrackMatcher.Match(state);
+
+        match.Cleared.Should().BeEmpty();
+        match.Records.Should().BeEmpty();
+    }
+
+    [Test]
+    public void RestoredFilenamePrefixDoesNotKeepARetractedAliasAlive()
+    {
+        var id = SongId.New();
+        var state = OneTrack(
+            "gd77-05-08d1t01_Long Song.mp3",
+            new ExistingPart("Song", id, true, 0.95f, TrackBasis.Alias)
+        );
+        var aliases = (Dictionary<string, SongId>)state.Aliases;
+        aliases.Add("song", id);
+        TrackMatcher.Match(state).Cleared.Should().BeEmpty();
+
+        aliases.Remove("song");
+        TrackMatcher.Match(state).Cleared.Should().Equal(state.Tracks.Single().Uuid);
     }
 
     [Test]

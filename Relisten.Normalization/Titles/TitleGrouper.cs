@@ -88,8 +88,14 @@ public static class TitleGrouper
         return chunk;
     }
 
-    private static bool Similar(string a, string b)
+    internal static bool Similar(string a, string b)
     {
+        // Pairwise callers don't go through Group's first-letter index.
+        if (a.Length == 0 || b.Length == 0 || a[0] != b[0])
+        {
+            return false;
+        }
+
         if (a.Replace(" ", "") == b.Replace(" ", ""))
         {
             return true;

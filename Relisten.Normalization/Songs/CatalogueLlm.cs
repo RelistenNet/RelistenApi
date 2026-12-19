@@ -418,7 +418,12 @@ public sealed class CatalogueLlm(INormalizationDatabase db, ICatalogueModel mode
                 (
                     x.Track,
                     x.Part,
-                    Key: TrackNumberFold.Fold(x.Part.Key, k => Known(k) || spellings.Contains(k))
+                    // Another observed spelling can support a shorter name.
+                    // The row under consideration cannot confirm itself.
+                    Key: TrackNumberFold.Fold(
+                        x.Part.Key,
+                        k => Known(k) || k != x.Part.Key && spellings.Contains(k)
+                    )
                 )
             )
             .Where(x => !Known(x.Key) && !state.HeldKeys.Contains(x.Key))
