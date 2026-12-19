@@ -122,7 +122,7 @@ internal sealed partial class ModelAlignment
         Place(
             proposed,
             heading ? StartBasis.ModelHeading : StartBasis.Model,
-            "Luna linked this section marker to the file."
+            "The model linked this section marker to the file."
         );
 
         void Reject(string reason) => result.SectionProposals.Add(new(proposed, label, reason));

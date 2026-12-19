@@ -130,8 +130,8 @@ internal sealed partial class ModelAlignment
                 : position <= prefix
                     ? "The opening list fits through the only short interlude on this tape."
                 : groups.Count == files.Length
-                    ? "Luna found a printed title for each playable file."
-                : "Luna linked this line to the file in a partial list.";
+                    ? "The model found a printed title for each playable file."
+                : "The model linked this line to the file in a partial list.";
             result.Names.Add(
                 new(position, title, new(Confidence.Likely, reason, evidence), LinkBasis.Model)
             );
@@ -691,7 +691,7 @@ internal sealed partial class ModelAlignment
             .ToArray();
         var conflicts = timed.Count(g => TimeDisagrees(g.First().Evidence, files[g.Key - 1].File));
         return conflicts >= 3 && conflicts * 2 > timed.Length
-            ? $"{conflicts} of the {timed.Length} printed times contradict Luna’s file positions."
+            ? $"{conflicts} of the {timed.Length} printed times contradict the model’s file positions."
             : null;
     }
 

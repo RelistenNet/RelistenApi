@@ -107,7 +107,7 @@ internal sealed record FileLink(int Position, LinkBasis Basis, Evidence? ReportR
                 LinkBasis.TrackTags =>
                     "The filenames skip a number. The archive.org tags and the printed list both account for every file in order.",
                 LinkBasis.FileCode => "The printed file code matches the playable file.",
-                LinkBasis.Model => "Luna placed the printed song here.",
+                LinkBasis.Model => "The model placed the printed song here.",
                 LinkBasis.OmittedTag =>
                     "The sheet has one row per file. Several tags are one song early and end in a blank or a repeated title. Conflicting tags stay available for review.",
                 LinkBasis.CassetteSide =>
