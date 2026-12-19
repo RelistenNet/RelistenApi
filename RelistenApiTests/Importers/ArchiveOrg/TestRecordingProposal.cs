@@ -11,11 +11,13 @@ namespace RelistenApiTests.Importers.ArchiveOrg;
 [TestFixture]
 internal class TestRecordingProposal
 {
-    [TestCase(StartBasis.ModelHeading, 2)]
-    [TestCase(StartBasis.LocatedHeading, null)]
-    [TestCase(null, 3)]
+    [TestCase(StartBasis.LocatedHeading, StartBasis.ModelHeading, 2)]
+    [TestCase(StartBasis.LocatedHeading, StartBasis.LocatedHeading, null)]
+    [TestCase(StartBasis.Summary, StartBasis.Summary, null)]
+    [TestCase(null, StartBasis.ModelHeading, 3)]
     public void PublishResolvedHeadingsIncludingModelOnlyReadings(
-        StartBasis? competingBasis,
+        StartBasis? parserBasis,
+        StartBasis modelBasis,
         int? expected
     )
     {
@@ -54,18 +56,20 @@ internal class TestRecordingProposal
                 "Set 2",
                 3,
                 summary,
-                competingBasis ?? StartBasis.ModelHeading,
-                HeadingMatch: HeadingMatch.Model
+                modelBasis,
+                HeadingMatch: modelBasis == StartBasis.Summary
+                    ? HeadingMatch.ExistingTitle
+                    : HeadingMatch.Model
             ),
         };
-        if (competingBasis != null)
+        if (parserBasis != null)
         {
             claims.Add(
                 new(
                     "Set 2",
                     2,
                     sheet,
-                    StartBasis.LocatedHeading,
+                    parserBasis.Value,
                     HeadingMatch: HeadingMatch.NumberedSequence
                 )
             );
@@ -91,7 +95,7 @@ internal class TestRecordingProposal
             ))
             .ToArray();
 
-        if (competingBasis != null)
+        if (parserBasis != null)
         {
             review.Should().Contain(c => c.Field == "section");
         }

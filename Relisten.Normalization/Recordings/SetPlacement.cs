@@ -42,6 +42,8 @@ internal sealed record StartClaim(
                 or StartBasis.LocatedHeading
                 or StartBasis.ConfirmedHeading;
 
+    public bool HasPlacement => Explicit || HeadingMatch != null;
+
     public (bool Standalone, StartBasis Basis, bool Confirmed) Priority(PlayableTrack[] tracks)
     {
         // "Encore", "13. MC", "14. Encore: Trip On" starts at the MC.
@@ -225,7 +227,7 @@ internal sealed class SetPlacement(PlayableTrack[] tracks, List<Conflict> review
     private StartClaim? ChoosePosition(IEnumerable<StartClaim> ranked)
     {
         var best = ranked.First();
-        if (!best.Explicit)
+        if (!best.HasPlacement)
         {
             return best;
         }
@@ -234,7 +236,7 @@ internal sealed class SetPlacement(PlayableTrack[] tracks, List<Conflict> review
         // same opening song. The earlier jump wins when support is equal.
         var conflicts = ranked
             .Skip(1)
-            .Where(s => s.Explicit && !SameOpener(best.Position, s.Position))
+            .Where(s => s.HasPlacement && !SameOpener(best.Position, s.Position))
             .DistinctBy(s => s.Position)
             .ToArray();
         if (conflicts.Length > 0 && conflicts[0].Priority(tracks) == best.Priority(tracks))
