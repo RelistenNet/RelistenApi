@@ -163,6 +163,34 @@ internal sealed class SetPlacement(PlayableTrack[] tracks, List<Conflict> review
 
     private StartClaim IncludeLeadIn(StartClaim claim)
     {
+        // A song list can omit a short opening file. A new recorder take
+        // distinguishes it from an unlabelled tail of the preceding set.
+        const int maxIntroSeconds = 60;
+        var index = claim.Position - 1;
+        if (
+            index >= 2
+            && index < tracks.Length
+            && claim.Basis is StartBasis.Heading or StartBasis.ModelHeading or StartBasis.Summary
+            && claim.Label.StartsWith("Set ", StringComparison.Ordinal)
+            && tracks[index - 1] is { Title: null, Seconds: > 0 and <= maxIntroSeconds } intro
+            && RecordingFileNames.RestartsBefore(
+                tracks[index - 2].File,
+                intro.File,
+                tracks[index].File
+            )
+        )
+        {
+            return claim with
+            {
+                Position = intro.Position,
+                Support = claim.Support with
+                {
+                    Reason =
+                        $"{claim.Support.Reason} File {intro.Position} starts a new recording sequence with {intro.Seconds} seconds of unlabelled audio.",
+                },
+            };
+        }
+
         if (claim.Explicit)
         {
             return claim;

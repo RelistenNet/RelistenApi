@@ -13,6 +13,27 @@ internal sealed partial class RecordingFileNames(IReadOnlyList<RecordingFile> fi
     private readonly string?[]? series = SeriesTitles(files);
     private Dictionary<int, string>? repeatedIndices;
 
+    // Recorders can number each take independently, e.g. ...010, ...101, ...102.
+    // Require the take counter to advance as well as the file counter to restart.
+    internal static bool RestartsBefore(string previous, string intro, string opener)
+    {
+        var last = System.IO.Path.GetFileNameWithoutExtension(previous);
+        var first = System.IO.Path.GetFileNameWithoutExtension(intro);
+        var second = System.IO.Path.GetFileNameWithoutExtension(opener);
+        return first.Length >= 3
+            && last.Length == first.Length
+            && second.Length == first.Length
+            && first.EndsWith("01", StringComparison.Ordinal)
+            && second.EndsWith("02", StringComparison.Ordinal)
+            && first.AsSpan(..^2).SequenceEqual(second.AsSpan(..^2))
+            && last.AsSpan(..^3).SequenceEqual(first.AsSpan(..^3))
+            && char.IsAsciiDigit(last[^3])
+            && char.IsAsciiDigit(first[^3])
+            && first[^3] == last[^3] + 1
+            && char.IsAsciiDigit(last[^2])
+            && char.IsAsciiDigit(last[^1]);
+    }
+
     public string? FromSeries(int position) => series?[position - 1];
 
     public string? WithoutRepeatedIndex(int position, string? title)

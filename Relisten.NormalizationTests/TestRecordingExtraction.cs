@@ -2734,6 +2734,55 @@ public class TestRecordingExtraction
             .Be(expected);
     }
 
+    [Test]
+    public async Task TorontoAcousticEncoreFootnoteIncludesTheCrowd()
+    {
+        var input = Tape(
+            "Cavern\nCrowd\nGinseng Sullivan*\nNellie Kane*\n*Encore was acoustic and without mics.",
+            ("d2t09.mp3", 247, "Cavern"),
+            ("d2t10.mp3", 84, "Crowd"),
+            ("d2t11.mp3", 280, "Ginseng Sullivan"),
+            ("d2t12.mp3", 288, "Nellie Kane")
+        );
+        var answer = new Answer(
+            """
+            {"titles":[],"sections":[{"file":3,"label":"Encore","line":5}],"facts":[]}
+            """
+        );
+
+        var result = await RecordingExtractor.CompareAsync(input, answer);
+
+        result.Combined.Sets.Single(s => s.Label == "Encore").StartTrack.Should().Be(2);
+    }
+
+    [TestCase(null, 2)]
+    [TestCase("Lengthwise", 3)]
+    public async Task BurgettstownSetIncludesOnlyAnUnnamedIntroAtTheRecorderRestart(
+        string? title,
+        int expected
+    )
+    {
+        var input = Tape(
+            "SET 2: Sigma Oasis> The Final Hurrah",
+            ("MIXPRE-03010.mp3", 760, "Scents & Subtle Sounds"),
+            ("MIXPRE-03101.mp3", 29, title),
+            ("MIXPRE-03102.mp3", 989, "Sigma Oasis"),
+            ("MIXPRE-03103.mp3", 520, "The Final Hurrah")
+        );
+        var answer = new Answer(
+            """
+            {"titles":[{"file":3,"line":1,"title":"Sigma Oasis"}],"sections":[{"file":3,"label":"Set 2","line":1}],"facts":[]}
+            """
+        );
+
+        var result = await RecordingExtractor.CompareAsync(input, answer);
+
+        foreach (var reading in new[] { result.Model, result.Combined })
+        {
+            reading.Sets.Single(s => s.Label == "Set 2").StartTrack.Should().Be(expected);
+        }
+    }
+
     [TestCase("Set Two", 3)]
     [TestCase("Set Two (31:57)", 3)]
     [TestCase("Set II [Total Time 1:13:57]", 3)]
