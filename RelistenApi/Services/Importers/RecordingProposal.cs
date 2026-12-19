@@ -1,0 +1,156 @@
+using System;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Relisten.Normalization.Recordings;
+
+namespace Relisten.Import;
+
+// Persist the evidence and proposed edits, without making another copy of every native track.
+internal sealed record RecordingProposal(
+    RecordingDetails Recording,
+    string? Venue,
+    string? Location,
+    PlayableTrack[] Titles,
+    SetStart[] Sets,
+    PrintedSong[] Setlist,
+    Conflict[] Review,
+    string? Model,
+    bool Complete,
+    bool RetryModel = false
+)
+{
+    public static RecordingProposal From(RecordingResult result, string? model, bool complete) =>
+        new(
+            result.Recording,
+            result.Venue,
+            result.Location,
+            result
+                .Tracks.Where(t =>
+                    t.Action
+                        is TitleAction.FillGap
+                            or TitleAction.ReadFilename
+                            or TitleAction.ExpandMedley
+                )
+                .ToArray(),
+            result.Sets.ToArray(),
+            result.Setlist.ToArray(),
+            result.Review.ToArray(),
+            model,
+            complete
+        );
+
+    public RecordingFields Fields()
+    {
+        string? Credit(string role)
+        {
+            var names = Recording
+                .Credits.Where(c => c.Role == role && c.Evidence != null)
+                .ToArray();
+            return names.Length == 1 && !Review.Any(c => c.Field == role) ? names[0].Name : null;
+        }
+        string? Path(string key, string? value)
+        {
+            if (
+                value == null
+                || !Recording.Evidence.TryGetValue(key, out var citation)
+                || !citation.Quote.Contains(value, StringComparison.OrdinalIgnoreCase)
+                || Review.Any(c => c.Field == key)
+                || Regex.IsMatch(
+                    citation.Quote,
+                    @"\b(?:reportedly|reported to be|believed to be|no source info|from the way it sounds|(?:band|set [ivx0-9]+) source|possibly|probably|unknown)\b",
+                    RegexOptions.IgnoreCase
+                )
+            )
+            {
+                return null;
+            }
+            if (key == "lineage" && !value.Contains('>') && !value.Contains('→'))
+            {
+                return null;
+            }
+            return value;
+        }
+        return new(
+            Credit("taper"),
+            Credit("transfer"),
+            Path("source", Recording.Source),
+            Path("lineage", Recording.Lineage)
+        );
+    }
+
+    public ArchiveEdits Edits(ArchivePlayback[] playback)
+    {
+        if (!Complete)
+        {
+            return ArchiveEdits.None;
+        }
+        var titles = Titles
+            .Where(t =>
+                t.Position >= 1
+                && t.Position <= playback.Length
+                && t.Support is { OtherIdentifier: null }
+                && !string.IsNullOrWhiteSpace(t.Title)
+                && !Review.Any(c => c.Track == t.Position)
+                && Matches(t, playback[t.Position - 1])
+            )
+            .ToArray();
+        // SetPlacement removes unresolved ties. A review entry can describe
+        // the losing reading of a heading that still has a supported placement.
+        var valid =
+            Sets.Length > 1
+            && Sets[0].StartTrack == 1
+            && Sets.Select(s => s.StartTrack)
+                .SequenceEqual(Sets.Select(s => s.StartTrack).Distinct().Order())
+            && Sets.Skip(1)
+                .All(s =>
+                    s.StartTrack <= playback.Length
+                    && s.HeadingMatch
+                        is HeadingMatch.Duration
+                            or HeadingMatch.FileCode
+                            or HeadingMatch.NumberedSequence
+                            or HeadingMatch.ExistingTitle
+                            or HeadingMatch.Model
+                    && s.Support is { OtherIdentifier: null }
+                );
+        return new(titles, valid ? Sets : []);
+    }
+
+    private static bool Matches(PlayableTrack track, ArchivePlayback file) =>
+        track.File == Archive.ArchiveRecording.Clean(file.Mp3.name)
+        && track.Seconds == file.Seconds
+        && track.OriginalTitle == Archive.ArchiveRecording.Clean(file.Title);
+}
+
+internal sealed record ArchiveEdits(
+    PlayableTrack[] Titles,
+    SetStart[] Sets,
+    bool FieldsChanged = false
+)
+{
+    public static readonly ArchiveEdits None = new([], []);
+}
+
+internal sealed record RecordingFields(
+    string? Taper = null,
+    string? Transfer = null,
+    string? Source = null,
+    string? Lineage = null
+)
+{
+    // Phish.in has no structured credits. Withdraw a prior fill only while it still matches.
+    public RecordingFields Without(RecordingFields previous) =>
+        new(
+            Taper == previous.Taper ? null : Taper,
+            Transfer == previous.Transfer ? null : Transfer,
+            Source == previous.Source ? null : Source,
+            Lineage == previous.Lineage ? null : Lineage
+        );
+
+    public RecordingFields Fill(RecordingFields additions) =>
+        new(
+            string.IsNullOrWhiteSpace(Taper) ? additions.Taper ?? Taper : Taper,
+            string.IsNullOrWhiteSpace(Transfer) ? additions.Transfer ?? Transfer : Transfer,
+            string.IsNullOrWhiteSpace(Source) ? additions.Source ?? Source : Source,
+            string.IsNullOrWhiteSpace(Lineage) ? additions.Lineage ?? Lineage : Lineage
+        );
+}
