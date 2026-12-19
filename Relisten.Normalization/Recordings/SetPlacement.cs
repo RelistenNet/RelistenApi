@@ -133,6 +133,14 @@ internal sealed class SetPlacement(PlayableTrack[] tracks, List<Conflict> review
                     c.Field == "section" && c.Current == null && c.Proposed == s.Label
                 )
             );
+            // An opening stretch of crowd, tuning or introductions belongs to
+            // Set 1 unless the notes explicitly identify a separate section.
+            if (first == null && starts[0].Label == "Set 1" && SameOpener(1, starts[0].StartTrack))
+            {
+                starts[0] = starts[0] with { StartTrack = 1 };
+                return starts;
+            }
+
             var opening = first?.Label ?? (starts[0].Label == "Set 1" ? "Soundcheck" : "Set 1");
             starts.Insert(0, new SetStart(opening, 1, first?.Support, first?.HeadingMatch));
         }

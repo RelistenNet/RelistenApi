@@ -355,6 +355,41 @@ public class TestRecordingExtraction
             .Equal("Total Eclipse of the Heart", "Rain", "Light", "#41");
     }
 
+    [TestCase("Tuning", 1)]
+    [TestCase("Intro", 1)]
+    [TestCase("Fire", 3)]
+    public void OnlyLeadInsBeforeTheFirstPrintedSetBelongToThatSet(string preceding, int start)
+    {
+        var tracks = RecordingExtractor
+            .Parse(
+                Tape(
+                    "",
+                    ("t01.mp3", 20, "Crowd"),
+                    ("t02.mp3", 35, preceding),
+                    ("t03.mp3", 300, "Bertha"),
+                    ("t04.mp3", 240, "Deal")
+                )
+            )
+            .Tracks.ToArray();
+        var heading = new Support(
+            Confidence.Exact,
+            "Printed heading",
+            new Evidence("show.txt", 3, "Set 1")
+        );
+        var sets = new SetPlacement(tracks, []).Resolve([
+            new StartClaim(
+                "Set 1",
+                3,
+                heading,
+                StartBasis.LocatedHeading,
+                HeadingMatch: HeadingMatch.Duration
+            ),
+        ]);
+
+        sets.Single(s => s.Label == "Set 1").StartTrack.Should().Be(start);
+        sets.Any(s => s.Label == "Soundcheck").Should().Be(start > 1);
+    }
+
     [Test]
     public void ASeparatelyLabeledSoundcheckBeforeAnUnnumberedSetUsesFileZero()
     {
