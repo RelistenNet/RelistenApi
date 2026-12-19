@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
@@ -379,12 +378,6 @@ namespace Relisten.Import
                 files = files?.Where(file => file?.name != null);
             }
 
-            var mp3Files =
-                files?.Where(file => file?.format == "VBR MP3") ?? Enumerable.Empty<File>();
-            var flacFiles =
-                files?.Where(file => file?.format == "Flac" || file?.format == "24bit Flac")
-                ?? Enumerable.Empty<File>();
-
             if (HasNoVbrMp3Files(detailsRoot))
             {
                 ImportProgress.WriteLine(
@@ -505,23 +498,9 @@ namespace Relisten.Import
             ).First();
             stats.Created++;
 
-            var flacTracksByName = flacFiles
-                .GroupBy(f => f.name)
-                .ToDictionary(g => g.Key, g => (File?)g.First());
-
-            var allFilesByName =
-                files?.GroupBy(f => f.name).ToDictionary(g => g.Key, g => (File?)g.First())
-                ?? new Dictionary<string, File?>();
-
-            var dbTracks = CreateSourceTracksForFiles(
-                artist,
-                dbSource,
-                meta,
-                mp3Files,
-                flacTracksByName,
-                dbSet,
-                allFilesByName
-            );
+            var dbTracks = ArchivePlayback
+                .InOrder(files!)
+                .Select(track => CreateSourceTrackForFile(artist, dbSource, meta, track, dbSet));
 
             stats.Created += (await _sourceTrackService.InsertAll(dbSource, dbTracks)).Count();
 
@@ -656,88 +635,24 @@ namespace Relisten.Import
             };
         }
 
-        private IEnumerable<SourceTrack> CreateSourceTracksForFiles(
-            Artist artist,
-            Source dbSource,
-            Metadata meta,
-            IEnumerable<File> mp3Files,
-            IDictionary<string, File?> flacFiles,
-            SourceSet set,
-            IDictionary<string, File?> allFilesByName
-        )
-        {
-            var trackNum = 0;
-
-            return mp3Files
-                .Where(HasRequiredTrackFields)
-                .OrderBy(file => file.name)
-                .Select(file =>
-                {
-                    var r = CreateSourceTrackForFile(
-                        artist,
-                        dbSource,
-                        meta,
-                        file,
-                        trackNum,
-                        flacFiles,
-                        set,
-                        allFilesByName
-                    );
-                    trackNum = r.track_position;
-
-                    return r;
-                });
-        }
-
-        private static bool HasRequiredTrackFields(File file) =>
-            file.length != null && file.name != null;
-
         private SourceTrack CreateSourceTrackForFile(
             Artist artist,
             Source dbSource,
             Metadata meta,
-            File file,
-            int previousTrackNumber,
-            IDictionary<string, File?> flacFiles,
-            SourceSet set,
-            IDictionary<string, File?> allFilesByName
+            ArchivePlayback track,
+            SourceSet set
         )
         {
-            var trackNum = previousTrackNumber + 1;
-
-            var title = file.name;
-
-            if (!string.IsNullOrEmpty(file.title))
-            {
-                title = file.title;
-            }
-            else if (
-                !string.IsNullOrEmpty(file.original)
-                && allFilesByName.TryGetValue(file.original, out var original)
-                && original != null
-                && !string.IsNullOrWhiteSpace(original.title)
-            )
-            {
-                // sometimes if file.title is null the original file.title will be null as well
-                title = original.title;
-            }
-
-            var flac = file.original == null ? null : flacFiles.GetValue(file.original);
-
+            var file = track.Mp3;
+            var flac = track.Flac;
             return new SourceTrack
             {
-                title = title,
-                track_position = trackNum,
+                title = track.Title,
+                track_position = track.Position,
                 source_set_id = set?.id ?? -1,
                 source_id = dbSource.id,
-                duration = file.length!.Split(':')
-                    .Reverse()
-                    .Select(
-                        (v, k) =>
-                            (int)Math.Round(Math.Max(1, 60 * k) * double.Parse(v, NumberStyles.Any))
-                    )
-                    .Sum(),
-                slug = SlugifyTrack(title),
+                duration = track.Seconds,
+                slug = SlugifyTrack(track.Title),
                 mp3_url = $"https://archive.org/download/{meta.identifier}/{file.name}",
                 mp3_md5 = file.md5,
                 flac_url =
