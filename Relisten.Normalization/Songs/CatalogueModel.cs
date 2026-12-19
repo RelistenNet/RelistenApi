@@ -33,6 +33,14 @@ public interface ICatalogueModel
 public sealed class OpenAiCatalogueModel(IConfiguration configuration) : ICatalogueModel
 {
     private ChatClient? client;
+    private int? outputLimit;
+
+    /// A caller with a spending limit must reserve each billable attempt.
+    /// Disable SDK retries so it can account for a lost response as well.
+    public static OpenAiCatalogueModel SingleAttempt(
+        IConfiguration configuration,
+        int maxOutputTokens
+    ) => new(configuration) { outputLimit = maxOutputTokens };
 
     public string ModelId =>
         configuration["OpenAI:Model"]
@@ -47,8 +55,19 @@ public sealed class OpenAiCatalogueModel(IConfiguration configuration) : ICatalo
                     ?? throw new InvalidOperationException("OpenAI:ApiKey is not configured")
             ),
             // A chunk's answer can take minutes to generate; the SDK's default is 100 s.
-            new OpenAI.OpenAIClientOptions { NetworkTimeout = TimeSpan.FromMinutes(5) }
+            Options()
         );
+
+    private OpenAI.OpenAIClientOptions Options()
+    {
+        var options = new OpenAI.OpenAIClientOptions { NetworkTimeout = TimeSpan.FromMinutes(5) };
+        if (outputLimit.HasValue)
+        {
+            options.RetryPolicy = new System.ClientModel.Primitives.ClientRetryPolicy(0);
+        }
+
+        return options;
+    }
 
     public async Task<ModelReply> CompleteAsync(
         string instructions,
@@ -64,6 +83,7 @@ public sealed class OpenAiCatalogueModel(IConfiguration configuration) : ICatalo
             [new SystemChatMessage(instructions), new UserChatMessage(data)],
             new ChatCompletionOptions
             {
+                MaxOutputTokenCount = outputLimit,
                 ResponseFormat = ChatResponseFormat.CreateJsonSchemaFormat(
                     schemaName,
                     BinaryData.FromString(schemaJson),
