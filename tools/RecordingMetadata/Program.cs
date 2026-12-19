@@ -20,6 +20,7 @@ internal static class Program
             --out PREVIEW.jsonl.gz [--offline] [--method parser|combined]
         RecordingMetadata verify PREVIEW.jsonl.gz|DIRECTORY --artists SONGS.jsonl --against CATALOG.jsonl
         RecordingMetadata phishin SOURCES.jsonl [--method combined --cache DIRECTORY (--offline | --budget-usd AMOUNT)] > results.jsonl
+        RecordingMetadata import-replies archive.org|phish.in CACHE MANIFEST.jsonl... (writes to DATABASE_URL)
         RecordingMetadata export-artists > SONGS.jsonl    (requires DATABASE_URL)
 
         Extract and compare accept --cache DIRECTORY, --offline and --artists SONGS.jsonl.
@@ -70,6 +71,11 @@ internal static class Program
 
     private static async Task<int> RunAsync(string[] args, CancellationToken cancellation)
     {
+        if (args is ["import-replies", var provider, var directory, .. var manifests])
+        {
+            await ImportReplies.RunAsync(provider, directory, manifests, cancellation);
+            return 0;
+        }
         if (args is ["export-artists"])
         {
             await ArtistVocabulary.ExportAsync(cancellation);

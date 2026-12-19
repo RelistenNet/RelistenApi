@@ -76,10 +76,7 @@ internal sealed class SnapshotModel(
         string data,
         string schemaName,
         string schemaJson
-    ) =>
-        DiskCache.Key(
-            JsonSerializer.Serialize(new[] { model, instructions, data, schemaName, schemaJson })
-        );
+    ) => RecordingRequest.Key(model, instructions, data, schemaName, schemaJson);
 
     public async Task<Trial> CompareAsync(
         Snapshot snapshot,
