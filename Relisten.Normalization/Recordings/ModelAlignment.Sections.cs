@@ -133,7 +133,15 @@ internal sealed partial class ModelAlignment
             // remains withheld. Review shows both decisions separately.
             result.SectionProposals.Add(new(proposed, label, file == proposed ? null : reason));
             result.Starts.Add(
-                new(label, file, new Support(Confidence.Likely, reason, evidence), basis)
+                new(
+                    label,
+                    file,
+                    new Support(Confidence.Likely, reason, evidence),
+                    basis,
+                    // Line zero cites an audio tag. Only a validated document
+                    // citation belongs in the model heading audit.
+                    HeadingMatch: evidence.Line > 0 ? HeadingMatch.Model : null
+                )
             );
         }
     }

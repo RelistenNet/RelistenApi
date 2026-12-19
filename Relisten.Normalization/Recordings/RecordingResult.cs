@@ -39,8 +39,9 @@ public sealed record Credit(string Role, string Name, Evidence? Evidence);
 
 public sealed record RecordingIssue(string Kind, string Description, Evidence Evidence);
 
-/// How an explicit heading was connected to its opening file. Null when the
-/// start is inferred or uses other evidence, such as a break in the audio tags.
+/// How the selected section was placed. Model identifies a validated citation
+/// in the notes, including when the resolver adjusted the proposed file.
+/// A tag alone does not establish a match to the notes.
 [JsonConverter(typeof(JsonStringEnumConverter<HeadingMatch>))]
 public enum HeadingMatch
 {
@@ -48,6 +49,7 @@ public enum HeadingMatch
     FileCode,
     Duration,
     ExistingTitle,
+    Model,
 }
 
 public sealed record SetStart(

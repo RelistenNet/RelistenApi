@@ -77,12 +77,9 @@ internal static class LinkEvidence
                 or LinkBasis.OmittedFragment
                 or LinkBasis.OmittedIntro
                 or LinkBasis.OmittedBreak;
-}
 
-internal sealed record FileLink(int Position, LinkBasis Basis, Evidence? ReportRow = null)
-{
-    public HeadingMatch? OpeningFileMatch =>
-        Basis switch
+    public static HeadingMatch? OpeningFileMatch(this LinkBasis basis) =>
+        basis switch
         {
             LinkBasis.Number or LinkBasis.Block => HeadingMatch.NumberedSequence,
             LinkBasis.FileCode => HeadingMatch.FileCode,
@@ -90,7 +87,10 @@ internal sealed record FileLink(int Position, LinkBasis Basis, Evidence? ReportR
             LinkBasis.TaggedTitle or LinkBasis.JoinedSongs => HeadingMatch.ExistingTitle,
             _ => null,
         };
+}
 
+internal sealed record FileLink(int Position, LinkBasis Basis, Evidence? ReportRow = null)
+{
     public Support Explain(Evidence evidence) =>
         new(
             Basis.ConfidenceLevel(),

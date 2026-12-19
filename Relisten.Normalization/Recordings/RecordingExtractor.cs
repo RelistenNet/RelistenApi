@@ -13,7 +13,7 @@ namespace Relisten.Normalization.Recordings;
 /// and uses that same response for both the model and combined results.
 public static partial class RecordingExtractor
 {
-    public const string Version = "recording/1";
+    public const string Version = "recording/2";
 
     public static RecordingResult Parse(RecordingInput input, RecordingTitles? titles = null)
     {
@@ -517,7 +517,8 @@ public static partial class RecordingExtractor
                     Reason =
                         $"The numbered list places {lead.Title} immediately before {opener.Title}. The tags are offset.",
                 },
-                StartBasis.LocatedHeading
+                StartBasis.LocatedHeading,
+                HeadingMatch: opener.Basis.OpeningFileMatch() ?? start.HeadingMatch
             );
         }
 

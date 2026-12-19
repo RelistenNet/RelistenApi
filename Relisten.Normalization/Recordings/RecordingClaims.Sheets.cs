@@ -288,7 +288,7 @@ internal sealed partial class RecordingClaims
                 },
                 basis,
                 link.Basis == LinkBasis.TaggedTitle && !beforeMedley ? entry.Key : null,
-                basis == StartBasis.Summary ? null : link.OpeningFileMatch
+                basis == StartBasis.Summary ? null : link.Basis.OpeningFileMatch()
             )
         );
     }

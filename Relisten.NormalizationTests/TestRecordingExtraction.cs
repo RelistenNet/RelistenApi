@@ -2359,6 +2359,27 @@ public class TestRecordingExtraction
     }
 
     [Test]
+    public void AShiftedOpenerKeepsTheMatchThatPlacesItsLeadIn()
+    {
+        var tape = Tape(
+            "Set 1: Rain, Light\nSet 2: Fire, Ice",
+            ("d1t01.mp3", 240, "Rain"),
+            ("d1t02.mp3", 330, "Light"),
+            ("d1t03.mp3", 45, "Fire"),
+            ("d1t04.mp3", 310, "Ice"),
+            ("d1t05.mp3", 420, null)
+        );
+        var list = new RecordingText(
+            "tracks.txt",
+            "01 Rain 4:00\n02 Light 5:30\n03 Tuning 0:45\n04 Fire 5:10\n05 Ice 7:00"
+        );
+        var result = RecordingExtractor.Parse(tape with { Documents = [.. tape.Documents, list] });
+        var start = result.Sets.Single(s => s.Label == "Set 2");
+        start.StartTrack.Should().Be(3);
+        start.HeadingMatch.Should().Be(HeadingMatch.Duration);
+    }
+
+    [Test]
     public void AFileReportCanLocateAnOmittedSongWithoutOverwritingTheShiftedTags()
     {
         var tape = Tape(
@@ -2833,6 +2854,10 @@ public class TestRecordingExtraction
         var result = await RecordingExtractor.CompareAsync(input, answer);
 
         result.SectionProposals.Single().Position.Should().Be(3);
+        result
+            .Model.Sets.Single(s => s.Label == "Encore")
+            .HeadingMatch.Should()
+            .Be(HeadingMatch.Model);
         result.Combined.Tracks[2].Title.Should().BeNull();
         result.Combined.Sets.Single(s => s.Label == "Encore").StartTrack.Should().Be(4);
     }
