@@ -2,7 +2,7 @@
 
 December 19, 2026 · Local review
 
-**Review the 34 changes specific to the revised matcher before resuming ingestion work. Keep automatic fills off.** The revised matcher retained a song on every previously linked track in the local catalog. It changed which songs appear on 118 tracks. Separately, the recording extractor can place a set heading on the exact file the taper intended and still send a listener to the wrong song.
+**Review the 34 changes specific to the revised matcher before resuming ingestion work. Keep automatic fills off.** The revised matcher retained a song on every previously linked track in the local catalog. It changed which songs appear on 118 tracks. For archive.org set jumps, success means placing the heading where this recording’s notes put it. Phish.in’s native divisions remain authoritative on Phish.in.
 
 ## Which song links would change locally?
 
@@ -28,9 +28,41 @@ The revised matcher requires an exact normalized key for the reviewed aliases. T
 2. **Place claims on files.** The parser aligns printed lists. The optional model supplies cited claims. The same resolver produces parser, model and combined results. A tie can leave a song in printed order without a file. Preserve a meaningful tag and flag a conflict. A supported medley can display the full chain while retaining the original title.
 3. **Compare with Relisten.** A taper found in prose can fill an empty recording field. A venue already known on the show can still be new evidence on this recording. Keep existing structured values and show disagreements. Only the separate [show comparison](../../Relisten.Normalization/Recordings/ShowEnricher.cs) may use other recordings, with their identifiers attached.
 
-## Can listeners trust a set jump?
+## Step 3. Publish the divisions this recording supports
 
-**A numbered heading alone is insufficient.** On [Hartford, June 18, 2010](https://archive.org/details/phish2010-06-18.108313.hartford.mk41.murray.flac1644), the sheet starts disc 2 and Set 2 together. File 11 is Cavern, file 12 is an intro and file 13 is Halley’s Comet. Phish.in closes Set 1 with Cavern. The parser, Luna with checks and the combined result all choose file 11 without flagging a conflict. The sheet supports the file mapping, but the jump would play a song from the previous set.
+For [Hartford, June 18, 2010](https://archive.org/details/phish2010-06-18.108313.hartford.mk41.murray.flac1644), the archive.org sheet puts Set 2 immediately before Cavern on file 11. The parser, Luna and the combined result all chose file 11. **That is a correct jump.** Phish.in closes Set 1 with Cavern on its recording. Both sources keep their own divisions.
+
+- Require a heading in the recording’s own notes and evidence linking it to the playable file. Disagreements with other transfers, Phish.in or a catalog setlist have no publication role.
+- Keep the stronger placement when two readings disagree. Show the losing reading in review. If equally supported headings point to different openers, omit that jump and retain other supported starts. Two labels for one file do not veto the chosen label.
+- Fold an opening stretch of tuning, crowd or introductions into Set 1 instead of inferring a separate soundcheck. Preserve explicitly identified preceding sections. If the preceding files contain music, the inferred Soundcheck label remains available.
+- Give credits, titles and sets separate publishing switches. A failed or disabled extraction must preserve prior enhancements. Rollback is explicit.
+
+The current draft requires every later start to have a heading match. A single unclassified start can therefore exclude an entire recording. Before enabling sets, verify that an unsupported jump cannot suppress unrelated supported jumps or change their labels.
+
+## Step 5. Score the jump against the notes
+
+Use the publication code locally with writes disabled. Draw a random sample of eligible archive.org jumps for each heading match type across artists, years and tapers. Include a separate sample of parser and Luna disagreements. Keep that oversample out of the overall rate unless weighted by its frequency.
+
+Give reviewers the source notes and ordered files before showing either prediction. Ask for the heading and first file it supports. For each jump show the identifier, quoted line, nearby files, both readings, selected position and why it won. Count a misplaced jump and an invented division separately. Report ambiguous evidence separately from verified placements. For each type show correct, misplaced, unsupported and unclear counts, the error rate among decidable cases and its uncertainty. Enable each type that performs well on fresh examples. Keep failures in review and retest them after corrections.
+
+### What the cached Phish sample can tell us now
+
+In the earlier 350-tape replay, 227 recordings with no input warnings passed the draft’s heading checks. These counts precede catalog and curator checks. **The winner counts describe resolver behavior. The notes still need independent grading.**
+
+| Heading match | Candidate jumps | Readers chose different files | Parser position selected | Luna position selected |
+|---|---:|---:|---:|---:|
+| Duration | 46 | 4 | 4 | 0 |
+| FileCode | 102 | 15 | 15 | 0 |
+| NumberedSequence | 217 | 8 | 8 | 0 |
+| ExistingTitle | 71 | 7 | 7 | 0 |
+| **Total** | **436** | **34** | **34** | **0** |
+
+A disagreement here requires both readers to name the same section and place it on different files. Model placements can lack a match type. Audit those omissions separately and check whether the model supplied stronger evidence before drawing conclusions about the 34 decisions.
+
+<details>
+<summary>Historical comparison with Phish.in</summary>
+
+Phish.in opener agreement measures how two recordings describe a show. It does not measure fidelity to the archive.org notes.
 
 We compared one archive.org recording from each of 350 shows with a single Phish.in counterpart. The reference was supplied to the scorer only. After excluding 21 openings on 10 recordings with unreliable dates, 718 later openings remained. The [offline comparison](../../tools/RecordingMetadata/README.md) reused cached replies and the local song vocabulary.
 
@@ -47,11 +79,13 @@ The two new mismatches both look correctly placed. [Vancouver](https://archive.o
 
 A second check hid native boundaries on all 1,893 Phish.in recordings and used neutral filenames. With titles visible, the parser recovered 2,351 of 3,642 later starts by exact label and file, with 71 unmatched proposals. With titles hidden it recovered 823, with 74 unmatched proposals. It proposed 16,089 names on 37,805 files, of which 14,666 agreed after normalization. These tests measure recovery from Phish.in notes. They do not estimate accuracy on archive.org blanks.
 
+</details>
+
 ## How many archive.org gaps are in reach?
 
 The December 18 export had 321,552 recordings. File and catalog checks admitted 318,203, held 2,954 for edits or file differences, flagged 318 with input warnings and failed on 77. These are historical proposal counts. A successful playback check establishes file identity only.
 
-Independent Codex readers examining written evidence agreed on 159 of 160 sampled heading placements. For 100 jumps added by Luna they agreed on 91, disagreed on eight and could not place one. For 82 additional title proposals they agreed on 62, disagreed on six and could not place 14. These samples do not establish catalog-wide precision. The Hartford case illustrates what a reader relying on the same sheet can miss.
+Independent Codex readers examining written evidence agreed on 159 of 160 sampled heading placements. For 100 jumps added by Luna they agreed on 91, disagreed on eight and could not place one. For 82 additional title proposals they agreed on 62, disagreed on six and could not place 14. These samples do not establish catalog-wide precision.
 
 | Proposals on 318,203 recordings | Parser | Luna with checks | Combined | Added to a parser gap |
 | --- | ---: | ---: | ---: | ---: |
@@ -83,4 +117,4 @@ The retired Python prototype tested 332 recordings with model reviewers. Across 
 
 - **Before resuming ingestion work**, review the changed links and held suggestions. Keep the duration fix, alias import and extraction independently reversible. Undoing a new alias import requires its recorded before-images. Reverting code cannot restore changed catalog rows.
 - **Before enabling storage**, stage proposals without applying them. Require matching input, playback, vocabulary and extractor versions. Preserve prior good results on a partial fetch, schedule a retry and verify that a reimport cannot erase a published repair. Keep Luna opt-in with parser fallback. The worker cannot reuse the private command-line cache automatically.
-- **Before publication**, test each listener change separately. Hold incomplete items and conflicts. The current ingestion draft checks for conflicts starting with `set`, while the extractor reports `section`. Use the same identifier and prove a disputed jump stays unpublished. Check structured credits against fresh recordings, especially patches credited to someone other than the taper. For archive.org, inspect a fresh sample of proposed title changes and verify jump positions against independent playback evidence. Retain explicit intros when warranted. A heading with corroborating file evidence is a candidate for review. It does not authorize publication.
+- **Before publication**, test each listener change separately. Check structured credits against fresh recordings, especially patches credited to someone other than the taper. Inspect proposed title changes for overwritten names. Use the notes audit in step 5 for sets.
