@@ -196,6 +196,12 @@ public static class ArchiveOrgImporterUtils
         return null;
     }
 
+    internal static string? DateInFileName(string name)
+    {
+        var match = ExtractDateFromIdentifier.Match(name);
+        return match.Success && TestDate(match.Value) ? match.Value : null;
+    }
+
     private static bool TestDate(string date)
     {
         return DateTime.TryParseExact(
