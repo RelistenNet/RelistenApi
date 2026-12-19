@@ -1,8 +1,10 @@
 using System;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Relisten.Data;
 using Relisten.Import;
 using Relisten.Normalization;
+using Relisten.Normalization.Songs;
 using Relisten.Services.Indexing;
 using Relisten.Services.Live;
 using Relisten.Services.Normalization;
@@ -26,6 +28,22 @@ public static class IngestionServiceRegistration
         services.AddScoped<TourService, TourService>();
         services.AddScoped<SetlistSongService, SetlistSongService>();
         services.AddScoped<SetlistFmImporter, SetlistFmImporter>();
+        services.AddScoped<RecordingIngestor>();
+        services.AddKeyedScoped<ICatalogueModel>(
+            nameof(RecordingIngestor),
+            (sp, _) =>
+                OpenAiCatalogueModel.SingleAttempt(sp.GetRequiredService<IConfiguration>(), 32768)
+        );
+        services
+            .AddHttpClient("RecordingSheets")
+            .ConfigurePrimaryHttpMessageHandler(() =>
+                new System.Net.Http.HttpClientHandler
+                {
+                    AllowAutoRedirect = false,
+                    UseCookies = false,
+                }
+            )
+            .RemoveAllLoggers();
         services.AddScoped<PhishinImporter, PhishinImporter>();
         services.AddScoped<ShowService, ShowService>();
         services.AddScoped<ArchiveOrgImporter, ArchiveOrgImporter>();
