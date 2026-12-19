@@ -1,0 +1,227 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Dapper;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using Relisten.Api.Models;
+using Relisten.Normalization;
+using Relisten.Normalization.Recordings;
+using Relisten.Normalization.Songs;
+
+namespace Relisten.Import;
+
+/// Provider transactions own both the projection and its publication receipt.
+/// SAVEPOINT keeps a missing migration or failed optional write from poisoning
+/// the ambient PostgreSQL transaction.
+internal static class RecordingStore
+{
+    public static async Task<HashSet<int>> RetriesAsync(DbService db, int artistId, ILogger logger)
+    {
+        try
+        {
+            return await db.WithWriteConnection(async c =>
+                (
+                    await c.QueryAsync<int>(
+                        """
+                        SELECT s.id FROM sources s JOIN source_recording_metadata m ON m.source_uuid=s.uuid
+                        WHERE s.artist_id=@artistId AND m.retry_at<=now()
+                        """,
+                        new { artistId }
+                    )
+                ).ToHashSet()
+            );
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            logger.LogWarning("Recording retry selection unavailable ({Error})", e.GetType().Name);
+            return [];
+        }
+    }
+
+    public static Task<ArchiveEdits> SaveAsync(
+        DbService db,
+        Source source,
+        PreparedRecording? prepared,
+        RecordingPolicy policy,
+        ILogger logger,
+        ArchivePlayback[]? playback = null,
+        Source? previous = null,
+        RecordingFields? tags = null
+    ) =>
+        db.WithWriteConnection(async c =>
+        {
+            await c.ExecuteAsync("SAVEPOINT recording_metadata");
+            var fallback = ArchiveEdits.None;
+            try
+            {
+                var stored = await c.QuerySingleOrDefaultAsync<string>(
+                    "SELECT applied::text FROM source_recording_metadata WHERE source_uuid=@uuid",
+                    new { source.uuid }
+                );
+                var prior =
+                    stored == null ? null : JsonSerializer.Deserialize<PublishedRecording>(stored);
+                var input = new PublicationInput(source, previous, playback, prior, tags);
+                fallback = input.Retained;
+                if (prepared != null && !await VocabularyMatches(c, prepared))
+                {
+                    prepared = prepared with
+                    {
+                        Failure = "VocabularyChanged",
+                        Proposal = null,
+                        Fingerprint = null,
+                        Revision = null,
+                    };
+                }
+                var curated = playback != null && await CuratedAsync(c, source.id);
+                var next = input.Resolve(policy, prepared, curated);
+                await SaveReceiptAsync(c, source.uuid, prepared, stored, next.Receipt);
+                var changed = await WriteCreditsAsync(c, source, next.Fields);
+                await c.ExecuteAsync("RELEASE SAVEPOINT recording_metadata");
+                return next.Edits with
+                {
+                    FieldsChanged = changed,
+                    Previous = prior,
+                    PreserveExisting = curated && !policy.Rollback,
+                };
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                await c.ExecuteAsync(
+                    "ROLLBACK TO SAVEPOINT recording_metadata; RELEASE SAVEPOINT recording_metadata"
+                );
+                logger.LogWarning(
+                    "Recording metadata unavailable for {Source} ({Error})",
+                    source.uuid,
+                    e.GetType().Name
+                );
+                if (previous != null)
+                {
+                    await WriteCreditsAsync(
+                        c,
+                        source,
+                        RecordingFields.For(source).Fill(RecordingFields.For(previous))
+                    );
+                }
+                return fallback with { PreserveExisting = true };
+            }
+        });
+
+    private static Task<bool> CuratedAsync(IDbConnection c, int id) =>
+        c.ExecuteScalarAsync<bool>(
+            """
+            SELECT EXISTS (SELECT FROM source_tracks t JOIN norm.track_songs ts ON ts.track_uuid=t.uuid
+            WHERE t.source_id=@id AND ts.author_type IN (@userType,@moderator))
+            """,
+            new
+            {
+                id,
+                userType = AuthorTypes.User,
+                moderator = AuthorTypes.Moderator,
+            }
+        );
+
+    private static async Task<bool> VocabularyMatches(IDbConnection c, PreparedRecording prepared)
+    {
+        if (prepared.VocabularyStamp == null)
+        {
+            return true;
+        }
+        var vocabulary = await SongVocabulary.LoadAsync(
+            (NpgsqlConnection)c,
+            null,
+            prepared.ArtistUuid
+        );
+        return RecordingIngestor.Stamp(vocabulary) == prepared.VocabularyStamp;
+    }
+
+    private static async Task<bool> WriteCreditsAsync(
+        IDbConnection c,
+        Source source,
+        RecordingFields next
+    )
+    {
+        if (RecordingFields.For(source) == next)
+        {
+            return false;
+        }
+        return await c.ExecuteAsync(
+                """
+                UPDATE sources SET taper=@Taper,transferrer=@Transfer,source=@Source,lineage=@Lineage
+                WHERE id=@id AND (taper,transferrer,source,lineage) IS DISTINCT FROM (@Taper,@Transfer,@Source,@Lineage)
+                """,
+                new
+                {
+                    source.id,
+                    Taper = next.Taper,
+                    Transfer = next.Transfer,
+                    Source = next.Source,
+                    Lineage = next.Lineage,
+                }
+            ) != 0;
+    }
+
+    private static async Task SaveReceiptAsync(
+        IDbConnection c,
+        Guid uuid,
+        PreparedRecording? prepared,
+        string? stored,
+        PublishedRecording? receipt
+    )
+    {
+        var applied = receipt == null ? null : JsonSerializer.Serialize(receipt);
+        if (
+            prepared == null
+            || prepared.Failure == null
+                && prepared.Proposal is { RetryModel: true } or { Complete: false }
+        )
+        {
+            if (stored != null)
+            {
+                await c.ExecuteAsync(
+                    "UPDATE source_recording_metadata SET applied=@applied::jsonb WHERE source_uuid=@uuid AND applied IS DISTINCT FROM @applied::jsonb",
+                    new { uuid, applied }
+                );
+            }
+            return;
+        }
+        // Both importers lock the source before reading the receipt. Count failures under that lock. The third failure remains visible
+        // for review, but discovery stops scheduling it.
+        await c.ExecuteAsync(
+            """
+            INSERT INTO source_recording_metadata AS m
+              (source_uuid,fingerprint,result,applied,request_key,reply,failure,attempts,retry_at)
+            VALUES (@uuid,@fingerprint,@result::jsonb,@applied::jsonb,@key,@reply,@failure,
+              CASE WHEN @failure IS NULL THEN 0 ELSE 1 END,
+              CASE WHEN @failure IS NOT NULL THEN now()+interval '15 minutes' END)
+            ON CONFLICT(source_uuid) DO UPDATE SET
+              fingerprint=excluded.fingerprint,result=excluded.result,applied=excluded.applied,
+              request_key=coalesce(excluded.request_key,m.request_key),reply=coalesce(excluded.reply,m.reply),
+              failure=excluded.failure,
+              attempts=CASE WHEN excluded.failure IS NULL THEN 0
+                WHEN m.fingerprint IS DISTINCT FROM excluded.fingerprint THEN 1 ELSE least(3,m.attempts+1) END,
+              retry_at=CASE WHEN excluded.failure IS NULL THEN NULL
+                WHEN m.fingerprint IS DISTINCT FROM excluded.fingerprint OR m.attempts=0 THEN excluded.retry_at
+                WHEN m.attempts=1 THEN now()+interval '2 hours' END
+            WHERE (m.fingerprint,m.result,m.applied,m.failure) IS DISTINCT FROM
+                  (excluded.fingerprint,excluded.result,excluded.applied,excluded.failure)
+               OR m.retry_at<=now() OR (excluded.request_key IS NOT NULL AND m.request_key IS DISTINCT FROM excluded.request_key)
+            """,
+            new
+            {
+                uuid,
+                fingerprint = prepared.Fingerprint,
+                result = prepared.Proposal == null
+                    ? null
+                    : JsonSerializer.Serialize(prepared.Proposal),
+                applied,
+                key = prepared.Reply == null ? null : prepared.RequestKey,
+                reply = prepared.Reply,
+                failure = prepared.Failure,
+            }
+        );
+    }
+}

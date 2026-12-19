@@ -58,7 +58,8 @@ internal sealed record RecordingProposal(
                 || Regex.IsMatch(
                     citation.Quote,
                     @"\b(?:reportedly|reported to be|believed to be|no source info|from the way it sounds|(?:band|set [ivx0-9]+) source|possibly|probably|unknown)\b",
-                    RegexOptions.IgnoreCase
+                    RegexOptions.IgnoreCase,
+                    TimeSpan.FromMilliseconds(250)
                 )
             )
             {
@@ -124,7 +125,9 @@ internal sealed record RecordingProposal(
 internal sealed record ArchiveEdits(
     PlayableTrack[] Titles,
     SetStart[] Sets,
-    bool FieldsChanged = false
+    bool FieldsChanged = false,
+    PublishedRecording? Previous = null,
+    bool PreserveExisting = false
 )
 {
     public static readonly ArchiveEdits None = new([], []);
@@ -137,6 +140,9 @@ internal sealed record RecordingFields(
     string? Lineage = null
 )
 {
+    public static RecordingFields For(Relisten.Api.Models.Source source) =>
+        new(source.taper, source.transferrer, source.source, source.lineage);
+
     // Phish.in has no structured credits. Withdraw a prior fill only while it still matches.
     public RecordingFields Without(RecordingFields previous) =>
         new(
