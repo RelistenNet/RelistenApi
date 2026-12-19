@@ -30,6 +30,7 @@ internal sealed partial class RecordingFileNames(IReadOnlyList<RecordingFile> fi
             && char.IsAsciiDigit(last[^3])
             && char.IsAsciiDigit(first[^3])
             && first[^3] == last[^3] + 1
+            && !last.EndsWith("00", StringComparison.Ordinal)
             && char.IsAsciiDigit(last[^2])
             && char.IsAsciiDigit(last[^1]);
     }

@@ -2755,16 +2755,18 @@ public class TestRecordingExtraction
         result.Combined.Sets.Single(s => s.Label == "Encore").StartTrack.Should().Be(2);
     }
 
-    [TestCase(null, 2)]
-    [TestCase("Lengthwise", 3)]
+    [TestCase("03010", null, 2)]
+    [TestCase("03010", "Lengthwise", 3)]
+    [TestCase("03000", null, 3)]
     public async Task BurgettstownSetIncludesOnlyAnUnnamedIntroAtTheRecorderRestart(
+        string previous,
         string? title,
         int expected
     )
     {
         var input = Tape(
             "SET 2: Sigma Oasis> The Final Hurrah",
-            ("MIXPRE-03010.mp3", 760, "Scents & Subtle Sounds"),
+            ($"MIXPRE-{previous}.mp3", 760, "Scents & Subtle Sounds"),
             ("MIXPRE-03101.mp3", 29, title),
             ("MIXPRE-03102.mp3", 989, "Sigma Oasis"),
             ("MIXPRE-03103.mp3", 520, "The Final Hurrah")
