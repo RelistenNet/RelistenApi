@@ -22,7 +22,7 @@ The revised matcher requires an exact normalized key for the reviewed aliases. T
 
 ## What does the extractor return?
 
-[RecordingExtractor](../../Relisten.Normalization/Recordings/RecordingExtractor.cs) returns a proposal for one transfer. The [RecordingResult contract](../../Relisten.Normalization/Recordings/RecordingResult.cs) identifies the item, date, place, recording details, ordered files, set starts, printed songs and conflicts. New results carry `extractorVersion` set to `recording/2`. An older unversioned export remains unversioned when read.
+[RecordingExtractor](../../Relisten.Normalization/Recordings/RecordingExtractor.cs) returns a proposal for one transfer. The [RecordingResult contract](../../Relisten.Normalization/Recordings/RecordingResult.cs) identifies the item, date, place, recording details, ordered files, set starts, printed songs and conflicts. New results carry `extractorVersion` set to `recording/3`. An older unversioned export remains unversioned when read.
 
 1. **Read the source.** For archive.org, keep the JSON tags, playback order, filenames and original titles. Read prose in the description and validated text attachments separately. For Phish.in, extract recording details from taper notes and preserve native titles, file order and sets.
 2. **Place claims on files.** The parser aligns printed lists. The optional model supplies cited claims. The same resolver produces parser, model and combined results. A tie can leave a song in printed order without a file. Preserve a meaningful tag and flag a conflict. A supported medley can display the full chain while retaining the original title.
@@ -37,23 +37,44 @@ For [Hartford, June 18, 2010](https://archive.org/details/phish2010-06-18.108313
 - Fold an opening stretch of tuning, crowd or introductions into Set 1 instead of inferring a separate soundcheck. Preserve explicitly identified preceding sections. If the preceding files contain music, the inferred Soundcheck label remains available.
 - Give credits, titles and sets separate publishing switches. A failed or disabled extraction must preserve prior enhancements. Rollback is explicit.
 
-The current draft requires every later start to have a heading match. A single unclassified start can therefore exclude an entire recording. Before enabling sets, verify that an unsupported jump cannot suppress unrelated supported jumps or change their labels.
+Every start after file 1 needs a match and a citation from this recording. A missing match holds all set changes on that recording. An audio tag can win the position and retain a printed citation when both identify the same section on the same file. A summary or break marker with equal support for different songs stays unresolved.
 
 ## Step 5. Does the jump follow this recording’s notes?
 
-**Luna supplied 20 new jumps on 14 of the 350 archive.org Phish tapes. The current publication check accepts zero of them.** A blind reader picked the same file on 18. Both differences concern a short lead-in. The evidence supports keeping these placements available for review. It is too early to conclude that their error rate matches numbered lists.
+**All 20 Luna-only jumps on the 350 archive.org Phish recordings now pass the local proposal check. No previously eligible jump moved or disappeared in either replay.** These counts exclude the opening label on file 1 and precede curator and catalog checks. Nothing was applied.
 
-### Which jumps would reach listeners?
+### How much did Luna add?
 
-The offline replay used the local vocabulary and cached replies. A “new jump” means the parser omitted the section, Luna placed it and Combined kept it. The draft publication check applies to a whole recording. Counts here precede curator and catalog checks. Nothing was published.
+| Placement | Phish before | Phish now | Fresh before | Fresh now |
+|---|---:|---:|---:|---:|
+| Duration | 46 | 81 | 29 | 32 |
+| FileCode | 102 | 106 | 20 | 25 |
+| NumberedSequence | 217 | 310 | 304 | 349 |
+| ExistingTitle | 71 | 109 | 78 | 118 |
+| Model | 0 | 38 | 0 | 48 |
+| **Eligible jumps** | **436** | **644** | **431** | **572** |
+| Recordings with jumps | 227 | 331 | 234 | 314 |
 
-| Local check | Tapes with splits | All later jumps | New jumps from Luna |
-|---|---:|---:|---:|
-| Four existing match types | 227 | 436 | 0 |
-| Also allow Model, simulated | 242 | 464 | 17 |
-| Check each new jump on its own | — | — | 20 |
+The comparison uses the same cached replies and local vocabulary before and after the changes. The 208 additional Phish jumps include 20 sections the parser missed. The fresh sample gained 141 jumps, including another 20 Luna-only sections. Luna chose a different file from the parser three times and confirmed the parser’s position 15 times, accounting for the other 18 Model placements. Keeping the evidence for one jump can also release every other jump on the recording. With the old extractor, allowing Model alone would have raised 436 to 464.
 
-Allowing Model would admit 28 additional jumps. Of those, 17 are new sections, three change the parser’s position, two confirm the parser’s position and six are parser placements on the same tapes. Three recordings still fail because another jump lacks a match type. The unclassified starts are the encore at file 15 in case 76, the encore at 18 in case 110 and Set 2 at 11 in case 120.
+### What happened to the three blocked recordings?
+
+- **March 18, 1997**. The Set 2 summary names Taste on file 11. Retaining the title match releases Luna’s encore at 21.
+- **Hampton, October 20, 2018**. File 18 says “Encore Gap.” Luna cited “ENCORE: Shine a Light” at that same position. Keeping the citation releases Set 2 at 9.
+- **New York, July 30, 2023**. The printed “08. encore break” matches the title on file 15. Retaining the match releases Set 2 at 8.
+
+Toronto keeps crowd on file 19 with the acoustic encore. Burgettstown starts Set 2 on the 29-second unnamed file 11 at a recorder restart. Knoxville opens Set 2 on 2001 at file 11. The parser now reads “(~80 min.)” as a running time.
+
+### Fresh check across 12 artists
+
+We selected 35 distinct shows per artist from the local archive.org export, excluding the 350 benchmark shows. Within each artist we sorted by SHA-256 of `fresh-jumps-02:` plus identifier and took the first recording per show. One Umphrey’s McGee recording lacked a cached reply. Both columns cover the same 419 recordings. One incomplete Billy Strings item was held back in both runs.
+
+Three independent Codex readers each graded 20 newly eligible jumps from the notes, filenames, durations and original titles before seeing predictions. The [60 grades](2026-12-19-fresh-jumps.tsv) span 11 artists and include all 20 Luna-only jumps. The other 40 cover 20 newly classified parser placements, 10 model confirmations and 10 jumps released by another match on their recording.
+
+**The notes supported 57 of 60 jumps under the listener rule.** Readers chose the identical file 41 times. We accept the 16 differences that cross only crowd, intro or break audio. The notes put crowd on one file tagged with a duplicate song name. We counted that as a lead-in difference. The three unclear jumps remain eligible under the source-notes rule and are excluded from the count of supported placements. The two Lotus recordings blur the transition from a DJ set into the band. On one Umphrey’s McGee recording, the printed disc numbering and tags disagree about Bridgeless. Among the 20 Luna-only jumps, 18 matched exactly, one differed by crowd and one remained unclear. This targeted sample checks newly admitted jumps and cannot estimate catalog-wide accuracy.
+
+<details>
+<summary>Initial Phish audit before the publication change</summary>
 
 **The earlier gain of 18 Phish.in opener matches measures something different.** Sixteen came from the 20 new jumps. On August 16, 1998, the other two came from naming the openers of sets 2 and 3 at files 12 and 20, where the parser already had jumps. Of those 16 new jumps with matching openers, 14 also agreed with the blind reader and 13 would clear the whole-recording check if Model were allowed.
 
@@ -84,7 +105,7 @@ Across all 350 tapes the methods chose different positions for 44 sections where
 
 [ModelAlignment](../../Relisten.Normalization/Recordings/ModelAlignment.Sections.cs) can promote an inline heading linked to a named opener to `Heading`. It can beat a parser summary or an audio tag. Ordinary `Model` and `ModelHeading` claims rank below those parser claims. None outranks a located parser heading. [SetPlacement](../../Relisten.Normalization/Recordings/SetPlacement.cs) ranks the evidence before choosing a position.
 
-Keep that ordering for now. One actionable miss is [November 28, 1995](https://archive.org/details/phish1995-11-28.086678.knoxville.akg460.ck61.clark.flac1644). The parser treated “(~80 min.)” as a song and chose Sample in a Jar at file 10. The notes close Disc 1 with Sample and open Disc 2 with 2001 at file 11, which Luna chose. Fix duration annotations and test that class of input before changing the relative weights of all headings. On a fresh sample, report disagreements about lead-ins separately from jumps to another song.
+</details>
 
 <details>
 <summary>Historical comparison with Phish.in</summary>

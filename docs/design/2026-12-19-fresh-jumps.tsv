@@ -1,0 +1,61 @@
+case	artist	identifier	section	parser	model	combined	match	reader	grade
+1	Phish	phish2018-11-02.143886.lasvegas.mk41v.m222.ak43.davis.flac1644	Set 2		11	11	Model	11	Same file
+2	Phish	phish1994-11-13.002506.erie.aud.flac1644	Encore		17	17	Model	17	Same file
+3	Dead & Company	DeadandCompany2016-07-03.hiandlo	Set 2		7	7	Model	7	Same file
+4	Phish	phish2018-11-02.143886.lasvegas.mk41v.m222.ak43.davis.flac1644	Encore		18	18	Model	18	Same file
+5	Dead & Company	deadco2025-08-01.ejl6495	Set 2		9	9	Model	9	Same file
+6	Umphreys McGee	umphreysmcgee2012-02-10.flac24	Set 2		13	13	Model	13	Same file
+7	Dead & Company	deadco2025-04-25.GuestFlat6453	Set 2		10	10	Model	10	Same file
+8	Lotus	lotus2003-01-25	Set 2		5	5	Model	?	Unclear
+9	Dead & Company	deadco2024-05-17	Set 2		10	10	Model	10	Same file
+10	Phish	phish2018-08-12.143034.columbia.mtx.evans.flac1644	Encore	18	18	18	NumberedSequence	19	Lead-in
+11	Umphreys McGee	um2010-09-23.bsc1-k41.flac24	Encore	17	17	17	ExistingTitle	18	Lead-in
+12	Dead & Company	deadco2024-05-18	Set 2		10	10	Model	10	Same file
+13	moe.	moe.2003-12-05	Set 2		6	6	Model	6	Same file
+14	Lotus	lotus2007-10-08.akg460.r4.flac16	Set 2	7	7	7	Model	7	Same file
+15	Joe Russo's Almost Dead	jrad2024-06-15.akg483.flac16	Set 2	8	8	8	NumberedSequence	8	Same file
+16	Dead & Company	deadandcompany2016-06-16.Krall.flac16	Encore	18	18	18	Model	18	Same file
+17	Goose	goose2023-09-29.goose	Encore		13	13	Model	13	Same file
+18	Dead & Company	deadco2021-08-23.153137.akg.c63.suraci.flac24	Encore		21	21	Model	21	Same file
+19	moe.	moe.2015-03-13.dpa4011.flac16	Encore	15	15	15	NumberedSequence	16	Lead-in
+20	Lotus	lotus2006-04-17.AKG.flac16.wav	Set 2	7	7	7	ExistingTitle	?	Unclear
+21	moe.	moe1999-02-26.akg414-sbd.flac1644	Encore	21	21	21	FileCode	22	Lead-in
+22	Dead & Company	deadandcompany2015-11-05.skm140.sunboy.flac24	Set 2	9	9	9	NumberedSequence	9	Same file
+23	Umphreys McGee	um2009-03-13.mk41.flac16	Set 2	10	10	10	Model	10	Same file
+24	Lotus	LOT2017-01-27.cm33usbpre2	Set 2	9	9	9	ExistingTitle	9	Same file
+25	Widespread Panic	wsp2007-04-27.akg483.flac16	Encore	22	22	22	NumberedSequence	23	Lead-in
+26	Umphreys McGee	um2016-08-12.sennmke4012.v3.flac24	Set 2	10	10	10	NumberedSequence	10	Same file
+27	moe.	moe2007-03-24.tlm170.flac	Set 2		8	8	Model	8	Same file
+28	Umphreys McGee	um2015-10-26.bsc2.flac24	Encore	14	14	14	ExistingTitle	15	Lead-in
+29	Dead & Company	deadco2025-03-29.Wax_Statues	Set 2		9	9	Model	9	Same file
+30	Grateful Dead	gd71-08-05.aud.cotsman.9768.sbeok.shnf	Encore	19	19	19	ExistingTitle	19	Same file
+31	Joe Russo's Almost Dead	jrad2016-02-13.schoeps.mk41v.sxr4.flac24	Encore	12	12	12	NumberedSequence	13	Lead-in
+32	Widespread Panic	wsp1995-05-04.akg.flac16	Encore	18	18	18	Model	18	Same file
+33	Disco Biscuits	db1999-01-24.mastered.flac	Set 2	13	13	13	NumberedSequence	13	Same file
+34	Joe Russo's Almost Dead	jrad2024-05-18.aud.ck62.nico11104.flac24	Encore	17	17	17	Model	17	Same file
+35	moe.	moe.2008-01-26.mc930.flac	Set 2	8	8	8	NumberedSequence	8	Same file
+36	Disco Biscuits	bisco2009-06-04.tats.flac16	Encore	14	14	14	ExistingTitle	15	Lead-in
+37	Umphreys McGee	um2012-09-19.mk41.flac16	Encore	17	17	17	ExistingTitle	18	Lead-in
+38	Disco Biscuits	db2007-08-18.ka200-rm.flac16	Encore	15	15	15	NumberedSequence	16	Lead-in
+39	Dead & Company	DAC2015-10-29	Set 2	8	8	8	ExistingTitle	8	Same file
+40	Phish	phish2021-07-31.158938.alpharetta.mk22.durham.flac2496	Set 2	10	10	10	NumberedSequence	10	Same file
+41	Umphreys McGee	um2005-08-25.flac16	Encore	16	16	16	ExistingTitle	16	Same file
+42	moe.	moe2003-12-30.shnf	Encore	19	19	19	ExistingTitle	20	Lead-in
+43	Umphreys McGee	umphreys2015-02-19.m60tk62.sxm2.ad2k.flac	Set 2	10	10	10	Model	?	Unclear
+44	Lotus	lotus2004-09-10.flac16	Set 2		8	8	Model	8	Same file
+45	Billy Strings	billystrings2022-10-29.DPA4018	Encore	17	17	17	NumberedSequence	18	Lead-in
+46	Phish	phish2023-04-19.164476.berkeley.m49v.vernal.flac2496	Set 2	11	11	11	NumberedSequence	11	Same file
+47	Dead & Company	deadco2017-11-14	Set 2	9	9	9	Model	9	Same file
+48	Dead & Company	deadco2016-07-02.dpa.stankiewicz.flac1644	Set 2	9	9	9	Model	9	Same file
+49	Grateful Dead	gd1987-09-11.140925.set2.sbd.dalton.miller.clugston.flac1644	Encore	13	13	13	ExistingTitle	14	Lead-in
+50	moe.	moe2023-05-18.pasternak.mg210.flac16	Encore	16	16	16	NumberedSequence	17	Lead-in
+51	Dead & Company	deadandcompany2016-06-16.Krall.flac16	Set 2	8	8	8	Model	8	Same file
+52	Umphreys McGee	umphreys2015-02-19.m60tk62.sxm2.ad2k.flac	Encore		22	22	Model	23	Lead-in
+53	Dead & Company	deadco2025-04-26.stelladew	Set 2		9	9	Model	9	Same file
+54	moe.	moe2007-03-24.tlm170.flac	Encore	19	19	19	ExistingTitle	19	Same file
+55	Billy Strings	billystrings2021-09-28.km184	Encore	19	19	19	Duration	20	Lead-in
+56	Umphreys McGee	um2017-10-21.me64	Set 2	8	8	8	Model	8	Same file
+57	Phish	phish1994-11-13.002506.erie.aud.flac1644	Set 2	10	10	10	NumberedSequence	10	Same file
+58	Lotus	lotus2007-10-08.akg460.r4.flac16	Encore		13	13	Model	13	Same file
+59	Umphreys McGee	um2005-08-25.flac16	Set 2		10	10	Model	10	Same file
+60	Lotus	lotus2004-11-12	Set 2	7	7	7	ExistingTitle	7	Same file
