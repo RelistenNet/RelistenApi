@@ -62,7 +62,7 @@ public sealed record RecordingText(
 )
 {
     // Bound a single match even on a short, adversarial line from an attachment.
-    internal const int MatchTimeoutMs = 250;
+    internal const int MatchTimeoutMs = NormalizationRegex.MatchTimeoutMs;
 
     public const int MaxLineLength = 4096;
 }

@@ -256,7 +256,8 @@ public static partial class TitleParser
 
     [GeneratedRegex(
         @"^med(?:ley|ely)\s*\((?<songs>[^()]{1,180}>[^()]{1,180})\)$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        NormalizationRegex.MatchTimeoutMs
     )]
     private static partial Regex NamedMedley();
 
@@ -287,6 +288,7 @@ public static partial class TitleParser
     // Version 2 could consume a song's first word as part of a dated
     // filename, a number before a hyphen, or an initial as an encore marker.
     // Reproduce that boundary only to verify an existing single-part match.
+    // Remove with LegacyPrefix once no retained catalog claims predate title-parse/3.
     internal static bool PreviouslyStrippedPrefix(string raw, string written)
     {
         var text = StripFileName(raw.Trim());
@@ -307,7 +309,8 @@ public static partial class TitleParser
 
     [GeneratedRegex(
         @"^(?:\d{1,3}-(?=\d)|e\.(?=\p{L}\.))",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        NormalizationRegex.MatchTimeoutMs
     )]
     private static partial Regex LegacyPrefix();
 
@@ -497,13 +500,17 @@ public static partial class TitleParser
         && text.Any(char.IsLetter)
         && (fromFileName && text.Length >= 5 || text.Count(char.IsDigit) >= 4);
 
-    [GeneratedRegex(@"\.(mp3|flac|shn|wav|ogg|m4a|aiff?)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(
+        @"\.(mp3|flac|shn|wav|ogg|m4a|aiff?)$",
+        RegexOptions.IgnoreCase,
+        NormalizationRegex.MatchTimeoutMs
+    )]
     private static partial Regex FileExtension();
 
-    [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}")]
+    [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}", RegexOptions.None, NormalizationRegex.MatchTimeoutMs)]
     private static partial Regex LeadingDate();
 
-    [GeneratedRegex(@"^[1-9]\d{2}\s+")]
+    [GeneratedRegex(@"^[1-9]\d{2}\s+", RegexOptions.None, NormalizationRegex.MatchTimeoutMs)]
     private static partial Regex DiscTrackCode();
 
     private const string CodecLabel =
@@ -512,13 +519,15 @@ public static partial class TitleParser
     // "new vbr" names a derivative. "New Orleans" can be the song.
     [GeneratedRegex(
         @"^" + CodecLabel + @"(?: (?:" + CodecLabel + @"|[0-9]+))?$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        NormalizationRegex.MatchTimeoutMs
     )]
     internal static partial Regex CodecSuffix();
 
     [GeneratedRegex(
         @"^(?:vbr|mp3|flac)\s+(?=\S)",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        NormalizationRegex.MatchTimeoutMs
     )]
     private static partial Regex DerivativePrefix();
 
@@ -526,7 +535,8 @@ public static partial class TitleParser
     // filenames. Stop at the track code so the first word survives.
     [GeneratedRegex(
         @"^[a-z_]*(?:\d{4}|\d{2})[-.]\d{1,2}[-.]\d{1,2}[\w.]{0,40}?t\d{1,3}[ _-]+(?=\p{L}|\d{1,4}$)",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        NormalizationRegex.MatchTimeoutMs
     )]
     private static partial Regex DatedTrack();
 
@@ -536,7 +546,8 @@ public static partial class TitleParser
     // handles actual numeric song titles after explicit track codes first.
     [GeneratedRegex(
         @"^[a-z_]*(?:\d{4}|\d{2})[-._]?\d{2}[-._]?\d{2}[a-z0-9._]*(?:-\d{2}(?:\s+[^\p{L}\p{N}]+)?$|\s+(?:[sd]\d+t\d+|t\d+)\b)?(?=[\s\-]|$)",
-        RegexOptions.IgnoreCase
+        RegexOptions.IgnoreCase,
+        NormalizationRegex.MatchTimeoutMs
     )]
     private static partial Regex Identifier();
 
@@ -544,27 +555,32 @@ public static partial class TitleParser
     // keeps both "7-11" and "32-20 Blues" intact.
     [GeneratedRegex(
         @"^(?:(?:d|cd|disc|s|set)\s*\d{1,2}|\d)-\d{2}\s+(?=\p{L})",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        NormalizationRegex.MatchTimeoutMs
     )]
     private static partial Regex DiscAndTrack();
 
     [GeneratedRegex(
         @"^(?:(?:d|cd|disc|s|set)\d{1,3}-(?=\d)|0[1-9]-\d{2}-(?=\p{L})|0\d-(?=\d)|(?:d|cd|disc|s|set)\s*\d{1,2}[,._ -]*t(?:rack|rk)?[._ -]*\d{1,3}\b[. _-]*|(?:d|cd|disc|s|set)?\s*\d{1,3}\s*(?:[.)\]_]|[-:](?!\d)|t\d+)\s*)",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        NormalizationRegex.MatchTimeoutMs
     )]
     private static partial Regex PunctuatedTrackNumber();
 
     [GeneratedRegex(
-        @"^(?:\d{1,2}:\d{2}(?::\d{2})?\s+){2,}(?=\S)|^\d{1,2}:\d{2}(?::\d{2})?\s*[-)\]]\s*"
+        @"^(?:\d{1,2}:\d{2}(?::\d{2})?\s+){2,}(?=\S)|^\d{1,2}:\d{2}(?::\d{2})?\s*[-)\]]\s*",
+        RegexOptions.None,
+        NormalizationRegex.MatchTimeoutMs
     )]
     private static partial Regex DurationPrefix();
 
-    [GeneratedRegex(@"^(\d{1,3})\s+(?=\S)")]
+    [GeneratedRegex(@"^(\d{1,3})\s+(?=\S)", RegexOptions.None, NormalizationRegex.MatchTimeoutMs)]
     private static partial Regex BareTrackNumber();
 
     [GeneratedRegex(
         @"^(?:e[1-4]\s*:|(?:encore|enc|e)\s*(?::|\.(?!\p{L}\.))|[\[(]e(?:ncore)?[\])](?=\s*\S)|encore\s*-(?=\s+\S))\s*",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        NormalizationRegex.MatchTimeoutMs
     )]
     private static partial Regex EncorePrefix();
 
@@ -572,55 +588,97 @@ public static partial class TitleParser
     // standalone "Encore" available to classify as a break.
     [GeneratedRegex(
         @"(?<=\S)\s+[\[(](?:enc(?:ore)?\.?|e)[\])]\s*$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        NormalizationRegex.MatchTimeoutMs
     )]
     internal static partial Regex EncoreSuffix();
 
     [GeneratedRegex(
         @"^sound[ -]?check\s*:\s*(?=\S)|\s+-\s+sound[ -]?check$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        NormalizationRegex.MatchTimeoutMs
     )]
     internal static partial Regex SoundcheckMarker();
 
     // Segue markers: "->", "-->", ">", "→", "»", and a slash between words ("Drums/Space",
     // "crowd / tuning") but not inside a name ("AC/DC Bag", "w/ Branford").
-    [GeneratedRegex(@"\s*(?:-+>|>+|→|»)\s*|(?<=\p{L}{3})/(?=\p{L}{3})|\s+/\s+")]
+    [GeneratedRegex(
+        @"\s*(?:-+>|>+|→|»)\s*|(?<=\p{L}{3})/(?=\p{L}{3})|\s+/\s+",
+        RegexOptions.None,
+        NormalizationRegex.MatchTimeoutMs
+    )]
     internal static partial Regex SegueSplit();
 
-    [GeneratedRegex(@"[\(\[](?<inner>[^\)\]]*)[\)\]]")]
+    [GeneratedRegex(
+        @"[\(\[](?<inner>[^\)\]]*)[\)\]]",
+        RegexOptions.None,
+        NormalizationRegex.MatchTimeoutMs
+    )]
     private static partial Regex Parenthetical();
 
-    [GeneratedRegex(@"[\(\[]\s*(?:-+>|>+|→)\s*[\)\]]")]
+    [GeneratedRegex(
+        @"[\(\[]\s*(?:-+>|>+|→)\s*[\)\]]",
+        RegexOptions.None,
+        NormalizationRegex.MatchTimeoutMs
+    )]
     private static partial Regex BracketedSegue();
 
-    [GeneratedRegex(@"\s*(?:-+>|>+|→)\s*$")]
+    [GeneratedRegex(@"\s*(?:-+>|>+|→)\s*$", RegexOptions.None, NormalizationRegex.MatchTimeoutMs)]
     private static partial Regex TrailingSegue();
 
-    [GeneratedRegex(@"\s*\++\s*$")]
+    [GeneratedRegex(@"\s*\++\s*$", RegexOptions.None, NormalizationRegex.MatchTimeoutMs)]
     private static partial Regex TrailingPlus();
 
     // A recorder's or player's label, not a name: "Track 3", "Marker 8", "Chapter 2".
-    [GeneratedRegex(@"^(?:track|marker|chapter|index|cue|title)\s*\d+$")]
+    [GeneratedRegex(
+        @"^(?:track|marker|chapter|index|cue|title)\s*\d+$",
+        RegexOptions.None,
+        NormalizationRegex.MatchTimeoutMs
+    )]
     private static partial Regex GenericLabel();
 
-    [GeneratedRegex(@"(?:\s+(?:sbd|aud|sbb|matrix|mtx|fm))+\s*$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(
+        @"(?:\s+(?:sbd|aud|sbb|matrix|mtx|fm))+\s*$",
+        RegexOptions.IgnoreCase,
+        NormalizationRegex.MatchTimeoutMs
+    )]
     private static partial Regex TrailingRecordingWords();
 
-    [GeneratedRegex(@"^[\(\[](?<inner>[^\)\]]*)[\)\]]$")]
+    [GeneratedRegex(
+        @"^[\(\[](?<inner>[^\)\]]*)[\)\]]$",
+        RegexOptions.None,
+        NormalizationRegex.MatchTimeoutMs
+    )]
     private static partial Regex WholeBracket();
 
-    [GeneratedRegex(@"^\d{1,2}:\d{2}(:\d{2})?$")]
+    [GeneratedRegex(
+        @"^\d{1,2}:\d{2}(:\d{2})?$",
+        RegexOptions.None,
+        NormalizationRegex.MatchTimeoutMs
+    )]
     private static partial Regex Duration();
 
     // "Set 2- Crazy Fingers", "Set II: Bertha": the set, not the song.
-    [GeneratedRegex(@"^(?:set|disc|cd)\s*(?:\d+|[ivx]+)\s*[-:.]\s*", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(
+        @"^(?:set|disc|cd)\s*(?:\d+|[ivx]+)\s*[-:.]\s*",
+        RegexOptions.IgnoreCase,
+        NormalizationRegex.MatchTimeoutMs
+    )]
     private static partial Regex SetPrefix();
 
     // A recorder's file code after the name: "Cassidy 080925_201809_TrMic".
-    [GeneratedRegex(@"(?<=\p{L}.*)\s+\S*\d{4,}\S*_\S*$|(?<=\p{L}.*)\s+\S*_\S*\d{4,}\S*$")]
+    [GeneratedRegex(
+        @"(?<=\p{L}.*)\s+\S*\d{4,}\S*_\S*$|(?<=\p{L}.*)\s+\S*_\S*\d{4,}\S*$",
+        RegexOptions.None,
+        NormalizationRegex.MatchTimeoutMs
+    )]
     internal static partial Regex TrailingFileCode();
 
     // Footnote markers taper notes refer to: "Drive*", "Magic Carpet Ride*#", "bearsong **".
-    [GeneratedRegex(@"(?<=\p{L})@\d{1,2}$|[\*#%\^~@†‡]+")]
+    [GeneratedRegex(
+        @"(?<=\p{L})@\d{1,2}$|[\*#%\^~@†‡]+",
+        RegexOptions.None,
+        NormalizationRegex.MatchTimeoutMs
+    )]
     private static partial Regex Markers();
 }

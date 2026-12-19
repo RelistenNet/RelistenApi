@@ -18,6 +18,10 @@ public static partial class TrackNumberFold
 
     // TitleParser already removes a zero-padded number when the file
     // position confirms it. Otherwise "007 Theme" could become "Theme".
-    [GeneratedRegex(@"^(?:\d{1,2}|(?!00)\d{3}) (.+)$")]
+    [GeneratedRegex(
+        @"^(?:\d{1,2}|(?!00)\d{3}) (.+)$",
+        RegexOptions.None,
+        NormalizationRegex.MatchTimeoutMs
+    )]
     private static partial Regex NumberPrefix();
 }
