@@ -879,9 +879,64 @@ public sealed partial class NormStore
     /// Replaces each listed track's parts and returns how many tracks changed. A track a
     /// person set is left alone by machines; in fill-only mode only tracks with no parts yet
     /// (or an open medley's) are written.
-    public async Task<int> WriteTrackSongsAsync(
+    public Task<int> WriteTrackSongsAsync(
         IReadOnlyList<TrackPartRecord> parts,
         NormWriteMode mode = NormWriteMode.Upsert
+    ) => WriteTrackPartsAsync(parts, mode, replaceTrack: true);
+
+    /// A reviewed alias can fill one gap in an existing medley. Leave the
+    /// other rows in place, including later songs and their original authors.
+    internal async Task<int> FillTrackPartsAsync(IReadOnlyList<TrackPartRecord> parts)
+    {
+        if (parts.Count == 0)
+        {
+            return 0;
+        }
+
+        // norm.log_change skips derived rows. A one-time import must restore
+        // the exact open parts it filled without rerunning a newer matcher.
+        var tracks = parts.Select(p => p.TrackUuid).Distinct().ToArray();
+        await connection.ExecuteAsync(
+            """
+            CREATE TEMP TABLE alias_prior_parts ON COMMIT DROP AS
+            SELECT track_uuid, part, to_jsonb(t) AS prior
+            FROM norm.track_songs t WHERE track_uuid=ANY(@tracks) FOR UPDATE
+            """,
+            new { tracks },
+            tx
+        );
+
+        var changed = await WriteTrackPartsAsync(
+            parts,
+            NormWriteMode.FillOnly,
+            replaceTrack: false
+        );
+        var logged = await connection.ExecuteAsync(
+            """
+            INSERT INTO norm.changes(table_name,row_key,op,before,after,author_type,author_ref,run_uuid)
+            SELECT 'track_songs',jsonb_build_object('track_uuid',t.track_uuid,'part',t.part),
+                   CASE WHEN p.prior IS NULL THEN 'insert' ELSE 'update' END,
+                   p.prior,to_jsonb(t),t.author_type,t.author_ref,t.run_uuid
+            FROM norm.track_songs t LEFT JOIN pg_temp.alias_prior_parts p USING(track_uuid,part)
+            WHERE t.track_uuid=ANY(@tracks) AND t.run_uuid=@Run
+              AND t.basis <> 'ruling' AND coalesce(p.prior->>'basis','open') <> 'ruling'
+            """,
+            new { tracks, Run },
+            tx
+        );
+        if (logged != parts.Count)
+        {
+            throw new InvalidOperationException(
+                "Alias fills changed during import. Retry from a fresh preview."
+            );
+        }
+        return changed;
+    }
+
+    private async Task<int> WriteTrackPartsAsync(
+        IReadOnlyList<TrackPartRecord> parts,
+        NormWriteMode mode,
+        bool replaceTrack
     )
     {
         if (parts.Count == 0)
@@ -912,21 +967,25 @@ public sealed partial class NormStore
             return 0;
         }
 
-        // Parts past a track's new last part go; the rest update only where they differ.
-        var removed = await connection.QueryAsync<Guid>(
-            """
-            DELETE FROM norm.track_songs t
-            USING (SELECT track, max(part) AS last FROM unnest(@tracks, @partNumbers) AS x(track, part) GROUP BY track) n
-            WHERE t.track_uuid = n.track AND t.part > n.last
-            RETURNING t.track_uuid
-            """,
-            new
-            {
-                tracks = writable.Select(p => p.TrackUuid).ToArray(),
-                partNumbers = writable.Select(p => p.Part).ToArray(),
-            },
-            tx
-        );
+        IEnumerable<Guid> removed = [];
+        if (replaceTrack)
+        {
+            // Parts past a track's new last part go; the rest update only where they differ.
+            removed = await connection.QueryAsync<Guid>(
+                """
+                DELETE FROM norm.track_songs t
+                USING (SELECT track, max(part) AS last FROM unnest(@tracks, @partNumbers) AS x(track, part) GROUP BY track) n
+                WHERE t.track_uuid = n.track AND t.part > n.last
+                RETURNING t.track_uuid
+                """,
+                new
+                {
+                    tracks = writable.Select(p => p.TrackUuid).ToArray(),
+                    partNumbers = writable.Select(p => p.Part).ToArray(),
+                },
+                tx
+            );
+        }
 
         var written = await connection.QueryAsync<Guid>(
             """
@@ -943,7 +1002,8 @@ public sealed partial class NormStore
                 resolved = EXCLUDED.resolved, basis = EXCLUDED.basis,
                 author_type = EXCLUDED.author_type, author_ref = EXCLUDED.author_ref,
                 confidence = EXCLUDED.confidence, run_uuid = EXCLUDED.run_uuid, updated_at = now()
-            WHERE (norm.track_songs.song_id, norm.track_songs.text, norm.track_songs.segue_after, norm.track_songs.qualifiers,
+            WHERE (@replaceTrack OR NOT norm.track_songs.resolved)
+              AND (norm.track_songs.song_id, norm.track_songs.text, norm.track_songs.segue_after, norm.track_songs.qualifiers,
                    norm.track_songs.notes, norm.track_songs.resolved, norm.track_songs.basis)
                   IS DISTINCT FROM (EXCLUDED.song_id, EXCLUDED.text, EXCLUDED.segue_after, EXCLUDED.qualifiers,
                    EXCLUDED.notes, EXCLUDED.resolved, EXCLUDED.basis)
@@ -951,6 +1011,7 @@ public sealed partial class NormStore
             """,
             new
             {
+                replaceTrack,
                 AuthorType,
                 AuthorRef,
                 Run,

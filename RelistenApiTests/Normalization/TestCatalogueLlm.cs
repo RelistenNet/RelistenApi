@@ -212,6 +212,187 @@ public class TestCatalogueLlm
         db.WithWriteConnection(c => c.QueryAsync<string>(sql, new { artist, artistId }));
 
     [Test]
+    public async Task ReviewedAliasPlacesAnOpenMedleyAndImportedSongOnce()
+    {
+        var target = SongId.New();
+        await AsModerator(s =>
+            s.WriteSongsAsync([
+                new(target, artist, "Sugar Song", SongKind.Song),
+                new(SongId.New(), artist, "Other Song", SongKind.Song),
+            ])
+        );
+        var batch = new AliasImport("llm-" + artist, [new("Sugaree", "Sugar Song")]);
+        await using var connection = db.CreateConnection(longTimeout: true, readOnly: false);
+        await connection.OpenAsync();
+
+        var preview = await batch.RunAsync(connection, apply: false);
+        preview.Tracks.Should().Be(2);
+        preview.SetlistSongs.Should().Be(1);
+        (await Placed("t3")).Should().BeEmpty();
+
+        var result = await batch.RunAsync(connection, apply: true);
+        result.NewAliases.Should().Be(1);
+        (await Placed("t3")).Should().Equal("Sugar Song (alias)");
+        (await Placed("t7")).Should().Equal("Sugar Song (alias)", "- (open)");
+        (
+            await connection.QuerySingleAsync<SongId>(
+                "SELECT song_id FROM norm.song_evidence e JOIN setlist_songs s ON e.setlist_song_uuid=s.uuid WHERE s.artist_id=@artistId",
+                new { artistId }
+            )
+        )
+            .Should()
+            .Be(target);
+
+        (await batch.RunAsync(connection, apply: true)).Run.Should().BeNull();
+        var conflict = batch with
+        {
+            Aliases = [new("Mystery", "Other Song"), new("Sugaree", "Other Song")],
+        };
+        var replace = () => conflict.RunAsync(connection, apply: true);
+        await replace.Should().ThrowAsync<InvalidDataException>();
+        (await Strings("SELECT alias FROM norm.song_aliases WHERE artist_uuid=@artist"))
+            .Should()
+            .Equal("Sugaree");
+
+        var moderator = Guid.NewGuid();
+        var undo = await AliasRollback.RevertAsync(connection, result.Run!.Value, moderator);
+        undo.Reverted.Should().BeGreaterThan(0);
+        (await Placed("t3")).Should().BeEmpty();
+        (await Placed("t7")).Should().BeEmpty();
+        (
+            await connection.ExecuteScalarAsync<string>(
+                "SELECT author_ref FROM norm.runs WHERE uuid=@Run",
+                new { undo.Run }
+            )
+        )
+            .Should()
+            .Be(moderator.ToString());
+        var again = await batch.RunAsync(connection, apply: false);
+        again.NewAliases.Should().Be(1);
+        again.SetlistSongs.Should().Be(1);
+        again.Tracks.Should().Be(2);
+    }
+
+    [Test]
+    public async Task RevertingAnEarlierBatchCannotStrandTheSecondSongOfAMedley()
+    {
+        await AsModerator(s =>
+            s.WriteSongsAsync([
+                new(SongId.New(), artist, "Sugar Song"),
+                new(SongId.New(), artist, "Other Song"),
+            ])
+        );
+        await using var connection = db.CreateConnection(longTimeout: true, readOnly: false);
+        await connection.OpenAsync();
+        var first = new AliasImport("llm-" + artist, [new("Sugaree", "Sugar Song")]);
+        var second = first with { Aliases = [new("Unknown Thing", "Other Song")] };
+        var result = await first.RunAsync(connection, apply: true);
+        await second.RunAsync(connection, apply: true);
+
+        var undo = () => AliasRollback.RevertAsync(connection, result.Run!.Value, Guid.NewGuid());
+        await undo.Should().ThrowAsync<InvalidDataException>();
+        (await Placed("t7")).Should().Equal("Sugar Song (alias)", "Other Song (alias)");
+        (await Placed("t3")).Should().Equal("Sugar Song (alias)");
+    }
+
+    [Test]
+    public async Task AliasImportFillsOnlyTheRequestedPartOfAnOpenMedley()
+    {
+        var song = SongId.New();
+        var prior = SongId.New();
+        await AddTrack("Unknown Thing > 10 Hood Jam > Prior", "partial");
+        await AsModerator(async store =>
+        {
+            await store.WriteSongsAsync([
+                new(song, artist, "Harry Hood"),
+                new(prior, artist, "Prior"),
+                new(SongId.New(), artist, "Unknown Things"),
+            ]);
+            await store.WriteReviewItemsAsync([new(artist, "Unknown Thing", "unknown thing")]);
+        });
+        await using var connection = db.CreateConnection(longTimeout: true, readOnly: false);
+        await connection.OpenAsync();
+        var track = await connection.QuerySingleAsync<Guid>(
+            "SELECT uuid FROM source_tracks WHERE artist_id=@artistId AND slug='partial'",
+            new { artistId }
+        );
+        await using (var tx = await connection.BeginTransactionAsync())
+        {
+            var bot = await NormStore.BeginAsync(connection, tx, AuthorTypes.Llm, "review");
+            await bot.WriteTrackSongsAsync([
+                new(
+                    track,
+                    1,
+                    null,
+                    "Unknown Thing",
+                    true,
+                    Confidence: 0.9f,
+                    Resolved: false,
+                    Basis: TrackBasis.Open
+                ),
+                new(
+                    track,
+                    2,
+                    null,
+                    "10 Hood Jam",
+                    true,
+                    Confidence: 0.9f,
+                    Resolved: false,
+                    Basis: TrackBasis.Open
+                ),
+                new(track, 3, prior, "Prior", Confidence: 0.95f, Notes: ["taper note"]),
+            ]);
+            await bot.WriteReviewItemsAsync([new(artist, "Hood", "hood", Confidence: 0.8f)]);
+            await bot.FinishAsync();
+            await tx.CommitAsync();
+        }
+
+        var batch = new AliasImport("llm-" + artist, [new("Hood", "Harry Hood")]);
+        var preview = await batch.RunAsync(connection, apply: false);
+        preview.Changes.Single().OpenTracks.Should().Be(1);
+        preview.ReviewClosures.Should().Be(1);
+
+        var applied = await batch.RunAsync(connection, apply: true);
+        applied.Tracks.Should().Be(1);
+        (await Placed("partial"))
+            .Should()
+            .Equal("- (open)", "Harry Hood (alias) [jam]", "Prior (ruling)");
+        (
+            await connection.QuerySingleAsync<string>(
+                "SELECT notes[1] FROM norm.track_songs WHERE track_uuid=@track AND part=3",
+                new { track }
+            )
+        )
+            .Should()
+            .Be("taper note");
+        (await batch.RunAsync(connection, apply: true)).Run.Should().BeNull();
+        await AliasRollback.RevertAsync(connection, applied.Run!.Value, Guid.NewGuid());
+        (await Placed("partial")).Should().Equal("- (open)", "- (open)", "Prior (ruling)");
+        (await batch.RunAsync(connection, apply: false)).ReviewClosures.Should().Be(1);
+    }
+
+    [Test]
+    public async Task ReviewedNumberDoesNotExpandIntoNearbyNumbersOnArtistRebuild()
+    {
+        await AddTrack("2000", "year");
+        await AsModerator(s =>
+            s.WriteSongsAsync([new(SongId.New(), artist, "Also Sprach Zarathustra")])
+        );
+        var import = new AliasImport("llm-" + artist, [new("2001", "Also Sprach Zarathustra")]);
+        await using var connection = db.CreateConnection(longTimeout: true, readOnly: false);
+        await connection.OpenAsync();
+        await import.RunAsync(connection, apply: true);
+        await AddTrack("2001", "song");
+
+        await new CatalogueMatch(
+            new Relisten.Services.Normalization.DbServiceNormalizationDatabase(db)
+        ).RunAsync(artist, CancellationToken.None);
+
+        (await Placed("song")).Should().Equal("Also Sprach Zarathustra (alias)");
+        (await Placed("year")).Should().BeEmpty();
+    }
+
+    [Test]
     public async Task AChunkBuildsSongsAliasesEvidenceAndTracks()
     {
         var model = new ScriptedModel();
