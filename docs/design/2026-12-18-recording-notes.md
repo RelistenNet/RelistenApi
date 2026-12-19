@@ -2,7 +2,7 @@
 
 December 19, 2026 · Local review
 
-**Review the 34 changes specific to the revised matcher before resuming ingestion work. Keep automatic fills off.** The revised matcher retained a song on every previously linked track in the local catalog. It changed which songs appear on 118 tracks. For archive.org set jumps, success means placing the heading where this recording’s notes put it. Phish.in’s native divisions remain authoritative on Phish.in.
+**Local ingestion now supports separate switches for credits, titles and sets. Keep production publishing off while reviewing the 34 changes specific to the revised matcher.** The revised matcher retained a song on every previously linked track in the local catalog. It changed which songs appear on 118 tracks. For archive.org set jumps, success means placing the heading where this recording’s notes put it. Phish.in’s native divisions remain authoritative on Phish.in.
 
 ## Which song links would change locally?
 
@@ -56,6 +56,19 @@ Every start after file 1 needs a match and a citation from this recording. A mis
 | Recordings with jumps | 227 | 331 | 234 | 314 |
 
 The comparison uses the same cached replies and local vocabulary before and after the changes. The 208 additional Phish jumps include 20 sections the parser missed. The fresh sample gained 141 jumps, including another 20 Luna-only sections. Luna chose a different file from the parser three times and confirmed the parser’s position 15 times, accounting for the other 18 Model placements. Keeping the evidence for one jump can also release every other jump on the recording. With the old extractor, allowing Model alone would have raised 436 to 464.
+
+### How often did previously eligible non-Phish jumps follow the notes?
+
+Blind Codex readers placed **50 of 60 on the same file**. Nine more included one extra file of crowd, introduction or banter before the same music. That gives 59 acceptable placements under the agreed rule, with one unresolved. Readers used notes and file details without seeing the suggested position. They did not listen to audio.
+
+| Evidence | Same file | Extra lead-in | Unclear |
+|---|---:|---:|---:|
+| Numbered sequence | 32 | 9 | 1 |
+| Duration | 6 | 0 | 0 |
+| File code | 6 | 0 | 0 |
+| Existing title | 6 | 0 | 0 |
+
+Of the 572 fresh jumps, 387 were outside Phish and already eligible before the gate changed. Of the 349 fresh numbered sequences, 282 were in that subset. We checked 42 of those and six of each other type across ten artists. [Check the 60 grades](2026-12-19-existing-jumps.tsv). On [Umphrey’s McGee, October 31, 2012](https://archive.org/details/um2012-10-31.mk41.flac24), file 22 says “encore” and runs 5:36 before Ophelia. The notes leave its contents unclear.
 
 ### What happened to the three blocked recordings?
 
@@ -161,8 +174,6 @@ The retired Python prototype tested 332 recordings with model reviewers. Across 
 
 </details>
 
-## What blocks ingestion and publication?
+## What remains before rollout?
 
-- **Before resuming ingestion work**, review the changed links and held suggestions. Keep the duration fix, alias import and extraction independently reversible. Undoing a new alias import requires its recorded before-images. Reverting code cannot restore changed catalog rows.
-- **Before enabling storage**, stage proposals without applying them. Require matching input, playback, vocabulary and extractor versions. Preserve prior good results on a partial fetch, schedule a retry and verify that a reimport cannot erase a published repair. Keep Luna opt-in with parser fallback. The worker cannot reuse the private command-line cache automatically.
-- **Before publication**, test each listener change separately. Check structured credits against fresh recordings, especially patches credited to someone other than the taper. Inspect proposed title changes for overwritten names. Use the notes audit in step 5 for sets.
+Use the [ingestion runbook](../ingestion/recording-notes.md) to stage proposals and check catalog changes. Review the changed song links separately. Reverting code cannot undo an alias import. Keep the recorded before-images. Check credits on fresh recordings, especially when a patch has a different taper, and inspect changed track names before enabling publication.
