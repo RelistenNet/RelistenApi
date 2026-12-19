@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Relisten.Normalization.Titles;
+using static Relisten.Normalization.SectionNotation;
 
 namespace Relisten.Normalization.Recordings;
 
@@ -250,65 +251,7 @@ internal static partial class SheetNotation
         return text;
     }
 
-    internal static string? HeadingLabel(string value)
-    {
-        var match = SectionMarker().Match(value);
-        return
-            !match.Success
-            || match.Groups["disc"].Success
-            || SectionComment().IsMatch(value[match.Length..])
-            ? null
-            : Label(match);
-    }
-
-    internal static string Label(Match match)
-    {
-        if (match.Groups["enc"].Success)
-        {
-            var number = Ordinal(match.Groups["encore"].Value);
-            return number is > 1 ? $"Encore {number}" : "Encore";
-        }
-
-        var word = match.Groups["set"].Value;
-        if (match.Groups["fraction"].Success)
-        {
-            return $"Set {Ordinal(word)}.5";
-        }
-        return word.ToLowerInvariant() switch
-        {
-            "early" => "Early Show",
-            "late" => "Late Show",
-            _ => $"Set {Ordinal(word)}",
-        };
-    }
-
-    internal static int? Ordinal(string text) =>
-        text.ToLowerInvariant() switch
-        {
-            "1" or "01" or "one" or "i" or "first" or "1st" or "early" => 1,
-            "2" or "02" or "two" or "ii" or "second" or "2nd" or "late" => 2,
-            "3" or "03" or "three" or "iii" or "third" or "3rd" or "3ed" => 3,
-            "4" or "04" or "four" or "iv" or "fourth" or "4th" => 4,
-            _ => null,
-        };
-
     private const RegexOptions IgnoreCase = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
-
-    private const string Order =
-        @"(?:0?[1-4]|i{1,3}|iv|one|two|three|four|first|second|third|fourth|1st|2nd|3rd|4th)";
-
-    private const string SectionPattern =
-        @"[\s*~#=\[\(\-]*(?:(?:disc|disk|cd|d(?=\d\s*(?:/\s*set\b|[:.]?$)))\s*[#:]?\s*(?<disc>"
-        + Order
-        + @")(?:\s+of\s+\d{1,2})?|(?:cd/)?set\s*[-#]?\s*(?:the\s+)?(?<set>"
-        + Order
-        + @")(?:\s*/\s*[2-4](?=\s*:?\s*$)|(?<part>[a-e])(?=\s*:?\s*$))?(?<fraction>\.5\b(?:\s*\([^)]{1,65}\))?)?|(?<set>first|second|third|fourth|1st|2nd|3rd|3ed|4th|[1-4])\s+set(?!\s*\d)|(?<set>i{1,3}|iv)(?=\s*[:)\]])|(?<set>early|late)\s+(?:show|set)|(?<enc>(?<encore>[1-4])(?:st|nd|rd|th)\s+(?:e|enc|encore)(?=[:.]|$))|(?<enc>encore(?:s|\(s\))?|enc|e(?=\s*(?:[1-4]\b|[:>\])]|\.(?!\p{L}\.)|-\s|$)))\s*(?:#\s*)?(?<encore>(?:0?[1-4]|i{1,3}|iv|(?:one|two|three|four)(?=\s*(?:[:.)]|$))))?)(?=$|[\s,:/\]\(\).~*#=\->|])[\s,:\]\).~*#=\->]*";
-
-    [GeneratedRegex("^" + SectionPattern, IgnoreCase, RecordingText.MatchTimeoutMs)]
-    internal static partial Regex SectionMarker();
-
-    [GeneratedRegex(@"(?<!\p{L})" + SectionPattern, IgnoreCase, RecordingText.MatchTimeoutMs)]
-    private static partial Regex SectionInLine();
 
     internal static bool IsStandaloneHeading(string text)
     {
@@ -335,7 +278,7 @@ internal static partial class SheetNotation
             && !IsStandaloneHeading(title)
             && (
                 HeadingLabel(title) == label
-                || label == "Encore" && TitleParser.EncoreSuffix().IsMatch(title)
+                || label == "Encore" && SectionNotation.EncoreSuffix().IsMatch(title)
             );
     }
 
@@ -385,12 +328,6 @@ internal static partial class SheetNotation
     }
 
     // "Set II Intro" can mark the jump. "Set II Outro" names the end.
-    [GeneratedRegex(
-        @"^\s*(?:(?:opener|closer)\s+(?:is|was|features?|included)|outro|crowd out|clos(?:es|ed) with|ends? with)\b",
-        IgnoreCase,
-        RecordingText.MatchTimeoutMs
-    )]
-    internal static partial Regex SectionComment();
 
     [GeneratedRegex(
         @"(?:^|\W)(?:[ds]\d{1,2}[\s._-]*)?t(?:rack)?[\s._-]*\d{1,3}\s*$",
@@ -615,13 +552,6 @@ internal static partial class SheetNotation
         RecordingText.MatchTimeoutMs
     )]
     private static partial Regex DiscContents();
-
-    [GeneratedRegex(
-        @"^[\[\(* ~_-]*(?:(?:pre[ -])?enc(?:ore)?[\s._-]+(?:break|call|crowd|applause|noise|intro)\b|call for (?:an )?encore\b|set\s*break\b)",
-        IgnoreCase,
-        RecordingText.MatchTimeoutMs
-    )]
-    internal static partial Regex BreakTrack();
 
     // Consume one marker per repetition. A repeated run inside this loop
     // backtracks over every partition of a divider before a section heading.

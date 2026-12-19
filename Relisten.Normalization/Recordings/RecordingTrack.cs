@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Relisten.Normalization.Titles;
+using static Relisten.Normalization.SectionNotation;
 
 namespace Relisten.Normalization.Recordings;
 
@@ -23,13 +24,6 @@ internal sealed partial record RecordingTrack
         || key.StartsWith("intro by ", StringComparison.Ordinal)
         || key is "walk on" or "walkon" or "intro" or "intro tuning" or "tuning intro"
         || noise && LeadIn().IsMatch(key);
-
-    [GeneratedRegex(
-        @"^(?:\d{1,3} )?(?:encore ?(?:break|call)|(?:crowd (?:demands|calls for|chants for)|call(?:ing)? for) (?:an )?encores?|set break|set (?:[1-4]|i{1,3}|iv|one|two|three|four) intro(?:duction)?|pre ?encore crowd|crowd thanks)$",
-        RegexOptions.None,
-        RecordingText.MatchTimeoutMs
-    )]
-    private static partial Regex BreakName();
 
     public bool IsBreak =>
         !NeedsTitle && IsLeadIn(Key, Parsed.Parts.All(part => part.Hint == PartHint.Noise))

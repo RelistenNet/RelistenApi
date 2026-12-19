@@ -859,7 +859,7 @@ internal sealed partial class ModelAlignment
             || !second.Text.Contains(',')
             || !char.IsLetterOrDigit(first.Text[^1])
             || !char.IsLetter(second.Text[0])
-            || SheetNotation.HeadingLabel(second.Text) != null
+            || SectionNotation.HeadingLabel(second.Text) != null
         )
         {
             return null;

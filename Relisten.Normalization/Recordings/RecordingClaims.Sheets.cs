@@ -86,15 +86,15 @@ internal sealed partial class RecordingClaims
                     inOrder
                     && link.Position > 1
                     && (
-                        SheetNotation.BreakTrack().IsMatch(entry.Title)
-                        || AudioSections
+                        SectionNotation.BreakTrack().IsMatch(entry.Title)
+                        || SectionNotation
                             .FileLabel(entry.Title)
                             ?.StartsWith("Encore", StringComparison.Ordinal) == true
                     )
                 )
                 {
                     var label =
-                        AudioSections.FileLabel(entry.Title)
+                        SectionNotation.FileLabel(entry.Title)
                         ?? (
                             entry.Title.Contains("enc", StringComparison.OrdinalIgnoreCase)
                                 ? "Encore"
@@ -236,7 +236,7 @@ internal sealed partial class RecordingClaims
             heading.IsEncore
             && heading.Line == entry.Line
             && link.Basis == LinkBasis.TaggedTitle
-            && SheetNotation.HeadingLabel(heading.Line.Text) != null;
+            && SectionNotation.HeadingLabel(heading.Line.Text) != null;
         // "… Truckin' > … E: Touch of Grey" identifies the opening song,
         // but cannot tell us which side of an unlisted break to play.
         // A second list can have exactly the right count by accident.
@@ -262,7 +262,7 @@ internal sealed partial class RecordingClaims
             : summary ? StartBasis.Summary
             : link.Basis.PlacesFile() ? StartBasis.LocatedHeading
             : followsPrevious || explicitEncore ? StartBasis.ExplicitHeading
-            : heading.Line != entry.Line || SheetNotation.HeadingLabel(heading.Line.Text) != null
+            : heading.Line != entry.Line || SectionNotation.HeadingLabel(heading.Line.Text) != null
                 ? StartBasis.Heading
             : StartBasis.Summary;
         var unlistedIntro =
@@ -332,7 +332,7 @@ internal sealed partial class RecordingClaims
                     label,
                     opener.Track,
                     new Support(Confidence.Likely, reason, heading),
-                    SheetNotation.HeadingLabel(heading.Quote) == label
+                    SectionNotation.HeadingLabel(heading.Quote) == label
                         ? StartBasis.ExplicitHeading
                         : StartBasis.Summary
                 )

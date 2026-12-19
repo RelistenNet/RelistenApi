@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Relisten.Normalization.Titles;
 using static Relisten.Normalization.Recordings.SheetNotation;
+using static Relisten.Normalization.SectionNotation;
 
 namespace Relisten.Normalization.Recordings;
 
@@ -314,9 +315,6 @@ internal sealed partial class TrackSheetReader(RecordingMaterial material)
         var match = InlineEncore().Match(entry.Line.Text);
         return match.Success ? match.Groups["n"].Value[0] - '0' : null;
     }
-
-    [GeneratedRegex(@"(?:^|\s)e(?<n>[1-9]):\s*(?=\p{L})", IgnoreCase, RecordingText.MatchTimeoutMs)]
-    private static partial Regex InlineEncore();
 
     // Trading notes, credits and checksum reports often run straight on
     // after a numbered list. Do not use their lines to match a file count.
@@ -912,9 +910,9 @@ internal sealed partial class TrackSheetReader(RecordingMaterial material)
             currentHeading = "Soundcheck";
             pending = new Heading(currentHeading, line, false);
         }
-        else if (TitleParser.EncoreSuffix().IsMatch(text))
+        else if (SectionNotation.EncoreSuffix().IsMatch(text))
         {
-            text = TitleParser.EncoreSuffix().Replace(text, "");
+            text = SectionNotation.EncoreSuffix().Replace(text, "");
             if (currentHeading != "Encore")
             {
                 currentHeading = "Encore";

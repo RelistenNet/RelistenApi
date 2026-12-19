@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using static Relisten.Normalization.Recordings.SheetNotation;
+using static Relisten.Normalization.SectionNotation;
 
 namespace Relisten.Normalization.Recordings;
 

@@ -52,7 +52,7 @@ internal sealed record StartClaim(
             Basis == StartBasis.LocatedHeading
             && (
                 SheetNotation.IsStandaloneHeading(Support.Evidence.Quote)
-                || SheetNotation.HeadingLabel(tracks[Position - 1].OriginalTitle) == Label
+                || SectionNotation.HeadingLabel(tracks[Position - 1].OriginalTitle) == Label
             );
         var confirmed = Basis switch
         {

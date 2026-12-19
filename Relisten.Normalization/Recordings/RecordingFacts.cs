@@ -135,7 +135,7 @@ internal static partial class RecordingFacts
             || Label().IsMatch(next.Text)
             || Continuation().IsMatch(next.Text)
             || SheetNotation.HasLocator(next.Text)
-            || SheetNotation.HeadingLabel(next.Text) != null
+            || SectionNotation.HeadingLabel(next.Text) != null
         )
         {
             return line;

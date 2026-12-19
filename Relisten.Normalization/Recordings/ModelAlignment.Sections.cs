@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Relisten.Normalization.Titles;
+using static Relisten.Normalization.SectionNotation;
 
 namespace Relisten.Normalization.Recordings;
 
@@ -16,7 +17,7 @@ internal sealed partial class ModelAlignment
                 section.File <= 1
                 || section.File > material.Tracks.Length
                 || !SectionLabel().IsMatch(section.Label)
-                || SheetNotation.HeadingLabel(section.Label) is not { } label
+                || SectionNotation.HeadingLabel(section.Label) is not { } label
                 || label == "Set 1"
             )
             {
@@ -153,7 +154,7 @@ internal sealed partial class ModelAlignment
         if (
             SheetNotation.ReadHeading(evidence.Quote)
                 is not { Section: not null, Remainder.Length: > 0 } heading
-            || SheetNotation.Label(heading.Section) != label
+            || SectionNotation.Label(heading.Section) != label
         )
         {
             return null;
@@ -310,7 +311,7 @@ internal sealed partial class ModelAlignment
             if (
                 material.Line(section.Line + 1) is { } next
                 && next.Evidence.Source == evidence.Source
-                && SheetNotation.HeadingLabel(next.Text) is { } following
+                && SectionNotation.HeadingLabel(next.Text) is { } following
                 && following != label
             )
             {
@@ -406,11 +407,4 @@ internal sealed partial class ModelAlignment
             .OfType<int>();
         return numbers.SequenceEqual(Enumerable.Range(1, material.Tracks.Length));
     }
-
-    [GeneratedRegex(
-        @"^(?:(?:set|encore)\s*(?:\d|i{1,3}|iv|one|two|three|four)?|late (?:show|set)|second set)$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
-        RecordingText.MatchTimeoutMs
-    )]
-    private static partial Regex SectionLabel();
 }

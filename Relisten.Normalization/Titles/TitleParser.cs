@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using static Relisten.Normalization.SectionNotation;
 
 namespace Relisten.Normalization.Titles;
 
@@ -582,22 +583,6 @@ public static partial class TitleParser
     private static partial Regex BareTrackNumber();
 
     [GeneratedRegex(
-        @"^(?:e[1-4]\s*:|(?:encore|enc|e)\s*(?::|\.(?!\p{L}\.))|[\[(]e(?:ncore)?[\])](?=\s*\S)|encore\s*-(?=\s+\S))\s*",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
-        NormalizationRegex.MatchTimeoutMs
-    )]
-    private static partial Regex EncorePrefix();
-
-    // "Ripple (Encore)" and "E: Ripple" name the same song. Keep
-    // standalone "Encore" available to classify as a break.
-    [GeneratedRegex(
-        @"(?<=\S)\s+[\[(](?:enc(?:ore)?\.?|e)[\])]\s*$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
-        NormalizationRegex.MatchTimeoutMs
-    )]
-    internal static partial Regex EncoreSuffix();
-
-    [GeneratedRegex(
         @"^sound[ -]?check\s*:\s*(?=\S)|\s+-\s+sound[ -]?check$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         NormalizationRegex.MatchTimeoutMs
@@ -655,12 +640,6 @@ public static partial class TitleParser
     private static partial Regex Duration();
 
     // "Set 2- Crazy Fingers", "Set II: Bertha": the set, not the song.
-    [GeneratedRegex(
-        @"^(?:set|disc|cd)\s*(?:\d+|[ivx]+)\s*[-:.]\s*",
-        RegexOptions.IgnoreCase,
-        NormalizationRegex.MatchTimeoutMs
-    )]
-    private static partial Regex SetPrefix();
 
     // A recorder's file code after the name: "Cassidy 080925_201809_TrMic".
     [GeneratedRegex(

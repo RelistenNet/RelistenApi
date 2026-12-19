@@ -126,7 +126,7 @@ public sealed class RecordingTitles(SongLookup? catalogue = null, bool phishArch
             return null;
         }
 
-        var label = AudioSections.FileMarker().Replace(title, "");
+        var label = SectionNotation.FileMarker().Replace(title, "");
         var parsed = TitleParser.Parse(label, position);
         if (
             RecordingTrack.IsLeadIn(

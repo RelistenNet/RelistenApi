@@ -57,14 +57,14 @@ internal sealed partial class RecordingClaims
             if (
                 i > 0
                 && i + 1 < material.Tracks.Length
-                && SheetNotation.BreakTrack().IsMatch(title)
+                && SectionNotation.BreakTrack().IsMatch(title)
             )
             {
                 if (track.Key == "set break")
                 {
                     label = "Set 2";
                 }
-                else if (AudioSections.EncoreBreak().IsMatch(title))
+                else if (SectionNotation.EncoreBreak().IsMatch(title))
                 {
                     // A break and an intro can be adjacent. Count another
                     // encore only after an intervening song.
@@ -343,7 +343,7 @@ internal sealed partial class RecordingClaims
             && i + 1 < material.Tracks.Length
             && !track.IsBreak
             && !track.NeedsTitle
-            && AudioSections.EncoreAfterSong().IsMatch(title)
+            && SectionNotation.EncoreAfterSong().IsMatch(title)
         )
         {
             _starts.Add(
