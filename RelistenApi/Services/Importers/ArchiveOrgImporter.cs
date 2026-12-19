@@ -30,6 +30,7 @@ namespace Relisten.Import
         private readonly LinkService linkService;
         private readonly IDiscordWebhookNotifier discordWebhookNotifier;
         private readonly DbService db;
+        private readonly RecordingIngestor recordings;
 
         private IDictionary<string, SourceReviewInformation?> existingSourceReviewInformation =
             new Dictionary<string, SourceReviewInformation?>();
@@ -47,13 +48,15 @@ namespace Relisten.Import
             LinkService linkService,
             SourceTrackService sourceTrackService,
             IDiscordWebhookNotifier discordWebhookNotifier,
-            DbService db
+            DbService db,
+            RecordingIngestor recordings
         )
             : base(catalog, log)
         {
             this.linkService = linkService;
             this.discordWebhookNotifier = discordWebhookNotifier;
             this.db = db;
+            this.recordings = recordings;
             _sourceService = sourceService;
             _venueService = venueService;
             _tourService = tourService;
@@ -178,6 +181,7 @@ namespace Relisten.Import
                             metadata.Details,
                             src,
                             metadata.DisplayDate,
+                            metadata.Recording,
                             ctx
                         );
                     }
@@ -358,6 +362,7 @@ namespace Relisten.Import
             RootObject detailsRoot,
             ArtistUpstreamSource upstreamSrc,
             string properDisplayDate,
+            PreparedRecording? recording,
             PerformContext? ctx,
             bool fromIntake = false
         )
@@ -365,6 +370,12 @@ namespace Relisten.Import
             var stats = new ImportStats();
 
             var upstream_identifier = searchDoc.identifier;
+            // A curator may have edited the recording since discovery.
+            if (dbSource != null)
+            {
+                dbSource = await _sourceService.ForArtistAndIdForUpdate(artist, dbSource.id);
+            }
+            var previous = dbSource;
             var isUpdate = dbSource != null;
 
             var meta = detailsRoot.metadata!;
@@ -440,6 +451,7 @@ namespace Relisten.Import
                 }
             }
 
+            RecordingFields? tags = null;
             if (isUpdate)
             {
                 var src = CreateSourceForMetadata(
@@ -458,7 +470,11 @@ namespace Relisten.Import
                     src.show_id = dbSource.show_id;
                 }
 
-                dbSource = await _sourceService.Save(src);
+                tags = RecordingFields.For(src);
+                if (!SameArchiveSource(dbSource, src))
+                {
+                    dbSource = await _sourceService.Save(src);
+                }
                 if (dbVenue != null)
                     dbSource.venue = dbVenue;
 
@@ -489,24 +505,94 @@ namespace Relisten.Import
                 )
             ).Count();
 
-            var dbSet = (
-                await _sourceSetService.UpdateAll(
-                    dbSource,
-                    new[] { CreateSetForSource(dbSource) },
-                    SourceSetUuidVersion.V1
-                )
-            ).First();
-            stats.Created++;
-
-            var dbTracks = ArchivePlayback
-                .InOrder(files!)
-                .Select(track => CreateSourceTrackForFile(artist, dbSource, meta, track, dbSet));
-
-            stats.Created += (await _sourceTrackService.InsertAll(dbSource, dbTracks)).Count();
-
-            ResetTrackSlugCounts();
-
+            var playback = ArchivePlayback.InOrder(files!).ToArray();
+            var edits = await RecordingStore.SaveAsync(
+                db,
+                dbSource,
+                recording,
+                recordings.Policy,
+                log,
+                playback,
+                previous,
+                tags
+            );
+            stats.Created += await SavePlaybackAsync(artist, dbSource, meta, playback, edits);
             return stats;
+        }
+
+        // The provider fields are independent of the four credits resolved
+        // by RecordingStore. A targeted retry need not rewrite a published row.
+        private static bool SameArchiveSource(Source existing, Source incoming) =>
+            existing.updated_at == incoming.updated_at
+            && existing.display_date == incoming.display_date
+            && existing.show_id == incoming.show_id
+            && existing.venue_id == incoming.venue_id
+            && existing.is_soundboard == incoming.is_soundboard
+            && existing.is_remaster == incoming.is_remaster
+            && existing.flac_type == incoming.flac_type
+            && existing.description == incoming.description
+            && existing.taper_notes == incoming.taper_notes
+            && RecordingFields.For(incoming).Fill(RecordingFields.For(existing))
+                == RecordingFields.For(existing)
+            && (
+                incoming.upstream_collections == null
+                || incoming.upstream_collections.SequenceEqual(existing.upstream_collections ?? [])
+            );
+
+        private async Task<int> SavePlaybackAsync(
+            Artist artist,
+            Source dbSource,
+            Metadata meta,
+            ArchivePlayback[] playback,
+            ArchiveEdits edits
+        )
+        {
+            var sets =
+                edits.Sets.Length == 0
+                    ? new[] { CreateSetForSource(dbSource) }
+                    : edits
+                        .Sets.Select(
+                            (start, index) =>
+                                new SourceSet
+                                {
+                                    source_id = dbSource.id,
+                                    index = index,
+                                    name = start.Label,
+                                    is_encore = start.Label.Contains(
+                                        "encore",
+                                        StringComparison.OrdinalIgnoreCase
+                                    ),
+                                    updated_at = dbSource.updated_at,
+                                }
+                        )
+                        .ToArray();
+            var current = await ArchivePlaybackState.ReadAsync(db, dbSource.id);
+            var titles = current.ResolveTitles(playback, edits);
+            if (current.Matches(playback, sets, edits, titles))
+            {
+                return 0;
+            }
+            var saved = (
+                await _sourceSetService.UpdateAll(dbSource, sets, SourceSetUuidVersion.V1)
+            ).ToDictionary(set => set.index);
+
+            var dbTracks = playback.Select(track =>
+            {
+                var index = Math.Max(
+                    0,
+                    Array.FindLastIndex(edits.Sets, s => s.StartTrack <= track.Position)
+                );
+
+                if (titles.TryGetValue(track.Position, out var edit))
+                {
+                    track = track with { Title = edit };
+                }
+                return CreateSourceTrackForFile(artist, dbSource, meta, track, saved[index]);
+            });
+
+            var inserted = await _sourceTrackService.InsertAll(dbSource, dbTracks);
+            ResetTrackSlugCounts();
+            return saved.Count + inserted.Count();
         }
 
         private IEnumerable<Link> LinksForSource(
@@ -665,6 +751,8 @@ namespace Relisten.Import
             };
         }
 
+        private HashSet<int> retryRecordings = [];
+
         private async Task PreloadData(Artist artist)
         {
             // Use primary database methods to ensure read-after-write consistency.
@@ -674,6 +762,10 @@ namespace Relisten.Import
                 .GroupBy(source => source.upstream_identifier)
                 .ToDictionary(grp => grp.Key, grp => (Source?)grp.First());
 
+            if (recordings.Enabled)
+            {
+                retryRecordings = await RecordingStore.RetriesAsync(db, artist.id, log);
+            }
             existingSourceReviewInformation = (
                 await _sourceService.AllSourceReviewInformationForArtistFromPrimary(artist)
             )

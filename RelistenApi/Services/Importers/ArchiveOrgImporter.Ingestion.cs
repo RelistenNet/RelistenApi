@@ -159,6 +159,7 @@ public partial class ArchiveOrgImporter
                 metadata.Details,
                 context.Source,
                 metadata.DisplayDate,
+                metadata.Recording,
                 null,
                 intake
             );

@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using Hangfire.Console;
 using Hangfire.Server;
 using Microsoft.Extensions.Logging;
-using Newtonsoft.Json;
 using Relisten.Api.Models;
 using Relisten.Ingestion.Providers.Archive;
 using Relisten.Vendor;
@@ -21,7 +20,11 @@ namespace Relisten.Import;
 // rules. Hangfire owns its loop; Temporal owns activity retries and typed item results.
 public partial class ArchiveOrgImporter
 {
-    private record ItemMetadata(RootObject Details, string DisplayDate);
+    private record ItemMetadata(
+        RootObject Details,
+        string DisplayDate,
+        PreparedRecording? Recording
+    );
 
     private string? ImportReason(
         Artist artist,
@@ -39,6 +42,11 @@ public partial class ArchiveOrgImporter
         if (source == null)
         {
             return "new_source";
+        }
+
+        if (retryRecordings.Contains(source.id))
+        {
+            return "recording_incomplete";
         }
 
         if (review != null)
@@ -110,15 +118,7 @@ public partial class ArchiveOrgImporter
         );
         detailRes.EnsureSuccessStatusCode();
         var detailsJson = await detailRes.Content.ReadAsStringAsync(cancellationToken);
-        var detailsRoot = JsonConvert.DeserializeObject<RootObject>(
-            detailsJson,
-            new TolerantStringConverter()
-        );
-
-        if (detailsRoot == null)
-        {
-            throw new InvalidDataException("Archive.org returned empty item metadata.");
-        }
+        var detailsRoot = RootObject.Read(detailsJson);
 
         if (detailsRoot.is_dark ?? false)
         {
@@ -235,7 +235,11 @@ public partial class ArchiveOrgImporter
             return null;
         }
 
-        return new ItemMetadata(detailsRoot, properDate);
+        return new ItemMetadata(
+            detailsRoot,
+            properDate,
+            await recordings.ArchiveAsync(artist, doc.identifier, detailsJson, cancellationToken)
+        );
     }
 
     // Selection uses the same evidence saved by import, so a corrected tape isn't
