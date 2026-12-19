@@ -1,0 +1,135 @@
+case	archive_org_identifier	section	group	heading_match	parser_file	model_file	combined_file	reader_file	assessment	reader_note
+1	phish2026-09-06.4011FOB	Encore	sample	NumberedSequence	13	13	13	13	Agrees	Waste. Axilla has no separate file in Set 1.
+2	phish2016-10-15.137065.northcharleston.cp4.davis.flac1644	Encore	original_34	Duration	22	21	22	22	Agrees	Good Times Bad Times. The break precedes the heading.
+3	phish2018-10-23.143436.nashville.mk21.flac2448	Set 2	sample	NumberedSequence	13	13	13	13	Agrees	The 48-second intro is first.
+4	phish2023-07-14.165114.alpharetta.mk41.zman.flac1644	Set 2	sample	NumberedSequence	9		9	9	Agrees	Ghost starts Disc II.
+5	phish1994-06-11.141941.morrison.tlm170.flac1648	Encore	sample	NumberedSequence	18	18	18	18	Agrees	Suzy Greenberg is marked e.
+6	phish1992-04-07.138090.durango.cm300.cp4.flac1648	Encore	sample	NumberedSequence	24		24	24	Agrees	Contact is marked e.
+7	phish2009-06-20.099858.easttroy.mk41.taylorc.flac1644	Set 2	sample	Duration	11	11	11	11	Agrees	Waves is track 11.
+8	phish1994-12-29.134009.providence.k3u.me80.flac1648	Encore	sample	NumberedSequence	16	16	16	16	Agrees	The break itself carries the encore marker. Music starts at 17.
+9	phish1996-12-06.000648.lasvegas.akg414.flac1644	Set 2	sample	FileCode	10	10	10	10	Agrees	Both lists open Set 2 with Julius.
+10	phish1994-12-29.134009.providence.k3u.me80.flac1648	Set 2	sample	NumberedSequence	9	9	9	9	Agrees	Guyute is s2t01.
+11	ph2023-07-22.ots.mk4v.kcy.60v-pfa.mixpre6.bean.cm.flac2496	Encore	sample	NumberedSequence	22	22	22	22	Agrees	Grind is Set 2 track 09.
+12	phish1998-08-06.126392.atlanta.cmc6.mk41.flac1644	Set 2	sample	FileCode	15	15	15	15	Agrees	Birds of a Feather.
+13	phish2016-10-14.137051.northcharleston.cp4.colgeorge.davis.flac2448	Set 2	sample	Duration	10	10	10	10	Agrees	No Men in No Men's Land runs 8:26.
+14	phish2025-04-23.171065.sanfrancisco.mk4.levy.flac2448	Encore	original_34	ExistingTitle	18	17	18	18	Agrees	The heading names Wading in the Velvet Sea. The break is unlisted.
+15	phish2009-06-02.099260.wantagh.me80.litzenberger.flac1644	Encore	new	Model		19	19	19	Agrees	Suzy Greenberg follows ten first-set and eight second-set songs. Files are untitled.
+16	phish1997-08-17.108553.limestone.mk2.haugh.lvovsky.flac16	Encore	sample	NumberedSequence	27	27	27	27	Agrees	The list puts crowd after the encore heading.
+17	ph2025-07-05-dpa4022	Set 2	sample	NumberedSequence	10	10	10	10	Agrees	Wilson.
+18	phish2019-06-29.147104.camden.km140.u89i.ferguson.flac1644	Set 2	sample	NumberedSequence	10	10	10	10	Agrees	Blaze On.
+19	phish2009-11-20.106219.cincinnati.6ch.mtx.flac1644	Set 2	sample	NumberedSequence	10	10	10	10	Agrees	Punch You in the Eye.
+20	phish2003-07-19.018646.easttroy.mk41.m222.bigham.flac16	Set 2	sample	NumberedSequence	12	12	12	12	Agrees	Piper is Disc 2 track 02 after Julius.
+21	phish1998-11-02.095567.westvalley.mtx.flac1644	Set 2	new	Model		17	17	17	Agrees	Down With Disease is the first d2t01. File 21 repeats its duration and title.
+22	phish1998-11-19.127089.winstonsalem.cmc6.mk41.flac1644	Set 2	sample	FileCode	11	11	11	11	Agrees	2001.
+23	phish2026-07-21at853	Set 2	sample	NumberedSequence	9	9	9	9	Agrees	Set 2 track 01 is a 49-second intro.
+24	phish1994-04-22.132213.columbia.akgc451.flac1648	Set 2	sample	NumberedSequence	12		12	12	Agrees	Suzy.
+25	phish2009-03-07.097958.hampton.mk41.cmc6.nelson.flac1644	Encore	sample	Duration	30	30	30	30	Agrees	Crowd precedes the heading for A Day in the Life.
+26	phish2018-12-31.144493.newyork.mk21.wforwumbo.flac2496	Encore	sample	FileCode	29	29	29	29	Agrees	The break precedes the heading for The Lizards.
+27	phish1990-06-16.023212.townshend.aud.flac16	Set 2	sample	NumberedSequence	11	11	11	11	Agrees	Golgi Apparatus is Disc 1 track 11.
+28	phish2000-09-14.122074.dariencenter.km184.flac1644	Encore	sample	NumberedSequence	12	12	12	12	Agrees	Driver carries the encore marker.
+29	phish2017-07-18.138820.dayton.mk4v.porter.flac2448	Set 2	sample	NumberedSequence	12	12	12	12	Agrees	Set 2 intro.
+30	phish2024-08-30.168683.commercecity.at4041.hernandez.flac2448	Set 2	sample	ExistingTitle	10	10	10	10	Agrees	Chalk Dust Torture.
+31	phish1999-07-13.020722.mansfield.mk4.cmc6.patriza.flac1644	Set 2	sample	FileCode	10	10	10	10	Agrees	Both lists open with Wolfman’s Brother.
+32	phish1988-03-11.002073.johnson.aud.flac1644	Set 2	sample	Duration	13	13	13	13	Agrees	Fluffhead is Disc 2 track 01 and matches 15:23.
+33	phish2024-12-30.akg461.duro.flac16	Set 2	model_won	Model	12	13	13	12	Different file	The reader included 44 seconds of crowd tagged s2t12. The heading names Hey Stranger at 13. Neither list mentions the crowd.
+34	phish2010-10-15.110661.northcharleston.cemc6.ck41.pstereo.george.flac1644	Encore	sample	NumberedSequence	28	28	28	28	Agrees	Character Zero is Set 2 track 14.
+35	phish2021-07-28.152944.rogers.u89i.durham.flac2496	Set 2	sample	NumberedSequence	11	11	11	11	Agrees	Rowdy wooks opens Set Two.
+36	phish1998-07-24.121603.woodlands.akg461.jk.flac1644	Encore	sample	NumberedSequence	17	17	17	17	Agrees	Character Zero is s2t08.
+37	phish2024-08-03.168347.noblesville.vm44.hiles.flac2448	Set 2	sample	NumberedSequence	11	11	11	11	Agrees	Intro precedes Chalk Dust Torture.
+38	ph2026-10-02.m41.m2d2.pr4.2496	Set 2	sample	NumberedSequence	8	8	8	8	Agrees	Crowd follows the Set 2 heading.
+39	phish1998-11-29.km184	Encore	sample	ExistingTitle	18	18	18	18	Agrees	Roggae is the first of two encore songs.
+40	phish1997-12-13.116855.albany.mk41.cmc6.lobitz.flac16	Set 2	sample	NumberedSequence	10	10	10	10	Agrees	NICU follows Set IIe on Disc 2.
+41	phish2024-10-26.169033.albany.ck63.dpa4060.deary.flac2448	Encore 2	sample	NumberedSequence	20		20	X	Unsupported	A single encore break leads to Golgi Apparatus > Slave. The reader interpreted encore1 and encore2 as song numbers within one encore.
+42	phish1993-04-12.163660.iowacity.sbd.flac1648	Set 2	sample	FileCode	12	12	12	12	Agrees	Set 2 intro.
+43	phish2009-11-20.106219.cincinnati.6ch.mtx.flac1644	Encore	sample	NumberedSequence	17		17	17	Agrees	The callback precedes Joy under Encores.
+44	phish2023-09-03.165838.commercecity.ccm6.ccm8.thomas.flac2444	Encore	sample	ExistingTitle	17	17	17	17	Agrees	First Tube follows Encore.
+45	phish2000-10-06.001986.mountainview.mk4.flac1644	Encore	original_34	FileCode	20	19	20	20	Agrees	El Paso follows the break on file 19.
+46	phish1994-04-06.005629.toronto.aud.flac1644	Set 2	new	Model		10	10	10	Agrees	The Curtain opens Disc 2, Set II.
+47	phish2019-06-23.147013.columbia.akg414.padelimike.flac1644	Encore	sample	NumberedSequence	18	18	18	18	Agrees	Maze opens the Disc 3 encore.
+48	phish1998-11-20.127301.hampton.bk4011.flac1648	Encore	sample	FileCode	27	27	27	27	Agrees	Cavern follows the break on file 26.
+49	phish2010-08-06.111908.berkeley.mk4v.taylorc.flac1644	Encore	sample	Duration	19		19	19	Agrees	Good Times Bad Times matches 6:28 within a second. The crowd precedes the heading.
+50	ph2024-08-10.mk22.cmc1k.m2d2.sxr4.2496	Set 2	sample	NumberedSequence	13	13	13	13	Agrees	Crowd precedes Wilson.
+51	phish2026_09_05_dsgp_pavicich_oc818	Encore	sample	NumberedSequence	12	12	12	12	Agrees	When the Circus Comes.
+52	phish2025-09-21	Set 2	sample	NumberedSequence	12		12	12	Agrees	Mike’s Song starts the second set on Disc II.
+53	phish1998-10-30.126872.lasvegas.bk4011.flac1648	Set 2	sample	FileCode	11	11	11	11	Agrees	Stash is s2t01.
+54	phish2023-10-15.166026.chicago.ccm4v.zman.flac2441	Set 2	sample	NumberedSequence	11	11	11	11	Agrees	Drowned starts the second set on Disc II and matches s2t01.
+55	phish2026-10-03.m40.nbob.sxm2d2.r4.flac2496	Set 2	sample	NumberedSequence	9	9	9	9	Agrees	Crowd precedes Chalk Dust Torture.
+56	phish2010-06-11.115850.bridgeview.dpa4021.flac1644	Set 2	sample	FileCode	10	10	10	10	Agrees	Light is d2t03 after David Bowie.
+57	phish2009-06-21.103843.easttroy.ck63.akg460.king.flac1644	Set 2	sample	ExistingTitle	15	15	15	15	Agrees	Crosseyed and Painless is one track after the disc change.
+58	phish1998-07-06.005627.prague.mk4.flac1644	Encore	sample	Duration	16	16	16	16	Agrees	Possum matches 11:16 within a second.
+59	phish2024-12-30.akg461.duro.flac16	Encore	model_won	Model	21	22	22	22	Agrees	A Life Beyond the Dream is named after the break on file 21.
+60	phish1999-06-30.000819.bonnersprings.ck63.akg480.pecararo.vallo.flac1644	Set 2	sample	FileCode	9	9	9	9	Agrees	Intro is s2t01 in the matching list. Another disc list omits the intro and starts with Coil.
+61	phish1995-12-12.006295.providence.km184.flac1644	Set 2	sample	FileCode	11	11	11	11	Agrees	Chess move precedes Free.
+62	phish2009-11-01.102400.indio.me66.jessef.flac2448	Set 2	sample	Duration	20	20	20	20	Agrees	Crowd matches 1:10 under the acoustic encore.
+63	phish2025-07-18.173705.chicago.mk4v.murray.flac2496	Encore	sample	ExistingTitle	18	18	18	18	Agrees	The Horse follows Cavern.
+64	phish1994-05-16.029148.losangeles.mk4.flac1644	Encore	sample	ExistingTitle	20	20	20	20	Agrees	Fee is d2t10.
+65	phish2016-10-14.137051.northcharleston.cp4.colgeorge.davis.flac2448	Encore	sample	Duration	20	20	20	20	Agrees	Winterqueen follows the break.
+66	phish1993-02-15.000505.chapelhill.nak300.senn441.flac1644	Encore	original_34	FileCode	25	24	25	?	Unclear	The notes put Contact then Fire in the encore. Playback reverses them. File 25 starts on Contact but skips Fire at 24.
+67	phish1998-11-09.137731.chicago.at815.lazor.flac1648	Encore	sample	ExistingTitle	18	18	18	18	Agrees	Frankenstein.
+68	phish1997-07-05.167031.cernobbio.mk4.braunstein.flac1648	Encore	sample	FileCode	16		16	16	Agrees	The Squirming Coil follows the break.
+69	phish1994-04-06.005629.toronto.aud.flac1644	Encore	new	Model		19	19	20	Different file	The first starred acoustic song is Ginseng Sullivan on 20. Luna included 84 seconds of unstarred crowd on 19. The asterisk is a footnote, not a separate heading.
+70	phish2009-11-01.102400.indio.me66.jessef.flac2448	Encore	sample	Duration	42	42	42	42	Agrees	Grind follows Encore. A separate acoustic encore starts with Driver at 17.
+71	phish2009-12-02.103136.newyork.mk41.taylorc.flac2496	Set 2	sample	Duration	12	12	12	12	Agrees	Both accounts name Golgi Apparatus.
+72	phish2026-10-04.neumann_km150.sunboy.flac24	Set 2	sample	ExistingTitle	8	8	8	8	Agrees	Split Open and Melt is d2t01.
+73	phish-2009-08-08s-2t-01	Encore	sample	ExistingTitle	21		21	21	Agrees	The notes place “acclimation” under E.
+74	Phish20240723UncasvilleMk4	Encore	original_34	ExistingTitle	19	18	19	19	Agrees	Julius. The notes omit the break at 18.
+75	ph2025-07-22.mk4mk8ms.cmc1k.ad8.sxr4.2496	Encore	sample	ExistingTitle	17	17	17	17	Agrees	Slave to the Traffic Light.
+76	phish2023-07-30.165285.newyork.mk21.wforwumbo.flac1648	Set 2	new	Model		8	8	8	Agrees	All accounts name Sigma Oasis.
+77	phish2021-10-30.154692.lasvegas.km140.lazor.flac2448	Set 2	sample	ExistingTitle	14	14	14	14	Agrees	Dogs Stole Things.
+78	phish1998-08-06.126392.atlanta.cmc6.mk41.flac1644	Encore	original_34	FileCode	23	22	23	23	Agrees	Runnin’ With the Devil follows the break.
+79	phish1995-07-02.141642.fayston.ck61.akg460.isham.flac1648	Encore	new	Model		18	18	18	Agrees	Halley’s Comet matches 5:22 within a second. The break was cut and earlier tracks repeat.
+80	phish2018-11-01.143576.lasvegas.akg414.kutik.flac2496	Encore	sample	ExistingTitle	18	18	18	18	Agrees	Contact.
+81	phish2010-08-07.109243.berkeley.mk22.mk4v.taylorc.flac1644	Set 2	sample	Duration	11	11	11	11	Agrees	Wilson runs 4:56.
+82	phish2025-04-18.171295.seattle.ck63.miller.flac1648	Set 2	sample	Duration	10	10	10	10	Agrees	Crowd is under Set 2.
+83	phish1996-08-06.164407.morrison.mk41.cmc6.flac1648	Encore	original_34	FileCode	22	21	22	22	Agrees	Johnny B. Goode follows the break.
+84	phish1998-04-02.004715.uniondale.nak300.flac1644	Encore	original_34	FileCode	19	18	19	19	Agrees	The file-matched list puts Guyute at 19. An older list includes crowd before the song.
+85	phish1992-03-14.140345.newyork.ck61.akg460.flac1644	Encore	original_34	FileCode	27	26	27	27	Agrees	Sleeping Monkey follows the break.
+86	phish2026-04-17.mk21.cmc1k.sxm2d2.r4.flac2496	Encore	original_34	NumberedSequence	21	20	21	21	Agrees	Brief Time follows the break.
+87	phish2009-06-02.099260.wantagh.me80.litzenberger.flac1644	Set 2	new	Model		11	11	11	Agrees	Mike’s Song follows ten Set 1 songs at d2t01. The files are unnamed.
+88	phish1997-08-14.146125.dariencenter.bk4021.flac1648	Encore	original_34	FileCode	20	19	20	20	Agrees	Bouncing Around the Room follows the break.
+89	phish1995-12-12.006295.providence.km184.flac1644	Encore	original_34	FileCode	19	18	19	19	Agrees	Fire follows crowd.
+90	phish2026-10-03.m40.nbob.sxm2d2.r4.flac2496	Encore	original_34	NumberedSequence	18	17	18	18	Agrees	Character Zero follows the break.
+91	phish1993-04-03.089543.vancouver.nak300.flac1644	Encore	new	Model		21	21	21	Agrees	Good Times Bad Times carries the printed ENC. marker and matches 6:33 within a second.
+92	phish1996-12-30.017770.boston.akg460b.ck61.flac1644	Encore	original_34	FileCode	19	18	19	19	Agrees	Possum follows crowd.
+93	phish1998-11-19.127089.winstonsalem.cmc6.mk41.flac1644	Encore	original_34	FileCode	20	19	20	20	Agrees	You Enjoy Myself follows the break.
+94	phish2009-06-07.099408.camden.ccm41v.struzziero.flac2448	Encore	new	Model		20	20	20	Agrees	Joy is the first available encore song. There is no separate Trey Speak file.
+95	phish2025-07-25.mk21.cmc1l.sxm2d2.r4.flac2496	Encore	original_34	NumberedSequence	19	18	19	19	Agrees	Loving Cup follows the break.
+96	phish1999-12-04.096402.cincinnati.mk41.cmc6.flac1644	Encore	original_34	FileCode	19	18	19	19	Agrees	The notes put 12 seconds of Crowd In under Encore after 45 seconds of Crowd Out. The model path moved back one file to include both.
+97	phish2000-09-30.087608.lasvegas.ck61.akg460.jk.flac1644	Encore	new	Model		18	18	18	Agrees	Emotional Rescue is d3t06.
+98	phish1989-04-14.002163.johnson.sbd.flac1644	Set 1	original_34	Duration	2	1	2	2	Agrees	Soundcheck precedes Set 1. File 1 in the model result is a default, not a competing citation.
+99	phish1997-02-28.165483.berlin.mk4.flac1648	Encore	original_34	FileCode	22	21	22	22	Agrees	A Day in the Life is s2t11 despite an anomalous duration.
+100	phish1998-11-02.095567.westvalley.mtx.flac1644	Encore	new	Model		38	38	38	Agrees	Smells Like Teen Spirit is d3t13. Earlier files repeat and play out of sequence.
+101	phish2021-07-28.152944.rogers.u89i.durham.flac2496	Encore	original_34	ExistingTitle	24	23	24	24	Agrees	Banter is listed under Encore. The notes omit the break and numbering shifts by one.
+102	phish2023-07-21.166036.burgettstown.ck8.akg460.smith.flac2448	Set 2	new	Model		12	12	11	Different file	A new recorder sequence begins at 11 with a 29-second file. The reader included it as an intro. The heading names Sigma Oasis, likely on 12. No title confirms the short file.
+103	phish1993-08-11.003324.grandrapids.bk4011.flac1644	Encore	original_34	NumberedSequence	22	21	22	22	Agrees	Sweet Adeline follows crowd at d3t07.
+104	ph2025-07-26.mk22.cmc1k.sxr4.2496	Encore	original_34	ExistingTitle	18	19	18	18	Agrees	Golgi Apparatus.
+105	phish2023-07-21.166036.burgettstown.ck8.akg460.smith.flac2448	Encore	new	Model		20	20	20	Agrees	Two encore songs follow a likely 189-second break. Placement inferred from timing.
+106	phish2021-10-20.154036.eugene.mk41v.phishrabbi.flac1648	Encore	original_34	ExistingTitle	17	16	17	17	Agrees	Wilson follows the break.
+107	phish1997-12-12.134509.albany.akg414.set2.flac1648	Encore	model_won	Model	8	9	9	9	Agrees	The encore names Guyute after the break.
+108	phish2009-12-30.105229.miami.mk5.mk41.taylorc.flac2448	Encore	original_34	Duration	25	24	25	25	Agrees	Frankenstein matches the 4:48 encore.
+109	phish2016-10-28.137143.lasvegas.dpa4022.schneider.flac1644	Encore	original_34	NumberedSequence	23	22	23	23	Agrees	Bouncing Around the Room carries the E marker.
+110	phish2018-10-20.143411.hampton.usm69i.evans.flac2496	Set 2	new	Model		9	9	9	Agrees	First Tube matches the middle night.
+111	phish2000-09-30.087608.lasvegas.ck61.akg460.jk.flac1644	Set 2	new	Model		11	11	11	Agrees	Timber is d2t03.
+112	phish1993-04-03.089543.vancouver.nak300.flac1644	Set 2	new	Model		11	11	11	Agrees	Suzie is d2t01.
+113	phish1994-06-22.001495.columbus.sbd.flac1644	Encore	new	Model		28	28	28	Agrees	Carolina is missing. Cavern at 4:43 is the first available song.
+114	phish2009-12-29.105202.miami.senn441.padelimike.flac1644	Encore	original_34	NumberedSequence	21	20	21	21	Agrees	My Sleeping Monkey.
+115	phish1999-07-13.020722.mansfield.mk4.cmc6.patriza.flac1644	Encore	original_34	FileCode	17	16	17	17	Agrees	Tuesday’s Gone.
+116	phish1998-10-30.126872.lasvegas.bk4011.flac1648	Encore	original_34	FileCode	18	17	18	18	Agrees	Driver.
+117	phish1994-05-03.007067.antioch.sbd.set2.flac1644	Encore	original_34	Duration	11	10	11	11	Agrees	Nellie Kane follows crowd.
+118	phish2026-10-04.neumann_km150.sunboy.flac24	Encore	original_34	ExistingTitle	14	13	14	14	Agrees	Carini carries the encore marker.
+119	phish1999-09-17.098304.mountainview.akgc568.newberg.bartoli.flac1644	Encore	new	Model		20	20	20	Agrees	Viola Lee Blues follows the break at d3t05.
+120	ph-1997-03-18MVB	Encore	new	Model		21	21	21	Agrees	Hello My Baby follows an inline Encore heading.
+121	phish2019-06-11.146870.stlouis.mk41v.mk8.phishrabbi.flac2448	Encore	new	Model		22	22	22	Agrees	Two songs follow a likely 218-second break and precede a 16-second outro. Placement inferred from timing.
+122	phish2018-08-05.142866.alpharetta.tk60.m60.mitchell.flac2448	Encore	original_34	FileCode	19	18	19	19	Agrees	Fee follows the break.
+123	phish2021-10-20.154036.eugene.mk41v.phishrabbi.flac1648	Set 2	original_34	ExistingTitle	11	10	11	10	Different file	A 45-second Intro follows Outro. The reader included the intro. The sheet starts Set 2 with AC/DC Bag on 11 and omits both short files.
+124	phish2024-10-26.169033.albany.ck63.dpa4060.deary.flac2448	Encore	original_34	NumberedSequence	19	18	19	19	Agrees	Golgi Apparatus is marked encore1.
+125	phish2019-06-23.147013.columbia.akg414.padelimike.flac1644	Set 2	original_34	NumberedSequence	12	11	12	12	Agrees	Crosseyed and Painless follows the Disc 2 opener Antelope.
+126	phish1998-07-28.151752.bonnersprings.cmc6.mk41.unidecker.flac1648	Encore	other_dispute	FileCode	22	21	22	22	Agrees	Camel Walk follows the heading. The break comes first.
+127	phish1995-12-28.028181.worcester.mk4.flac1644	Encore	other_dispute	unclassified	20	18	20	?	Unclear	Notes and tags suggest 19. An unlisted 51-second file could shift Fee to 20. Neither position can be verified from the notes alone.
+128	phish2018-10-19.143405.hampton.ak40.evans.flac2496	Set 2	other_dispute	unclassified	11	12	11	11	Agrees	Carini matches the October 19 list in three nights of notes.
+129	phish2022-07-27.akg393.duro.flac16	Encore	other_dispute	ExistingTitle	21	20	21	21	Agrees	Slave is marked e after the break.
+130	phish1995-11-28.086678.knoxville.akg460.ck61.clark.flac1644	Set 2	other_dispute	NumberedSequence	10	11	10	11	Different file	The parser treated “(~80 min.)” as the opener. The notes close Disc 1 with Sample in a Jar at 10 and open Disc 2 with 2001 at 11. Luna placed it correctly.
+131	phish1999-07-12.132134.mansfield.km143.flac1644	Encore	other_dispute	ExistingTitle	17	16	17	17	Agrees	Rock and Roll follows a 14-second crowd fade.
+132	phish2019-12-04.148470.pittsburg.mk21.mk8.mk41v.phishrabbi.flac1648	Encore	other_dispute	unclassified	25	24	25	25	Agrees	HYHU follows the heading. File 24 is the break.
+133	phish1999-07-16.151351.holmdel.bk4011.flaac1648	Set 2	same_file	Model	10	10	10	10	Agrees	Both accounts open Set 2 with Also Sprach Zarathustra.
+134	ph-1997-12-29MVBAKGHD	Set 2	same_file	Model	10	10	10	10	Agrees	Down with Disease is the first ii file tagged DWD. Both lists agree despite differing dates.
