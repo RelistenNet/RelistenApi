@@ -2832,6 +2832,28 @@ public class TestRecordingExtraction
         result.Model.Sets.Single(s => s.Label == "Set 2").StartTrack.Should().Be(expected);
     }
 
+    [TestCase("Encore Break 2")]
+    [TestCase("Encore Break (two):")]
+    public void NumberedEncoreBreaksIdentifyTwoDifferentJumps(string second)
+    {
+        var input = Tape(
+            $"01. Possum\n02. Encore Break\n03. More\n04. {second}\n05. You Enjoy Myself",
+            ("t01.mp3", 440, "Possum"),
+            ("t02.mp3", 120, "Encore Break"),
+            ("t03.mp3", 310, "More"),
+            ("t04.mp3", 110, second),
+            ("t05.mp3", 990, "You Enjoy Myself")
+        );
+
+        var sets = RecordingExtractor.Parse(input).Sets;
+
+        sets.Skip(1)
+            .Select(s => (s.Label, s.StartTrack))
+            .Should()
+            .Equal(("Encore", 2), ("Encore 2", 4));
+        sets.Skip(1).Should().OnlyContain(s => s.HeadingMatch != null);
+    }
+
     [Test]
     public void ATaggedEncoreGapRetainsTheMatchingPrintedCitation()
     {

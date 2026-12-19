@@ -52,6 +52,19 @@ internal static partial class AudioSections
             return "Encore 2";
         }
 
+        // A sheet may distinguish encores only on the applause rows.
+        // Keep "Encore Break (two)" separate from the first break.
+        if (
+            EncoreBreak().Match(title) is { Success: true } markerBreak
+            && SheetNotation.Ordinal(
+                title[markerBreak.Length..].Trim(' ', '(', ')', '[', ']', ':', '.', '#')
+            )
+                is int encore
+        )
+        {
+            return encore == 1 ? "Encore" : $"Encore {encore}";
+        }
+
         var ordinal = OrdinalEncore().Match(title);
         if (ordinal.Success)
         {
