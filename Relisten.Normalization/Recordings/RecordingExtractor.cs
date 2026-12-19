@@ -13,7 +13,7 @@ namespace Relisten.Normalization.Recordings;
 /// and uses that same response for both the model and combined results.
 public static partial class RecordingExtractor
 {
-    public const string Version = "recording/2";
+    public const string Version = "recording/3";
 
     public static RecordingResult Parse(RecordingInput input, RecordingTitles? titles = null)
     {

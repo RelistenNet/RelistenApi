@@ -597,10 +597,11 @@ internal static partial class SheetNotation
     [GeneratedRegex(
         """
             ^ [\[(]?\s* (?:total(?:\s+time)?\s*:?\s*)?
+            (?:[~≈]|about\b|approx(?:imately)?\b\.?)?\s*
             \d+\s* (?:
                :\d{2}(?:[.:]\d{1,3})? (?=$|[^\d\p{L}]|[ap]m\b)
               |\.[0-5]\d\s*$
-              |(?:min(?:ute)?s?|hours?)\b
+              |(?:min(?:ute)?s?|h(?:ou)?rs?)\b\.?
             )
             """,
         IgnoreCase | RegexOptions.IgnorePatternWhitespace,

@@ -2783,6 +2783,28 @@ public class TestRecordingExtraction
         }
     }
 
+    [TestCase("(~80 min.)")]
+    [TestCase("[approx. 1 hour 20 minutes]")]
+    [TestCase("(≈ 1:20:00)")]
+    public void KnoxvilleSetTimeDoesNotDisplaceTheFirstSongOnDiscTwo(string duration)
+    {
+        var input = Tape(
+            $"Set 1\nDisc 1\nGuyute, Hello Ma Baby, Sample in a Jar\nSet 2 {duration}\nDisc 2\n2001 > Maze, Suzie Greenberg, Uncle Pen",
+            ("d1t01.mp3", 500, "Guyute"),
+            ("d1t02.mp3", 150, "Hello Ma Baby"),
+            ("d1t03.mp3", 300, "Sample in a Jar"),
+            ("d2t01.mp3", 380, "2001"),
+            ("d2t02.mp3", 620, "Maze"),
+            ("d2t03.mp3", 350, "Suzie Greenberg"),
+            ("d2t04.mp3", 280, "Uncle Pen")
+        );
+
+        var result = RecordingExtractor.Parse(input);
+
+        result.Sets.Single(s => s.Label == "Set 2").StartTrack.Should().Be(4);
+        result.Setlist.Should().NotContain(s => s.Title == duration);
+    }
+
     [TestCase("Set Two", 3)]
     [TestCase("Set Two (31:57)", 3)]
     [TestCase("Set II [Total Time 1:13:57]", 3)]
