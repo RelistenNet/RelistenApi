@@ -118,7 +118,7 @@ internal sealed class SetPlacement(PlayableTrack[] tracks, List<Conflict> review
 
         var starts = candidates
             .OrderBy(s => s.Position)
-            .Select(s => new SetStart(s.Label, s.Position, s.Support, s.HeadingMatch))
+            .Select(s => ToSetStart(s, ranked))
             .ToList();
         if (starts.Count > 0 && starts[0].StartTrack != 1)
         {
@@ -146,6 +146,19 @@ internal sealed class SetPlacement(PlayableTrack[] tracks, List<Conflict> review
         }
 
         return starts;
+    }
+
+    // An audio marker can outrank a cited heading. Once the position is
+    // settled, retain a document citation for the same label and file.
+    private static SetStart ToSetStart(StartClaim winner, List<StartClaim> ranked)
+    {
+        var citation =
+            ranked.FirstOrDefault(c =>
+                c.Position == winner.Position
+                && c.Label.Equals(winner.Label, StringComparison.OrdinalIgnoreCase)
+                && c.HeadingMatch != null
+            ) ?? winner;
+        return new SetStart(winner.Label, winner.Position, citation.Support, citation.HeadingMatch);
     }
 
     private StartClaim IncludeLeadIn(StartClaim claim)

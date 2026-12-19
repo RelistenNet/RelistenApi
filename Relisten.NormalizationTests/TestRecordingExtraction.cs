@@ -2760,7 +2760,39 @@ public class TestRecordingExtraction
     }
 
     [Test]
-    public void ASetSummaryCanNameTheLastSongWithoutLocatingTheCrowd()
+    public void ATaggedEncoreGapRetainsTheMatchingPrintedCitation()
+    {
+        var input = Tape(
+            "ENCORE: Shine a Light",
+            ("t01.mp3", 320, "Suzy Greenberg"),
+            ("t02.mp3", 58, "Encore Gap"),
+            ("t03.mp3", 315, "Shine a Light")
+        );
+        var tag = new Support(
+            Confidence.Exact,
+            "Audio marker",
+            new Evidence("t02.mp3", 0, "Encore Gap")
+        );
+        var notes = new Support(
+            Confidence.Likely,
+            "Printed encore",
+            new Evidence("notes.txt", 1, "ENCORE: Shine a Light")
+        );
+        var tracks = RecordingExtractor.Parse(input).Tracks.ToArray();
+
+        var sets = new SetPlacement(tracks, []).Resolve([
+            new("Encore", 2, tag, StartBasis.Audio),
+            new("Encore", 2, notes, StartBasis.Model, HeadingMatch: HeadingMatch.Model),
+        ]);
+
+        var encore = sets.Single(s => s.Label == "Encore");
+        encore.StartTrack.Should().Be(2);
+        encore.HeadingMatch.Should().Be(HeadingMatch.Model);
+        encore.Support!.Evidence.Quote.Should().Be("ENCORE: Shine a Light");
+    }
+
+    [Test]
+    public void ASummaryMatchedByTitleKeepsItsEvidenceWhenIncludingCrowd()
     {
         var input = Tape(
             "Set 1: Rain, Ice, E: Fire",
@@ -2773,7 +2805,7 @@ public class TestRecordingExtraction
         var encore = RecordingExtractor.Parse(input).Sets.Single(s => s.Label == "Encore");
 
         encore.StartTrack.Should().Be(3);
-        encore.HeadingMatch.Should().BeNull();
+        encore.HeadingMatch.Should().Be(HeadingMatch.ExistingTitle);
     }
 
     [Test]

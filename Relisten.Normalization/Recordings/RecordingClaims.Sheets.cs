@@ -101,7 +101,13 @@ internal sealed partial class RecordingClaims
                                 : "Set 2"
                         );
                     _starts.Add(
-                        new(label, link.Position, link.Explain(evidence), StartBasis.Break)
+                        new(
+                            label,
+                            link.Position,
+                            link.Explain(evidence),
+                            StartBasis.Break,
+                            HeadingMatch: link.Basis.OpeningFileMatch()
+                        )
                     );
                 }
             }
@@ -288,7 +294,7 @@ internal sealed partial class RecordingClaims
                 },
                 basis,
                 link.Basis == LinkBasis.TaggedTitle && !beforeMedley ? entry.Key : null,
-                basis == StartBasis.Summary ? null : link.Basis.OpeningFileMatch()
+                link.Basis.OpeningFileMatch()
             )
         );
     }
