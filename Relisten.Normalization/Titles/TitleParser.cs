@@ -452,7 +452,11 @@ public static partial class TitleParser
         text = SetPrefix().Replace(text, "");
         text = TrailingFileCode().Replace(text, "").Trim(' ', '-', '_', '.', ',', ':', ';');
         var key = TitleNormalizer.Normalize(text);
-        if (key.Length == 0 || LooksLikeFileName(text, fromFileName) || GenericLabel().IsMatch(key))
+        if (
+            key.Length == 0
+            || LooksLikeFileName(text, fromFileName)
+            || TitlePlaceholder.IsFileLabel(key)
+        )
         {
             return null;
         }
@@ -628,14 +632,6 @@ public static partial class TitleParser
 
     [GeneratedRegex(@"\s*\++\s*$", RegexOptions.None, NormalizationRegex.MatchTimeoutMs)]
     private static partial Regex TrailingPlus();
-
-    // A recorder's or player's label, not a name: "Track 3", "Marker 8", "Chapter 2".
-    [GeneratedRegex(
-        @"^(?:track|marker|chapter|index|cue|title)\s*\d+$",
-        RegexOptions.None,
-        NormalizationRegex.MatchTimeoutMs
-    )]
-    private static partial Regex GenericLabel();
 
     [GeneratedRegex(
         @"(?:\s+(?:sbd|aud|sbb|matrix|mtx|fm))+\s*$",

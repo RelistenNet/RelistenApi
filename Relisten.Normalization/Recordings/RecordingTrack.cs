@@ -71,7 +71,7 @@ internal sealed partial record RecordingTrack
         Key = TitleKey(Parsed);
         NeedsTitle =
             !Parsed.HasText
-            || Placeholder().IsMatch(Key)
+            || TitlePlaceholder.IsGap(Key)
             || numberedFile
             || IsNumber(file)
             || Junk().IsMatch(file.Title)
@@ -260,15 +260,6 @@ internal sealed partial record RecordingTrack
 
     public static string TitleKey(ParsedTitle parsed) =>
         string.Join(' ', parsed.Parts.Select(p => p.Key));
-
-    // Track numbers alone are ambiguous. A tagged "2001" is a song candidate,
-    // whereas a bare numeric file name is only a locator.
-    [GeneratedRegex(
-        @"^(?:unknown(?: song| track| title)?|untitled|unidentified|not known|no title|tba|tbd|t[0-9]{1,3}|0{4,}|overall compression ratio|compression ratio|track|cd track|audio track|trk|wav)(?: \d+)?$",
-        RegexOptions.CultureInvariant,
-        RecordingText.MatchTimeoutMs
-    )]
-    internal static partial Regex Placeholder();
 
     [GeneratedRegex(
         @"^(?:\d{1,4}|[\w. -]*[ds]\d+[ ._-]*t\d+[ _-]\d{1,2}|(?:[\w.-]*\d[\w.-]*[._ -])?(?:d(?:isc)?\d+|s(?:et)?\d+)?[ ._-]*(?:t|track)[ ._-]*\d+)(?:[._ -]?(?:fixed|repaired|corrected|split))?(?:_vbr)?\.(?:mp3|flac|wav|shn)$",

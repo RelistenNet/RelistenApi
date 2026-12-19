@@ -171,7 +171,7 @@ internal static partial class SheetNotation
     }
 
     internal static bool IsPlaceholder(string text) =>
-        Unknown().IsMatch(Markers().Replace(text, "").TrimEnd('.', ' '));
+        TitlePlaceholder.IsGap(Markers().Replace(text, "").TrimEnd('.', ' '));
 
     internal static bool IsUnidentifiedSlot(string slot)
     {
@@ -227,7 +227,7 @@ internal static partial class SheetNotation
             || text.Contains("[removed]", StringComparison.Ordinal)
             || Markup().IsMatch(text)
             || GuestOnly().IsMatch(text)
-            || Unknown().IsMatch(text)
+            || TitlePlaceholder.IsGap(text)
             || Technical().IsMatch(text)
                 && !TitleParser.SoundcheckMarker().IsMatch(text)
                 && !(numbered && NumberedLabel().IsMatch(text))
@@ -240,8 +240,8 @@ internal static partial class SheetNotation
         if (
             !parsed.HasText
             || FileReference().IsMatch(text)
-            || parsed.Parts.All(p => RecordingTrack.Placeholder().IsMatch(p.Key))
-            || RecordingTrack.Placeholder().IsMatch(RecordingTrack.TitleKey(parsed))
+            || parsed.Parts.All(p => TitlePlaceholder.IsGap(p.Key))
+            || TitlePlaceholder.IsGap(RecordingTrack.TitleKey(parsed))
         )
         {
             return null;
@@ -672,13 +672,6 @@ internal static partial class SheetNotation
 
     [GeneratedRegex(@"^\?+\s*\(instrumental\)$", IgnoreCase, RecordingText.MatchTimeoutMs)]
     private static partial Regex UnnamedInstrumental();
-
-    [GeneratedRegex(
-        @"^(?:\+?\?+(?:\s*\([^)]+\)|\s+(?:w/|with\b).+)?|unknown(?:\s+(?:song|title|track))?\s*\d*(?:\s*(?:[\[(][^\])]+[\])]|['""‘“][^'""’”]+['""’”]))?|untitled|unidentified|not known|tbd|n/a|no title|title\s*\?+|track\s*(?:\d*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?)|\[removed\])$",
-        IgnoreCase,
-        RecordingText.MatchTimeoutMs
-    )]
-    internal static partial Regex Unknown();
 
     // "Soundcheck" alone can introduce a section. After a track number
     // it names a file. Similarly, "02) #2 Pencil" is not a footnote.
