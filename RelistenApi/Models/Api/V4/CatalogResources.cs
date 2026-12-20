@@ -51,6 +51,11 @@ public record SourceSummaryResource
     public string DisplayDate { get; init; } = null!;
     public bool IsSoundboard { get; init; }
     public string RecordingType { get; init; } = "unknown";
+
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    [System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    )]
     public SourceDetails? RecordingDetails { get; init; }
     public bool IsRemaster { get; init; }
     public bool HasJamcharts { get; init; }

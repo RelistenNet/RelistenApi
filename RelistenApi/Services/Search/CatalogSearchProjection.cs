@@ -303,7 +303,7 @@ internal sealed partial class CatalogSearchProjection
             ["transferrer_label"] = source.transferrer ?? "",
             ["notes"] = notes,
             ["soundboard"] = recording.Row.Soundboard,
-            ["matrix"] = Matrix().IsMatch(upstream + " " + notes),
+            ["matrix"] = source.recording_type == "Matrix",
             ["source_upstream"] = upstream,
             ["track_plays"] = recording.Plays,
             ["ranking_signal"] = recording.Plays,

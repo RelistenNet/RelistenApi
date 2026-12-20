@@ -6,7 +6,7 @@ namespace Relisten.Import;
 
 internal static class RecordingDetailsProjection
 {
-    public static SourceDetails? Read(RecordingPolicy policy, RecordingDetails recording)
+    public static StoredSourceDetails? Read(RecordingPolicy policy, RecordingDetails recording)
     {
         static RecordingCitation Cite(Evidence e) => new(e.Source, e.Line, e.Quote);
         RecordingValue? Read(string field, string key, string? value) =>
@@ -20,12 +20,12 @@ internal static class RecordingDetailsProjection
             .Issues.Where(i => !string.IsNullOrWhiteSpace(i.Evidence?.Quote))
             .Select(i => new SourceIssue(i.Kind, i.Description, Cite(i.Evidence)))
             .ToArray();
-        var result = new SourceDetails(
+        var result = new StoredSourceDetails(
             Read("Equipment", "equipment", recording.Equipment),
             Read("MicPosition", "position", recording.Position),
             Read("Mix", "mix", recording.Mix),
             policy.Publishes("Issues") && issues.Length > 0 ? issues : null
         );
-        return result == new SourceDetails(null, null, null, null) ? null : result;
+        return result == new StoredSourceDetails(null, null, null, null) ? null : result;
     }
 }

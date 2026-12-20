@@ -214,7 +214,9 @@ internal static class RecordingStore
         if (
             (previous?.recording_type ?? "unknown") == effective.Type
             && (
-                previous?.RecordingDetails is { } details ? JsonSerializer.Serialize(details) : null
+                StoredSourceDetails.Read(previous?.recording_details) is { } details
+                    ? JsonSerializer.Serialize(details)
+                    : null
             ) == json
         )
         {

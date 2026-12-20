@@ -8,6 +8,23 @@ namespace RelistenApiTests.Importers.ArchiveOrg;
 [TestFixture]
 internal class TestRecordingAudio
 {
+    [Test]
+    public void FmBroadcastCountsAsSoundboardAndRetainsItsType()
+    {
+        var recording = new RecordingDetails(
+            null,
+            null,
+            "FM",
+            null,
+            null,
+            null,
+            [],
+            [],
+            new Dictionary<string, Evidence> { ["kind"] = new("notes", 1, "FM broadcast") }
+        );
+        RecordingEvidence.Audio(recording).Should().Be(("FM", true));
+    }
+
     [TestCase("SBD + AUD matrix", true)]
     [TestCase("4 mic AUD matrix at the SBD", false)]
     [TestCase("Matrix", null)]

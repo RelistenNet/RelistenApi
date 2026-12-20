@@ -22,7 +22,7 @@ WITH selected AS (
         count(s.recording_details->>'equipment') AS equipment,
         count(s.recording_details->>'mic_position') AS mic_position,
         count(s.recording_details->>'mix') AS mix,
-        count(*) FILTER (WHERE jsonb_array_length(s.recording_details->'issues') > 0) AS issues
+        count(*) FILTER (WHERE jsonb_array_length(nullif(s.recording_details->'issues','null'::jsonb)) > 0) AS issues
     FROM sources s JOIN selected a ON a.id=s.artist_id
     LEFT JOIN venues v ON v.id=s.venue_id GROUP BY s.artist_id
 ), concerts AS (

@@ -87,7 +87,7 @@ internal sealed record EffectiveRecording(
     bool Soundboard,
     ArchivePlace? Place,
     string Type,
-    SourceDetails? Details,
+    StoredSourceDetails? Details,
     ArchiveEdits Edits,
     RecordingFields Baseline
 )
