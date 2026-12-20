@@ -1,6 +1,6 @@
 # Stage recording metadata without publishing
 
-Apply migration 35 before enabling extraction. Set `RecordingMetadata__Mode=Parser` on the importing host and leave all publishing switches off. The default mode is off. Each selected recording gets a proposal in `source_recording_metadata.result`. To check what listeners actually get, read `sources`, `source_tracks` and `source_sets`. A proposal can contain changes that never publish.
+Apply migrations 35–37 before enabling extraction. Set `RecordingMetadata__Mode=Parser` on the importing host and leave all publishing switches off. The default mode is off. Each selected recording gets a proposal in `source_recording_metadata.result`. To check what listeners actually get, read `sources`, `source_tracks` and `source_sets`. A proposal can contain changes that never publish.
 
 Temporal and the legacy importer share these rules. Ordinary archive.org discovery still selects changed items and due retries. Enabling a switch does not scan historical recordings. Target the recordings you want to revisit. Phish.in checks the notes when processing each listed show.
 
@@ -19,19 +19,27 @@ The loader resolves each provider and identifier in the target catalog. It leave
 
 ## Choose listener changes independently
 
-| Switch | What can change |
-|---|---|
-| `RecordingMetadata__PublishCredits=true` | Both providers can fill missing taper, transfer credit, audio source and lineage. |
-| `RecordingMetadata__PublishTitles=true` | archive.org can fill gaps, recover a name from a filename or expand a supported medley. |
-| `RecordingMetadata__PublishSets=true` | archive.org can split a recording at headings linked to its files. |
+Each switch defaults to off. Prefix the field below with `RecordingMetadata__Publish` to enable it, for example `RecordingMetadata__PublishTitles=true`.
 
-Human song rulings hold back new playback edits for the recording. Phish.in owns all its titles and sets. A disagreement with another recording never vetoes a heading on archive.org. See the [set audit](../design/2026-12-18-recording-notes.md#step-5-does-the-jump-follow-this-recordings-notes).
+| Field | Publication rule |
+|---|---|
+| `Taper`, `Transfer`, `Source`, `Lineage` | Fill blank credits and signal paths with cited readings. `PublishCredits` supplies the default for all four. An individual setting wins. |
+| `Titles` | On archive.org, fill placeholders, clean filenames and expand supported medleys. Keep a song already named unless the sheet places it elsewhere and file codes or durations support the correction. Run the song matcher before publication. Protect the order and multiplicity of existing song links. |
+| `Sets` | On archive.org, jump to headings linked to files by duration, file code, numbering, title or a model placement. The source notes decide. Another recording can disagree. |
+| `Venue`, `Location` | Resolve a missing name or location to an existing venue for this artist. Require a unique identity in a recognized locality. Preserve known values. When both fields are missing, both switches must be on because the source has one venue reference. |
+| `RecordingType` | Set an unknown type to a cited SBD, AUD, Matrix or FM reading. |
+| `Soundboard` | Correct the flag in either direction. SBD and Matrix count because a board feed contributes to the recording. AUD and FM do not. An unknown type leaves the flag alone. |
+| `Equipment`, `MicPosition`, `Mix`, `Issues` | Publish each supported detail with its source, line and excerpt. |
+
+Phish.in owns its titles and sets. A human song ruling holds back new playback edits for the recording. The printed setlist stays in the proposal. See the [set audit](../design/2026-12-18-recording-notes.md#step-5-does-the-jump-follow-this-recordings-notes).
+
+The source API exposes `recording_type` and `recording_details`. Each of `equipment`, `mic_position` and `mix` contains a value and evidence. Each entry in `issues` contains a kind, description and evidence. A line number of zero identifies structured metadata. The existing soundboard filter still uses `is_soundboard`. Microphones near the soundboard are audience audio. An all-audience blend remains AUD. A short audience patch on a board tape leaves it SBD.
 
 ## Freeze or roll back
 
-Turning off publication or extraction keeps published changes on unchanged recordings. Changed audio or notes can invalidate them. The importer compares playback identity and rechecks new evidence before applying a replacement.
+Turning off publication or extraction keeps published changes on unchanged recordings. Changed audio or notes can invalidate them. Isolate the importing host from unrelated work before rolling anything back. Set `RecordingMetadata__RollbackEquipment=true` to withdraw equipment, for example. Use the same pattern for any field above. Rolling back either half of a jointly filled venue reference restores the original reference. `RecordingMetadata__Rollback=true` withdraws all owned changes. Rollback wins for **every recording the host processes**. Reimport only the affected items, check their rows and unset the rollback flags. Retain the paid replies.
 
-To withdraw all three kinds of fills, isolate the importing host from unrelated imports, set `RecordingMetadata__Rollback=true`, reimport only the affected recordings and unset it. Rollback takes precedence over the other settings for **every recording the host processes**. It withdraws owned changes, preserves later edits and leaves cached results available. There is no per-field rollback. Check the catalog rows after the import.
+A source venue can change which venue the show displays. Rebuilding groups by artist and date. It chooses the setlist venue first, then the highest source venue ID. Compare those choices before publishing. After a direct backfill, refresh the affected shows and run venue matching for their artists and song matching for the artists with song lists. A direct write skips the normal workflow steps.
 
 ## Diagnose a missing enhancement
 
