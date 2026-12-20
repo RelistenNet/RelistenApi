@@ -2029,6 +2029,21 @@ public class TestRecordingExtraction
     }
 
     [Test]
+    public void NamedFilesAnchorTwoInterleavedDiscsWithRepeatedNumbers()
+    {
+        var result = RecordingExtractor.Parse(
+            Tape(
+                "Set 1\n01. Pickin Up The Pieces\n02. Blight\nSet 2\n01. She Caught The Katy\n02. Better Off",
+                ("t01 - Pickin Up The Pieces.mp3", 240, "Pickin Up The Pieces"),
+                ("t01 - She Caught The Katy.mp3", 310, "Blight"),
+                ("t02 - Better Off.mp3", 220, "She Caught The Katy"),
+                ("t02 - Blight.mp3", 280, "Better Off")
+            )
+        );
+        result.Setlist.Select(s => s.Track).Should().Equal(1, 4, 2, 3);
+    }
+
+    [Test]
     public void DottedTimesConfirmTheDiscOrderWithoutReorderingThePlayer()
     {
         var tape = Tape(

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Relisten.Normalization.Titles;
 
 namespace Relisten.Normalization.Recordings;
 
@@ -466,6 +467,18 @@ internal sealed partial class SheetAlignment
     {
         var byName = tracks.Where(t => !t.NeedsTitle).ToLookup(t => t.Identity);
         var printed = entries.ToLookup(e => e.Key);
+        var byFilename = tracks
+            .Select(t =>
+                (
+                    Track: t,
+                    Song: RecordingFileNames.FileTitle(
+                        System.IO.Path.GetFileName(t.File.Name),
+                        t.Code
+                    )
+                )
+            )
+            .Where(x => x.Song != null)
+            .ToLookup(x => material.Titles.Key(TitleParser.Parse(x.Song!)), x => x.Track);
         for (var i = 0; i < entries.Count; i++)
         {
             var row = entries[i];
@@ -474,7 +487,11 @@ internal sealed partial class SheetAlignment
                 continue;
             }
 
-            var matches = byName[row.Key].ToArray();
+            var matches = byFilename[row.Key].ToArray();
+            if (matches.Length == 0)
+            {
+                matches = byName[row.Key].ToArray();
+            }
             if (matches.Length == 0 && row.Key.Contains('|') && row.Title != null)
             {
                 matches = tracks.Where(t => t.FilenameSpells(row.Title)).ToArray();
