@@ -198,6 +198,19 @@ public sealed class RecordingIngestor(
     internal static string Stamp<T>(T value) =>
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value)));
 
+    // The same artist can have a different database ID in a seeded catalog.
+    // Keep the inputs to RecordingVocabulary.Index, including alias restrictions.
+    internal static string VocabularyStamp(SongVocabulary vocabulary) =>
+        Stamp(
+            new
+            {
+                vocabulary.Slug,
+                vocabulary.Songs,
+                vocabulary.Aliases,
+                vocabulary.ExactOnlyAliases,
+            }
+        );
+
     private static string Fingerprint(
         string revision,
         string? stamp,
@@ -216,6 +229,23 @@ public sealed class RecordingIngestor(
             }
         );
 
+    private static string SheetFingerprint(
+        RecordingInput input,
+        ArchiveRecording item,
+        string? vocabulary,
+        string? model
+    ) => Fingerprint(Stamp(new { input, item.Attachments }), vocabulary, model, true);
+
+    private void LogHit(Artist artist, RecordingInput input, string basis)
+    {
+        logger.LogDebug(
+            "Reused recording proposal for {ArtistUuid}/{Identifier} from {CacheBasis}",
+            artist.uuid,
+            input.Identifier,
+            basis
+        );
+    }
+
     private async Task<PreparedRecording> ExtractAsync(
         Artist artist,
         Material material,
@@ -224,7 +254,7 @@ public sealed class RecordingIngestor(
     )
     {
         var input = material.Input;
-        var stamp = material.Vocabulary == null ? null : Stamp(material.Vocabulary);
+        var stamp = material.Vocabulary == null ? null : VocabularyStamp(material.Vocabulary);
         var combined = config["RecordingMetadata:Mode"] == "Combined";
         string? manifest = null;
         var complete = true;
@@ -234,10 +264,14 @@ public sealed class RecordingIngestor(
             // detect a same-length edit. Bump the extractor version on decoder changes.
             if (item.Attachments.All(file => !string.IsNullOrWhiteSpace(file.Md5)))
             {
-                var key = Stamp(new { input, item.Attachments });
-                manifest = Fingerprint(key, stamp, combined ? provider.ModelId : null, true);
+                manifest = SheetFingerprint(input, item, stamp, combined ? provider.ModelId : null);
                 if (cache?.Lookup(manifest) is { SheetRevision: not null } saved)
                 {
+                    if (!cache.Waiting)
+                    {
+                        LogHit(artist, input, "manifest");
+                    }
+
                     return new(
                         manifest,
                         saved,
@@ -271,6 +305,11 @@ public sealed class RecordingIngestor(
         );
         if (cache?.Lookup(fingerprint) is { } cached)
         {
+            if (!cache.Waiting)
+            {
+                LogHit(artist, input, "content");
+            }
+
             prepared = prepared with { Proposal = cached, Waiting = cache.Waiting };
         }
         else

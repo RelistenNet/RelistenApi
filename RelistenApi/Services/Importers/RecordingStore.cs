@@ -119,7 +119,10 @@ internal static class RecordingStore
             prepared?.VocabularyStamp == null
                 ? null
                 : await SongVocabulary.LoadAsync(c, null, prepared.ArtistUuid);
-        if (vocabulary != null && RecordingIngestor.Stamp(vocabulary) != prepared!.VocabularyStamp)
+        if (
+            vocabulary != null
+            && RecordingIngestor.VocabularyStamp(vocabulary) != prepared!.VocabularyStamp
+        )
         {
             prepared = prepared with
             {
