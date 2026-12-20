@@ -32,7 +32,11 @@ public static class IngestionServiceRegistration
         services.AddKeyedScoped<ICatalogueModel>(
             nameof(RecordingIngestor),
             (sp, _) =>
-                OpenAiCatalogueModel.SingleAttempt(sp.GetRequiredService<IConfiguration>(), 32768)
+                OpenAiCatalogueModel.SingleAttempt(
+                    sp.GetRequiredService<IConfiguration>(),
+                    32768,
+                    defaultModel: "gpt-6-luna"
+                )
         );
         services
             .AddHttpClient("RecordingSheets")

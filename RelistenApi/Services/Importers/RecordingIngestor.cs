@@ -196,7 +196,7 @@ public sealed class RecordingIngestor(
         var combined =
             config["RecordingMetadata:Mode"] == "Combined"
             && input.Documents.Any(d => !string.IsNullOrWhiteSpace(d.Text));
-        var model = combined ? config["OpenAI:Model"] ?? "gpt-6-luna" : null;
+        var model = combined ? provider.ModelId : null;
         var stamp = material.Vocabulary == null ? null : Stamp(material.Vocabulary);
         var revision = Stamp(input);
         var fingerprint = Stamp(
