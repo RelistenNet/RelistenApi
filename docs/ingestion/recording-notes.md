@@ -39,6 +39,8 @@ The source API exposes `recording_type` and `recording_details`. Each of `equipm
 
 Turning off publication or extraction keeps published changes on unchanged recordings. Changed audio or notes can invalidate them. Isolate the importing host from unrelated work before rolling anything back. Set `RecordingMetadata__RollbackEquipment=true` to withdraw equipment, for example. Use the same pattern for any field above. Rolling back either half of a jointly filled venue reference restores the original reference. `RecordingMetadata__Rollback=true` withdraws all owned changes. Rollback wins for **every recording the host processes**. Reimport only the affected items, check their rows and unset the rollback flags. Retain the paid replies.
 
+A cited venue alias can confirm the artist’s existing show venue when the alias resolves to exactly one canonical venue in the same town. The source then displays the show’s name, which can differ from the name at the time of the recording. When only the location is missing, a cited town can resolve rows with the same literal venue name and different spellings of that town, provided none has a conflicting canonical identity. Neither rule creates a venue or borrows another artist’s row.
+
 A source venue can change which venue the show displays. Rebuilding groups by artist and date. It chooses the setlist venue first, then the highest source venue ID. Compare those choices before publishing. After a direct backfill, refresh the affected shows and run venue matching for their artists and song matching for the artists with song lists. A direct write skips the normal workflow steps.
 
 ## Diagnose a missing enhancement

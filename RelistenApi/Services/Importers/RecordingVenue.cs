@@ -25,9 +25,11 @@ internal sealed record RecordingVenue(int Id, string Name, string? Location, str
     public static int? Match(
         RecordingVenue? current,
         RecordingVenue? show,
-        IEnumerable<RecordingVenue> candidates,
+        IReadOnlyCollection<RecordingVenue> candidates,
         string? venue,
-        string? location
+        string? location,
+        IReadOnlyList<RecordingVenueAlias>? aliases = null,
+        bool allowLocationVariants = false
     )
     {
         var needsName = current?.NeedsName ?? true;
@@ -57,14 +59,32 @@ internal sealed record RecordingVenue(int Id, string Name, string? Location, str
                 && VenueNormalizer.ParseLocation(v.Location)?.Key == locality.Key
             )
             .ToArray();
-        if (
-            hits.Length == 0
-            || hits.Select(v => v.Canonical ?? "legacy:" + v.Id).Distinct().Count() != 1
-        )
+        if (hits.Length == 0)
+        {
+            // Only use an alias to confirm the venue the show already displays.
+            if (
+                !needsName
+                || show is not { Canonical: not null, NeedsName: false, NeedsLocation: false }
+                || current?.Canonical != null && current.Canonical != show.Canonical
+                || !needsLocation && show.Location != town
+                || !candidates.Any(v => v.Id == show.Id)
+                || VenueNormalizer.ParseLocation(show.Location)?.Key != locality.Key
+            )
+            {
+                return null;
+            }
+
+            return RecordingVenueAlias.Confirms(aliases, key, locality, show.Canonical)
+                ? show.Id
+                : null;
+        }
+
+        var chosen = ChooseVenue(hits, show, !needsName && allowLocationVariants ? town : null);
+        if (chosen == null)
         {
             return null;
         }
-        var chosen = hits.OrderByDescending(v => v.Id == show?.Id).ThenBy(v => v.Id).First();
+
         if (current?.Canonical != null && current.Canonical != chosen.Canonical)
         {
             return null;
@@ -82,17 +102,63 @@ internal sealed record RecordingVenue(int Id, string Name, string? Location, str
         return chosen.Id;
     }
 
+    private static RecordingVenue? ChooseVenue(
+        RecordingVenue[] hits,
+        RecordingVenue? show,
+        string? citedLocation
+    )
+    {
+        if (hits.Length == 1)
+        {
+            return hits[0];
+        }
+
+        // With a name already on the source, every hit has that exact name.
+        // Accept differences in formatting the same town (e.g. PA and Pa.)
+        // only when none of the rows has a competing catalogue identity.
+        var sameIdentity =
+            hits[0].Canonical != null && hits.All(v => v.Canonical == hits[0].Canonical);
+        if (
+            !sameIdentity
+            && (
+                citedLocation == null
+                || hits.Any(v => v.Canonical != null)
+                || hits.All(v => v.Location == hits[0].Location)
+            )
+        )
+        {
+            return null;
+        }
+
+        return hits.OrderByDescending(v => v.Id == show?.Id)
+            .ThenByDescending(v => !sameIdentity && v.Location == citedLocation)
+            .ThenBy(v => v.Id)
+            .First();
+    }
+
     // Replacing the largest source venue ID can promote a sibling tape's
     // venue, even when the replacement preserves the original name.
     internal static bool DisplacesShow(
         RecordingVenue? show,
-        int selected,
+        RecordingVenue selected,
         RecordingVenue? sibling
-    ) =>
-        show is { NeedsName: false }
-        && sibling != null
-        && sibling.Id > selected
-        && (sibling.Name != show.Name || !show.NeedsLocation && sibling.Location != show.Location);
+    )
+    {
+        if (show == null || show.NeedsName || sibling == null || sibling.Id <= selected.Id)
+        {
+            return false;
+        }
+
+        if (sibling.Name != show.Name)
+        {
+            return true;
+        }
+
+        return show.NeedsLocation
+            ? VenueNormalizer.ParseLocation(sibling.Location)?.Key
+                != VenueNormalizer.ParseLocation(selected.Location)?.Key
+            : sibling.Location != show.Location;
+    }
 
     public static async Task<(VenueFill? Fill, bool Changed)> ApplyAsync(
         IDbConnection connection,
@@ -115,17 +181,17 @@ internal sealed record RecordingVenue(int Id, string Name, string? Location, str
             prior = null;
         }
         var original = prior == null ? before.venue_id : prior.Original;
-        const string venues = """
-            SELECT v.id::int AS id,v.name,v.location,e.venue_id AS canonical
-            FROM venues v LEFT JOIN norm.venue_evidence e ON e.legacy_venue_uuid=v.uuid
-            """;
-        var showId = await connection.ExecuteScalarAsync<int?>(
-            "SELECT venue_id FROM shows WHERE artist_id=@artist_id AND display_date=@display_date LIMIT 1",
+        var (showId, canonical) = await connection.QueryFirstOrDefaultAsync<(int?, string?)>(
+            """
+            SELECT h.venue_id::int, sv.venue_id
+            FROM shows h LEFT JOIN norm.show_venues sv ON sv.show_uuid=h.uuid
+            WHERE h.artist_id=@artist_id AND h.display_date=@display_date
+            """,
             new { source.artist_id, source.display_date }
         );
         var known = (
             await connection.QueryAsync<RecordingVenue>(
-                venues + " WHERE v.id=ANY(@ids)",
+                VenueQuery + " WHERE v.id=ANY(@ids)",
                 new { ids = new[] { original, source.venue_id, showId }.OfType<int>().ToArray() }
             )
         ).ToDictionary(v => v.Id);
@@ -159,39 +225,18 @@ internal sealed record RecordingVenue(int Id, string Name, string? Location, str
             && proposal is { Complete: true, RetryModel: false }
         )
         {
-            var candidates = await connection.QueryAsync<RecordingVenue>(
-                venues + " WHERE v.artist_id=@artist_id",
-                new { source.artist_id }
-            );
             var show = known.GetValueOrDefault(showId ?? 0);
-            var id = Match(current, show, candidates, proposal.Venue, proposal.Location);
-            prior = id is int selected ? new(original, selected) : null;
-            if (prior != null && show is { NeedsName: false } && prior.Published < show.Id)
-            {
-                var sibling = await connection.ExecuteScalarAsync<int?>(
-                    """
-                    SELECT max(venue_id) FROM sources
-                    WHERE artist_id=@artist_id AND display_date=@display_date AND id<>@id
-                    """,
-                    new
-                    {
-                        source.artist_id,
-                        source.display_date,
-                        source.id,
-                    }
-                );
-                if (
-                    DisplacesShow(
-                        show,
-                        prior.Published,
-                        candidates.FirstOrDefault(v => v.Id == sibling)
-                    )
-                )
-                {
-                    prior = null;
-                }
-            }
+            var selected = await FindPublicationAsync(
+                connection,
+                source,
+                current,
+                show,
+                canonical,
+                proposal
+            );
+            prior = selected is int id ? new(original, id) : null;
         }
+
         var target = prior?.Published ?? original;
         if (source.venue_id == target)
         {
@@ -202,5 +247,84 @@ internal sealed record RecordingVenue(int Id, string Name, string? Location, str
             new { source.id, target }
         );
         return (prior, true);
+    }
+
+    private const string VenueQuery = """
+        SELECT v.id::int AS id,v.name,v.location,e.venue_id AS canonical
+        FROM venues v LEFT JOIN norm.venue_evidence e ON e.legacy_venue_uuid=v.uuid
+        """;
+
+    private static async Task<int?> FindPublicationAsync(
+        IDbConnection connection,
+        Source source,
+        RecordingVenue? current,
+        RecordingVenue? show,
+        string? canonical,
+        RecordingProposal proposal
+    )
+    {
+        var candidates = (
+            await connection.QueryAsync<RecordingVenue>(
+                VenueQuery + " WHERE v.artist_id=@artist_id",
+                new { source.artist_id }
+            )
+        ).AsList();
+
+        bool HasQuote(string field) =>
+            proposal.Recording.Evidence.TryGetValue(field, out var citation)
+            && !string.IsNullOrWhiteSpace(citation.Quote);
+
+        // An alias needs agreement from the show's normalized venue and its
+        // public row. A town alone has no such tie-breaker.
+        var needsName = current?.NeedsName ?? true;
+        var verifyAlias =
+            needsName
+            && canonical != null
+            && canonical == show?.Canonical
+            && HasQuote("venue")
+            && (current?.NeedsLocation == false || HasQuote("location"));
+        var aliases = verifyAlias
+            ? await RecordingVenueAlias.ReadAsync(connection, proposal.Venue)
+            : null;
+        var allowLocationVariants =
+            !needsName
+            && canonical == null
+            && HasQuote("location")
+            && !proposal.Review.Any(c => c.Field == "location");
+        var selected = Match(
+            current,
+            show,
+            candidates,
+            proposal.Venue,
+            proposal.Location,
+            aliases,
+            allowLocationVariants
+        );
+        if (selected == null || show == null || show.NeedsName || selected >= show.Id)
+        {
+            return selected;
+        }
+
+        // Other tapes pointing at the same row can all move in one backfill.
+        // Check the next distinct venue that could win the show rebuild.
+        var sibling = await connection.ExecuteScalarAsync<int?>(
+            """
+            SELECT max(venue_id) FROM sources
+            WHERE artist_id=@artist_id AND display_date=@display_date AND id<>@id AND venue_id<>@showId
+            """,
+            new
+            {
+                source.artist_id,
+                source.display_date,
+                source.id,
+                showId = show.Id,
+            }
+        );
+        var displaces = DisplacesShow(
+            show,
+            candidates.First(v => v.Id == selected),
+            candidates.FirstOrDefault(v => v.Id == sibling)
+        );
+        return displaces ? null : selected;
     }
 }
