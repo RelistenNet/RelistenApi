@@ -82,6 +82,18 @@ internal sealed record RecordingVenue(int Id, string Name, string? Location, str
         return chosen.Id;
     }
 
+    // Replacing the largest source venue ID can promote a sibling tape's
+    // venue, even when the replacement preserves the original name.
+    internal static bool DisplacesShow(
+        RecordingVenue? show,
+        int selected,
+        RecordingVenue? sibling
+    ) =>
+        show is { NeedsName: false }
+        && sibling != null
+        && sibling.Id > selected
+        && (sibling.Name != show.Name || !show.NeedsLocation && sibling.Location != show.Location);
+
     public static async Task<(VenueFill? Fill, bool Changed)> ApplyAsync(
         IDbConnection connection,
         Source source,
@@ -108,8 +120,8 @@ internal sealed record RecordingVenue(int Id, string Name, string? Location, str
             FROM venues v LEFT JOIN norm.venue_evidence e ON e.legacy_venue_uuid=v.uuid
             """;
         var showId = await connection.ExecuteScalarAsync<int?>(
-            "SELECT venue_id FROM shows WHERE id=@show_id",
-            new { source.show_id }
+            "SELECT venue_id FROM shows WHERE artist_id=@artist_id AND display_date=@display_date LIMIT 1",
+            new { source.artist_id, source.display_date }
         );
         var known = (
             await connection.QueryAsync<RecordingVenue>(
@@ -121,7 +133,7 @@ internal sealed record RecordingVenue(int Id, string Name, string? Location, str
         var native = known.GetValueOrDefault(source.venue_id ?? 0);
         if (
             native != null
-            && native.Id != prior?.Published
+            && (previous != null || native.Id != prior?.Published)
             && !native.NeedsName
             && (current == null || current.NeedsName || !native.NeedsLocation)
         )
@@ -151,14 +163,34 @@ internal sealed record RecordingVenue(int Id, string Name, string? Location, str
                 venues + " WHERE v.artist_id=@artist_id",
                 new { source.artist_id }
             );
-            var id = Match(
-                current,
-                known.GetValueOrDefault(showId ?? 0),
-                candidates,
-                proposal.Venue,
-                proposal.Location
-            );
+            var show = known.GetValueOrDefault(showId ?? 0);
+            var id = Match(current, show, candidates, proposal.Venue, proposal.Location);
             prior = id is int selected ? new(original, selected) : null;
+            if (prior != null && show is { NeedsName: false } && prior.Published < show.Id)
+            {
+                var sibling = await connection.ExecuteScalarAsync<int?>(
+                    """
+                    SELECT max(venue_id) FROM sources
+                    WHERE artist_id=@artist_id AND display_date=@display_date AND id<>@id
+                    """,
+                    new
+                    {
+                        source.artist_id,
+                        source.display_date,
+                        source.id,
+                    }
+                );
+                if (
+                    DisplacesShow(
+                        show,
+                        prior.Published,
+                        candidates.FirstOrDefault(v => v.Id == sibling)
+                    )
+                )
+                {
+                    prior = null;
+                }
+            }
         }
         var target = prior?.Published ?? original;
         if (source.venue_id == target)

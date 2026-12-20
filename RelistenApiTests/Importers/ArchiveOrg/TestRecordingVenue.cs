@@ -8,6 +8,15 @@ namespace RelistenApiTests.Importers.ArchiveOrg;
 internal class TestRecordingVenue
 {
     [Test]
+    public void FillingALocationMustNotPromoteAnotherTapesVenue()
+    {
+        var show = new RecordingVenue(30, "The Hall", "Unknown Location", null);
+        var other = new RecordingVenue(20, "The Theater", "Albany, NY", null);
+        RecordingVenue.DisplacesShow(show, 10, other).Should().BeTrue();
+        RecordingVenue.DisplacesShow(show, 40, other).Should().BeFalse();
+    }
+
+    [Test]
     public void OnlyResolveAnUnambiguousExistingPlaceWithoutDisplacingAKnownVenue()
     {
         var hall = new RecordingVenue(1, "The Hall", "Albany, NY", null);
