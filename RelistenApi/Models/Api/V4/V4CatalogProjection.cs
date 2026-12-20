@@ -63,6 +63,7 @@ public static partial class V4CatalogProjection
             ShowId = new(value.show_uuid),
             DisplayDate = value.display_date,
             IsSoundboard = value.is_soundboard,
+            RecordingType = value.recording_type,
             IsRemaster = value.is_remaster,
             HasJamcharts = value.has_jamcharts,
             AvgRating = value.avg_rating,

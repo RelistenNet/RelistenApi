@@ -37,6 +37,7 @@ namespace Relisten.Api.Models
 
         [Required]
         public bool is_soundboard { get; set; }
+        public string recording_type { get; set; } = "unknown";
 
         [Required]
         public bool is_remaster { get; set; }

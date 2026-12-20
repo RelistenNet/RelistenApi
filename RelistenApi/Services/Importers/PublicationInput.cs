@@ -14,7 +14,8 @@ internal sealed record PublishedRecording(
     SetStart[] Sets,
     RecordingFields? Native = null,
     string? Notes = null,
-    VenueFill? Place = null
+    VenueFill? Place = null,
+    AudioFill? Audio = null
 );
 
 internal sealed record Publication(

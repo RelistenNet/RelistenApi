@@ -92,6 +92,15 @@ internal sealed record RecordingProposal(
         };
     }
 
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? SupportedType =>
+        Complete
+        && !RetryModel
+        && Recording.Kind is "SBD" or "AUD" or "Matrix" or "FM"
+        && Recording.Evidence.ContainsKey("kind")
+            ? Recording.Kind
+            : null;
+
     public RecordingFields Fields()
     {
         string? Credit(string role)
