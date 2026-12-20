@@ -88,6 +88,13 @@ public partial class TestIngestionPersistence
         builder
             .Services.AddHttpClient(nameof(IngestionHttpClientFactory))
             .ConfigurePrimaryHttpMessageHandler(() => new FixtureRedirectHandler(upstream.Address));
+        builder
+            .Services.AddHttpClient("RecordingSheets")
+            .ConfigurePrimaryHttpMessageHandler(() => new FixtureRedirectHandler(upstream.Address));
+        builder.Services.AddKeyedSingleton<Relisten.Normalization.Songs.ICatalogueModel>(
+            nameof(RecordingIngestor),
+            recordingModel
+        );
         SqlMapper.AddTypeHandler(new PersistentIdentifierHandler());
         SqlMapper.AddTypeHandler(new DateTimeHandler());
         builder.Services.AddSingleton<IDiscordWebhookNotifier>(notifications);

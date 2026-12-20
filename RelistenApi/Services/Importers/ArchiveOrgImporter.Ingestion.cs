@@ -136,12 +136,7 @@ public partial class ArchiveOrgImporter
                 );
             }
 
-            if (
-                intake
-                && !metadata.Details.files!.Any(file =>
-                    file?.format == "VBR MP3" && HasRequiredTrackFields(file)
-                )
-            )
+            if (intake && !metadata.Details.files!.Any(ArchivePlayback.IsPlayable))
             {
                 log.LogInformation(
                     ImportEvents.ArchiveItemSkipped,
@@ -164,6 +159,7 @@ public partial class ArchiveOrgImporter
                 metadata.Details,
                 context.Source,
                 metadata.DisplayDate,
+                metadata.Recording,
                 null,
                 intake
             );

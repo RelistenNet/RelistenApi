@@ -50,6 +50,8 @@ public record SourceSummaryResource
     public ShowId ShowId { get; init; }
     public string DisplayDate { get; init; } = null!;
     public bool IsSoundboard { get; init; }
+    public string RecordingType { get; init; } = "unknown";
+    public SourceDetails? RecordingDetails { get; init; }
     public bool IsRemaster { get; init; }
     public bool HasJamcharts { get; init; }
     public double AvgRating { get; init; }

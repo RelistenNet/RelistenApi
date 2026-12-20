@@ -67,6 +67,8 @@ public class TestPhishInPagination
             null!,
             null!,
             null!,
+            null!,
+            null!,
             NullLogger<PhishinImporter>.Instance,
             new ConfigurationBuilder().AddInMemoryCollection().Build()
         );

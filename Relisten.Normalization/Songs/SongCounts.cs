@@ -75,20 +75,29 @@ public sealed class SongCounts(INormalizationDatabase db)
         var importedSongsChanged = 0;
         foreach (var artist in artists.Distinct())
         {
-            var result = await connection.QuerySingleAsync<SongCountRefreshResult>(
-                new CommandDefinition(
-                    """
-                    SELECT songs_changed AS "SongsChanged",imported_songs_changed AS "ImportedSongsChanged"
-                    FROM norm.refresh_song_counts(@artist)
-                    """,
-                    new { artist },
-                    commandTimeout: CommandTimeoutSeconds,
-                    cancellationToken: cancellationToken
-                )
-            );
+            var result = await RefreshArtistAsync(connection, null, artist, cancellationToken);
             songsChanged += result.SongsChanged;
             importedSongsChanged += result.ImportedSongsChanged;
         }
         return new(songsChanged, importedSongsChanged);
     }
+
+    internal static Task<SongCountRefreshResult> RefreshArtistAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid artist,
+        CancellationToken cancellationToken
+    ) =>
+        connection.QuerySingleAsync<SongCountRefreshResult>(
+            new CommandDefinition(
+                """
+                SELECT songs_changed AS "SongsChanged",imported_songs_changed AS "ImportedSongsChanged"
+                FROM norm.refresh_song_counts(@artist)
+                """,
+                new { artist },
+                transaction,
+                commandTimeout: CommandTimeoutSeconds,
+                cancellationToken: cancellationToken
+            )
+        );
 }

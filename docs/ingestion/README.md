@@ -9,7 +9,7 @@ This guide explains the architecture and contracts for engineers who know the
 Relisten app but may be new to its ingestion stack. Use [operations](operations.md)
 for commands, deployment, diagnostics, and recovery; use [provider behavior](providers.md)
 for selection, finalization, and deletion rules. [Local development](../../local-dev/README.md)
-covers the checked-in sample catalog and isolated tests.
+covers the checked-in sample catalog and isolated tests. See [recording metadata](recording-notes.md) for optional extraction from Phish.in and archive.org notes.
 
 ## How an import runs
 

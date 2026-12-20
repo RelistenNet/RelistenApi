@@ -72,12 +72,21 @@ public partial class PhishinImporter
     }
 
     /// <summary>Imports a selected show and returns current catalog identities after any retry.</summary>
-    public Task<PhishInItemResult> ImportShowAsync(
+    public async Task<PhishInItemResult> ImportShowAsync(
         ProviderContext context,
         PhishInCatalogs catalogs,
         DiscoveredItem<PhishInShowId, PhishInShowInput> item
-    ) =>
-        context.CommitAsync(async () =>
+    )
+    {
+        var show = ToProviderShow(item);
+        var recording = await recordings.PhishAsync(
+            context.Artist,
+            show.id.ToString(),
+            show.date,
+            show.taper_notes,
+            context.CancellationToken
+        );
+        return await context.CommitAsync(async () =>
         {
             await PreloadData(context.Artist);
             RestoreCatalogMappings(catalogs);
@@ -88,17 +97,24 @@ public partial class PhishinImporter
                 existing != null
                 && existing.updated_at >= input.UpdatedAt
                 && existingSetlistShows.ContainsKey(input.Date);
-            var show = ToProviderShow(item);
 
-            await ProcessOneShow(new ImportStats(), context.Artist, context.Source, show, null);
+            var changed = await ProcessOneShow(
+                new ImportStats(),
+                context.Artist,
+                context.Source,
+                show,
+                null,
+                recording
+            );
 
             return new PhishInItemResult(
                 item.Id,
-                unchanged ? ItemDisposition.Unchanged : ItemDisposition.Applied,
+                unchanged && !changed ? ItemDisposition.Unchanged : ItemDisposition.Applied,
                 new(existingSources[item.Id.Value.ToString()]!.id),
                 new(existingSetlistShows[input.Date]!.id)
             );
         });
+    }
 
     private static PhishInPage? NextShowPage(
         int page,

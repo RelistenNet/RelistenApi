@@ -360,6 +360,7 @@ namespace Relisten.Vendor.ArchiveOrg.Metadata
     public class File
     {
         public string name { get; set; } = null!;
+        public string? source { get; set; }
         public string format { get; set; } = null!;
         public string size { get; set; } = null!;
         public string md5 { get; set; } = null!;
@@ -371,6 +372,8 @@ namespace Relisten.Vendor.ArchiveOrg.Metadata
 
     public class Metadata
     {
+        public JToken? creator { get; set; }
+
         // The global tolerant string converter would silently take only the first name.
         public JToken? collection { get; set; }
 
@@ -427,6 +430,12 @@ namespace Relisten.Vendor.ArchiveOrg.Metadata
 
     public class RootObject
     {
+        public static RootObject Read(string json) =>
+            JsonConvert.DeserializeObject<RootObject>(json, new TolerantStringConverter())
+            ?? throw new System.IO.InvalidDataException(
+                "Archive.org returned empty item metadata."
+            );
+
         public string? error { get; set; }
         public int? errcode { get; set; }
         public int created { get; set; }

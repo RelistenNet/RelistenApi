@@ -7,6 +7,7 @@ using Npgsql;
 using Relisten.Api.Models;
 using Relisten.Controllers;
 using Relisten.Normalization.Songs;
+using Relisten.Normalization.Venues;
 
 namespace Relisten.Data;
 
@@ -287,7 +288,11 @@ COMMIT;
                     transaction
                 );
 
-                await connection.ExecuteAsync(rebuildSql, new { artist.id }, transaction);
+                await connection.ExecuteAsync(
+                    rebuildSql,
+                    new { artist.id, venueArtists = new[] { artist.id } },
+                    transaction
+                );
                 listingThreshold = await ArtistListing.ApplyAutomaticListing(
                     connection,
                     transaction,
@@ -349,7 +354,9 @@ WHERE
 -- Preserve that display label and identity, using the first known year/month day
 -- only for sorting. Invalid dates stay on their sources until an upstream fix;
 -- they must not prevent the other recordings from rebuilding.
-WITH source_dates AS (
+WITH picked AS ("
+            + ShowVenueSelection.Sql
+            + @"), source_dates AS (
     SELECT source.*,
         CASE
             WHEN UPPER(display_date) LIKE '____-XX-%' THEN LEFT(display_date, 4) || '-01-01'
@@ -381,17 +388,18 @@ INSERT INTO
 		statement_timestamp() as updated_at,
 		MAX(setlist_show.tour_id) as tour_id,
 		MAX(setlist_show.era_id) as era_id,
-		COALESCE(MAX(setlist_show.venue_id), MAX(source.venue_id)) as venue_id,
+		picked.venue_id,
 		MAX(source.duration) as avg_duration,
 		md5(source.artist_id || '::show::' || source.display_date)::uuid
 	FROM
 		dated_sources source
+        LEFT JOIN picked ON picked.artist_id = source.artist_id AND picked.display_date = source.display_date
 		LEFT JOIN setlist_shows setlist_show ON to_char(setlist_show.date, 'YYYY-MM-DD') = source.display_date AND setlist_show.artist_id = @id
 	WHERE
 		(setlist_show.artist_id = @id OR setlist_show.artist_id IS NULL)
 		AND source.catalog_date IS NOT NULL
 	GROUP BY
-		setlist_show.date, source.catalog_date, source.display_date, source.artist_id
+		setlist_show.date, source.catalog_date, source.display_date, source.artist_id, picked.venue_id
 	ORDER BY
 		setlist_show.date
 ON CONFLICT ON CONSTRAINT shows_uuid_key

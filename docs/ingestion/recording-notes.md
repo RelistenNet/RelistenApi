@@ -1,0 +1,71 @@
+# Enrich recordings before matching songs and venues
+
+The importer reads the provider response, fills eligible gaps from this recording’s notes and saves the result through the usual source, venue and playback services. Normalization then identifies songs and venues for artists with matching enabled. An unmatched venue can still appear by its imported name.
+
+## Refresh existing recordings after each switch change
+
+**Keep extraction enabled and mark the recordings due for each pass.** A switch controls what the importer writes. By itself it leaves unchanged archive.org recordings out of discovery.
+
+**Stage once.** Deploy with extraction off and apply migrations 35–37. Before the first Combined refresh, [seed the extraction cache](../../tools/RecordingMetadata/README.md#seed-the-extraction-cache-before-the-first-refresh). Snapshot the listener rows if you need an exact historical restore. For the prepared cache, verify that every importing host resolves `OpenAI__Model` to `gpt-6-luna` before setting `RecordingMetadata__Mode=Combined`. A different model can invalidate nearly every proposal and paid reply. Use `Parser` for a separate parser-only run. Leave all publish switches off to stage unpublished sources. Combined can spend money when a request changes or has no reply.
+
+**Queue a pass.** Set `DATABASE_URL` to the intended PostgreSQL URI. From the repository root, choose one scope. The artist filter limits which recordings become due. Switches also affect ordinary imports outside that scope.
+
+```sh
+# One artist
+psql "${DATABASE_URL:?Set the target catalog URI}" -X -v ON_ERROR_STOP=1 -v artist=gratefolk -f docs/ingestion/queue-recordings.sql
+
+# All archive.org and Phish.in recordings
+psql "${DATABASE_URL:?Set the target catalog URI}" -X -v ON_ERROR_STOP=1 -v artist='*' -f docs/ingestion/queue-recordings.sql
+```
+
+The [SQL](queue-recordings.sql) creates missing rows, including sources without replies. For existing rows it sets only `retry_at`. The next [full refresh](operations.md) (daily at 07:00 UTC) covers historical recordings. Thin refreshes can miss them. Phish.in already checks listed shows on an artist refresh.
+
+**What gets downloaded.** Each selected archive.org recording needs fresh item JSON. A seeded proposal can skip all sheet downloads on the first pass when the recording inputs, sheet names and checksums, extractor versions, song vocabulary and model settings still match. Publication switches can change without invalidating it.
+
+A cache miss, missing checksum or partial download requires reading all eligible sheets. An exact request match can still reuse a paid reply. Older archive.org cache keys that included the database artist ID miss once. To measure reuse on a pilot, enable debug logging for `Relisten.Import.RecordingIngestor` and count distinct artist UUID and identifier pairs with `CacheBasis` equal to `manifest` or `content`. Compare with the recordings processed, including misses. These are lookup hits. Verify successful writes separately and exclude paid reply reuse from the count.
+
+Store-only still imports provider changes and runs normal archive.org deletion checks. A recording that no longer has a VBR MP3 can leave the catalog. To block cleanup on a pilot, request a full artist refresh with `archiveDeletionLimit=0` before scheduled discovery. The override lasts for that refresh only.
+
+## Check each pass before changing settings
+
+A seeded proposal can look successful before the worker sees it. Run the queue SQL first and wait for the full refresh to finish. Compare the queued count with provider outcomes, including skips, failures and removals. In psql set `artist` to the same slug or `*` as above. The last four counts can overlap.
+
+```sql
+\set artist gratefolk
+SELECT count(*) AS present,
+       count(*) FILTER (WHERE result IS NOT NULL AND failure IS NULL
+                        AND retry_at IS NULL AND attempts = 0) AS succeeded,
+       count(*) FILTER (WHERE retry_at <= now()) AS due,
+       count(*) FILTER (WHERE retry_at > now()) AS waiting,
+       count(*) FILTER (WHERE retry_at IS NULL AND failure IS NOT NULL) AS exhausted,
+       count(*) FILTER (WHERE result IS NULL) AS no_proposal
+FROM source_recording_metadata m
+JOIN sources s ON s.uuid = m.source_uuid
+JOIN artists a ON a.id = s.artist_id
+WHERE :'artist' = '*' OR a.slug = :'artist';
+```
+
+Confirm the expected recordings remain present, then compare the listener fields with the selected policy. Investigate rows still due after a full refresh, including items missing from upstream listings. A model failure can leave a parser proposal. Check `failure` and `attempts` even when a proposal exists. Retries become eligible after 15 minutes and then two hours. After three failures automatic retries stop for that fingerprint. Requeueing overrides the wait, so fix the cause first.
+
+**Publish after checking the pass.** Review `source_recording_metadata.result` and its evidence against listener rows and curator rulings. Enable the selected fields on all importing hosts and **run the same SQL again**. Changes take effect as each import commits. Unchanged inputs and extraction settings reuse the proposal. Check `applied` and the resulting sources, tracks and sets after rebuild and matching.
+
+## Choose fields to publish
+
+Each switch defaults to off. Prefix a field below with `RecordingMetadata__Publish`, for example `RecordingMetadata__PublishVenue=true`.
+
+| Field | What changes on reimport |
+| --- | --- |
+| Taper, Transfer, Source, Lineage | Fill blank credits and signal paths with cited values. Credits enables all four unless an individual switch overrides it. |
+| Venue, Location | For archive.org artists with per-source venues, fill blanks and Unknown values. A venue identical to coverage also counts as missing. The importer looks up or creates the ordinary artist venue. |
+| Titles, Sets | For archive.org only, use supported file placements and divisions from the recording. Keep moderator and user song rulings, and protect existing song matches. The printed setlist stays in the proposal. |
+| RecordingType | Expose SBD, AUD, FM, Matrix or unknown. |
+| Soundboard | SBD sets the flag. AUD and FM clear it. A Matrix with a board feed sets it, an audience-only mix clears it and an unspecified mix retains the provider flag. |
+| Equipment, MicPosition, Mix, Issues | Include each detail with its citation in the API’s recording_details. |
+
+Phish.in owns its venues, titles and sets. A show uses a known venue in preference to Unknown. Curator rulings, Phish.in and setlist venues take precedence over a tape majority. Mapped spellings vote together for artists with venue matching. Otherwise each name and location pair gets one vote per tape. Ties favor a location, then the current venue, then the lowest venue ID.
+
+## Withdraw one field
+
+To remove location fills, set `RecordingMetadata__PublishLocation=false` everywhere, leave the other fields as configured and **keep Mode enabled**. Run the same SQL again and check the next full refresh. Turning extraction off prevents archive.org from selecting due rows.
+
+The importer restores current provider values and preserves later manual credit edits and moderated tracks. It leaves unused venues, cached replies and curator rulings intact. The show venue picker runs independently on rebuild.

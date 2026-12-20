@@ -3,19 +3,25 @@ using System.Text.RegularExpressions;
 
 namespace Relisten.Normalization.Titles;
 
-/// Tapers often number tracks across a whole show while Relisten's positions restart per disc,
-/// so a leading number can survive parsing: "10 waiting for the punchline". Whether a number
-/// is part of the name ("46 Days", "18 Wheels of Love") can't be told from one title, but the
-/// artist's own spellings tell it: if what follows the number is itself a known spelling, the
-/// number was a track number.
+/// When the file position differs from a printed number, the artist's
+/// vocabulary can still confirm a show-wide number ("10 Rebubula") or
+/// disc and track ("204 Jack Straw"). A known full title always wins.
 public static partial class TrackNumberFold
 {
     public static string Fold(string key, Func<string, bool> isKnown)
     {
         var match = NumberPrefix().Match(key);
-        return match.Success && isKnown(match.Groups[1].Value) ? match.Groups[1].Value : key;
+        return match.Success && !isKnown(key) && isKnown(match.Groups[1].Value)
+            ? match.Groups[1].Value
+            : key;
     }
 
-    [GeneratedRegex(@"^\d{1,3} (.+)$")]
+    // TitleParser already removes a zero-padded number when the file
+    // position confirms it. Otherwise "007 Theme" could become "Theme".
+    [GeneratedRegex(
+        @"^(?:\d{1,2}|(?!00)\d{3}) (.+)$",
+        RegexOptions.None,
+        NormalizationRegex.MatchTimeoutMs
+    )]
     private static partial Regex NumberPrefix();
 }
