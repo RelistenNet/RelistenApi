@@ -210,6 +210,7 @@ public sealed class TestCatalogSearchProjection
         YearlyPlays(recording).Should().Be(83);
         recording["avg_rating"].Should().Be(8.5f);
         recording["num_reviews"].Should().Be(1);
+        recording["matrix"].Should().Be(true);
         recording["taper_label"].Should().Be("Charlie Miller");
         recording["transferrer_label"].Should().Be("Kevin Tobin");
 
@@ -316,9 +317,9 @@ public sealed class TestCatalogSearchProjection
             ), recording AS (
                 INSERT INTO sources(uuid, artist_id, show_id, upstream_identifier, display_date,
                                     is_soundboard, is_remaster, has_jamcharts, avg_rating, num_reviews,
-                                    taper, transferrer, updated_at)
+                                    taper, transferrer, recording_type, updated_at)
                 SELECT gen_random_uuid(), artist_id, id, @show::text, '2017-07-25', true, false, false,
-                       8.5, 1, 'Charlie Miller', 'Kevin Tobin', now()
+                       8.5, 1, 'Charlie Miller', 'Kevin Tobin', 'Matrix', now()
                 FROM garden_show RETURNING id, artist_id
             ), sets AS (
                 INSERT INTO source_sets(uuid, source_id, index, name, updated_at)

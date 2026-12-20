@@ -43,7 +43,10 @@ namespace Relisten.Api.Models
         public string? recording_details { get; set; }
 
         [
-            JsonProperty("recording_details"),
+            JsonProperty("recording_details", NullValueHandling = NullValueHandling.Ignore),
+            System.Text.Json.Serialization.JsonIgnore(
+                Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+            ),
             System.Text.Json.Serialization.JsonPropertyName("recording_details")
         ]
         public SourceDetails? RecordingDetails => SourceDetails.Read(recording_details);

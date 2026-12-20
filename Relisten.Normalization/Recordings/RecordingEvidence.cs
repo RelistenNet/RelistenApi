@@ -32,8 +32,8 @@ public static partial class RecordingEvidence
         {
             return recording.Kind switch
             {
-                "SBD" => ("SBD", true),
-                "AUD" or "FM" => (recording.Kind, false),
+                "SBD" or "FM" => (recording.Kind, true),
+                "AUD" => ("AUD", false),
                 _ => (null, null),
             };
         }

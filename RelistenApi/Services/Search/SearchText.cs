@@ -75,7 +75,4 @@ internal static partial class SearchText
 
     [GeneratedRegex(@"(?:^|\.)([0-9]{4,9})(?=\.|$)")]
     public static partial Regex ArchiveNumber();
-
-    [GeneratedRegex(@"\bmatrix\b|\.mtx\.", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    public static partial Regex Matrix();
 }

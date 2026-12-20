@@ -59,8 +59,8 @@ Each switch defaults to off. Prefix a field below with `RecordingMetadata__Publi
 | Venue, Location | For archive.org artists with per-source venues, fill blanks and Unknown values. A venue identical to coverage also counts as missing. The importer looks up or creates the ordinary artist venue. |
 | Titles, Sets | For archive.org only, use supported file placements and divisions from the recording. Keep moderator and user song rulings, and protect existing song matches. The printed setlist stays in the proposal. |
 | RecordingType | Expose SBD, AUD, FM, Matrix or unknown. |
-| Soundboard | SBD sets the flag. AUD and FM clear it. A Matrix with a board feed sets it, an audience-only mix clears it and an unspecified mix retains the provider flag. |
-| Equipment, MicPosition, Mix, Issues | Include each detail with its citation in the API’s recording_details. |
+| Soundboard | SBD and FM set the flag. FM keeps its broadcast type. AUD clears the flag. A Matrix with a board feed sets it, an audience-only mix clears it and an unspecified mix retains the provider flag. |
+| Equipment, MicPosition, Mix, Issues | Store each detail with its citation. The API returns plain values and issue descriptions from the notes without list markers. |
 
 Phish.in owns its venues, titles and sets. A show uses a known venue in preference to Unknown. Curator rulings, Phish.in and setlist venues take precedence over a tape majority. Mapped spellings vote together for artists with venue matching. Otherwise each name and location pair gets one vote per tape. Ties favor a location, then the current venue, then the lowest venue ID.
 

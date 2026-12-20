@@ -20,6 +20,40 @@ public sealed partial class TestV4CatalogHttp
     }
 
     [Test]
+    public async Task RecordingDetailsExposeValuesWithoutCitations()
+    {
+        await using var connection = await MigratedTestDatabase.OpenAsync();
+        try
+        {
+            await connection.ExecuteAsync(
+                """
+                UPDATE sources SET recording_details =
+                  '{"mic_position":{"value":"row 5","evidence":{"quote":"row 5"}},
+                    "issues":[{"kind":"defect","description":"- dropout"}]}'::jsonb
+                WHERE id=910004
+                """
+            );
+            var data = await Graph(
+                """
+                query($id: ID!) {
+                  source(id: $id) { recordingDetails { micPosition issues { kind description } } }
+                }
+                """,
+                new { id = CatalogId("source", 24) }
+            );
+            var details = data["source"]!["recordingDetails"]!;
+            details["micPosition"]!.GetValue<string>().Should().Be("row 5");
+            details["issues"]![0]!["description"]!.GetValue<string>().Should().Be("dropout");
+        }
+        finally
+        {
+            await connection.ExecuteAsync(
+                "UPDATE sources SET recording_details=NULL WHERE id=910004"
+            );
+        }
+    }
+
+    [Test]
     public async Task GraphQL_recording_and_parent_traversal_preserve_playback_identity()
     {
         var data = await Graph(

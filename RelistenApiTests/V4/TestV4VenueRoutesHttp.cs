@@ -567,7 +567,7 @@ public sealed partial class TestV4CatalogHttp
             track["show_id"]!.GetValue<string>().Should().Be(show["id"]!.GetValue<string>());
         }
         var document = await GetJson("/api-docs/v4/swagger.json");
-        AssertSchemaFields(document, "SourceResource", source);
+        AssertSchemaFields(document, "SourceResource", source, "recording_details");
     }
 
     [Test]
