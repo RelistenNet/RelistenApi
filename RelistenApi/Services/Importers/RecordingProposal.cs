@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Relisten.Normalization.Recordings;
 
@@ -17,7 +18,10 @@ internal sealed record RecordingProposal(
     Conflict[] Review,
     string? Model,
     bool Complete,
-    bool RetryModel = false
+    bool RetryModel = false,
+    // Receipts compare the decoded input even when the cache uses archive.org checksums.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SheetRevision =
+        null
 )
 {
     public static RecordingProposal From(

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Dapper;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
@@ -457,6 +459,49 @@ public partial class TestIngestionPersistence
         );
 
     [Test]
+    public async Task RecordingNotesReuseVerifiedSheetsUntilTheManifestChanges()
+    {
+        using var settings = EnableNotes("Combined");
+        var metadata = SheetMetadata();
+        var file = metadata["files"]!.Last!;
+        var sheet = Sheet;
+        file["md5"] = Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(sheet)));
+        var downloads = 0;
+        upstream.Respond = uri =>
+        {
+            if (uri.AbsolutePath.StartsWith("/download/"))
+            {
+                Interlocked.Increment(ref downloads);
+                return sheet;
+            }
+
+            return uri.AbsolutePath.StartsWith("/metadata/") ? metadata.ToString() : Listing;
+        };
+
+        RecordingConfig["RecordingMetadata:PublishCredits"] = "false";
+        await Import();
+        (await RecordingNotesRow()).Transfer.Should().BeNullOrEmpty();
+
+        RecordingConfig["RecordingMetadata:PublishCredits"] = "true";
+        await QueueRecordings();
+        await Import();
+        (await RecordingNotesRow()).Transfer.Should().Be("Bob Jones");
+        downloads.Should().Be(1);
+        recordingModel.Calls.Should().Be(1);
+
+        sheet = Sheet.Replace("Bob Jones", "Jim Smith");
+        file["md5"] = Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(sheet)));
+        await Import(item: RecordingId);
+        (await RecordingNotesRow()).Transfer.Should().Be("Jim Smith");
+
+        file["md5"] = null;
+        await Import(item: RecordingId);
+        sheet = Sheet;
+        await Import(item: RecordingId);
+        (await RecordingNotesRow()).Transfer.Should().Be("Bob Jones");
+    }
+
+    [Test]
     public async Task RecordingNotesOnArchiveFillFilesAndSetsButKeepTagCredits()
     {
         var metadata = SheetMetadata();
@@ -498,12 +543,17 @@ public partial class TestIngestionPersistence
     {
         using var settings = EnableNotes("Combined");
         var data = SheetMetadata();
+        data["files"]!.Last!["md5"] = Convert.ToHexString(
+            MD5.HashData(Encoding.UTF8.GetBytes(Sheet))
+        );
         upstream.Respond = uri =>
             uri.AbsolutePath.StartsWith("/metadata/") ? data.ToString()
             : uri.AbsolutePath.StartsWith("/download/") ? Sheet
             : Listing;
         await Import(item: RecordingId);
         recordingModel.Unavailable = true;
+        await Import(item: RecordingId);
+        recordingModel.Unavailable = false;
         await Import(item: RecordingId);
         (await RecordingTracks()).Last().Should().Be(("Morning Dew", 1));
         (
@@ -517,6 +567,7 @@ public partial class TestIngestionPersistence
             .Should()
             .Be(1);
 
+        recordingModel.Unavailable = true;
         data["metadata"]!["description"] = "Different recording";
         await Import(item: RecordingId);
         (await RecordingTracks()).Last().Should().Be(("t04.mp3", 0));

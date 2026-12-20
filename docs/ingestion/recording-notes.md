@@ -19,7 +19,11 @@ psql "${DATABASE_URL:?Set the target catalog URI}" -X -v ON_ERROR_STOP=1 -v arti
 psql "${DATABASE_URL:?Set the target catalog URI}" -X -v ON_ERROR_STOP=1 -v artist='*' -f docs/ingestion/queue-recordings.sql
 ```
 
-The [SQL](queue-recordings.sql) creates missing rows, including sources without replies. For existing rows it sets only `retry_at`. The next [full refresh](operations.md) (daily at 07:00 UTC) covers historical recordings. Thin refreshes can miss them. archive.org fetches metadata and eligible text files even on a cache hit. Phish.in already checks listed shows on an artist refresh.
+The [SQL](queue-recordings.sql) creates missing rows, including sources without replies. For existing rows it sets only `retry_at`. The next [full refresh](operations.md) (daily at 07:00 UTC) covers historical recordings. Thin refreshes can miss them. Phish.in already checks listed shows on an artist refresh.
+
+**What gets downloaded.** Each selected archive.org recording needs fresh item JSON. On the first pass the importer reads the eligible sheets even with a paid reply. The parser needs their text. On later passes a complete, verified proposal skips all sheet downloads when the recording inputs, sheet names and checksums, extractor versions, song vocabulary and model settings still match. Publication switches can change without invalidating it.
+
+If any checksum is missing or changes, the importer reads all eligible sheets again. It also does this after a partial download or for proposals saved before checksum verification was recorded. A matching paid request still reuses its reply.
 
 Store-only still imports provider changes and runs normal archive.org deletion checks. A recording that no longer has a VBR MP3 can leave the catalog. To block cleanup on a pilot, request a full artist refresh with `archiveDeletionLimit=0` before scheduled discovery. The override lasts for that refresh only.
 

@@ -38,7 +38,19 @@ internal sealed record RecordingCache(
     string? Reply,
     bool Waiting,
     bool Failed
-);
+)
+{
+    public RecordingProposal? Lookup(string fingerprint)
+    {
+        if (Result == null || Fingerprint != fingerprint)
+        {
+            return null;
+        }
+
+        var saved = JsonSerializer.Deserialize<RecordingProposal>(Result);
+        return Waiting || !Failed && saved is { Complete: true, RetryModel: false } ? saved : null;
+    }
+}
 
 /// Fetch, decode and interpret before taking the provider's write locks.
 public sealed class RecordingIngestor(
@@ -69,7 +81,7 @@ public sealed class RecordingIngestor(
                     date,
                     RecordingTextFilter.Filter(notes ?? "") ?? ""
                 );
-                return Task.FromResult(new Material(input, null, true));
+                return Task.FromResult(new Material(input, null));
             },
             token
         );
@@ -86,20 +98,19 @@ public sealed class RecordingIngestor(
             async ct =>
             {
                 var item = new ArchiveRecording(id, json);
-                var attachments = await ReadSheetsAsync(item, id, ct);
                 var vocabulary = await db.WithWriteConnection(c =>
                     SongVocabulary.LoadAsync((NpgsqlConnection)c, null, artist.uuid)
                 );
-                return new Material(
-                    item.Read(attachments),
-                    vocabulary,
-                    attachments.Count == item.Attachments.Count
-                );
+                return new Material(item.Read(new Dictionary<string, string>()), vocabulary, item);
             },
             token
         );
 
-    private sealed record Material(RecordingInput Input, SongVocabulary? Vocabulary, bool Complete);
+    private sealed record Material(
+        RecordingInput Input,
+        SongVocabulary? Vocabulary,
+        ArchiveRecording? Archive = null
+    );
 
     private async Task<Dictionary<string, string>> ReadSheetsAsync(
         ArchiveRecording item,
@@ -187,6 +198,24 @@ public sealed class RecordingIngestor(
     internal static string Stamp<T>(T value) =>
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value)));
 
+    private static string Fingerprint(
+        string revision,
+        string? stamp,
+        string? model,
+        bool complete
+    ) =>
+        Stamp(
+            new
+            {
+                extractor = RecordingExtractor.Version,
+                titles = TitleParser.Version,
+                revision,
+                stamp,
+                model,
+                Complete = complete,
+            }
+        );
+
     private async Task<PreparedRecording> ExtractAsync(
         Artist artist,
         Material material,
@@ -195,42 +224,96 @@ public sealed class RecordingIngestor(
     )
     {
         var input = material.Input;
-        var combined =
-            config["RecordingMetadata:Mode"] == "Combined"
-            && input.Documents.Any(d => !string.IsNullOrWhiteSpace(d.Text));
-        var model = combined ? provider.ModelId : null;
         var stamp = material.Vocabulary == null ? null : Stamp(material.Vocabulary);
-        var revision = Stamp(input);
-        var fingerprint = Stamp(
-            new
+        var combined = config["RecordingMetadata:Mode"] == "Combined";
+        string? manifest = null;
+        var complete = true;
+        if (material.Archive is { Attachments.Count: > 0 } item)
+        {
+            // Decode verifies every digest. A filename and size alone cannot
+            // detect a same-length edit. Bump the extractor version on decoder changes.
+            if (item.Attachments.All(file => !string.IsNullOrWhiteSpace(file.Md5)))
             {
-                extractor = RecordingExtractor.Version,
-                titles = TitleParser.Version,
-                revision,
-                stamp,
-                model,
-                material.Complete,
+                var key = Stamp(new { input, item.Attachments });
+                manifest = Fingerprint(key, stamp, combined ? provider.ModelId : null, true);
+                if (cache?.Lookup(manifest) is { SheetRevision: not null } saved)
+                {
+                    return new(
+                        manifest,
+                        saved,
+                        saved.SheetRevision,
+                        artist.uuid,
+                        stamp,
+                        Waiting: cache.Waiting
+                    );
+                }
             }
-        );
+
+            var sheets = await ReadSheetsAsync(item, input.Identifier, token);
+            input = item.Read(sheets);
+            complete = sheets.Count == item.Attachments.Count;
+        }
+
+        // Failures retain the content fingerprint so an upgrade or rollback
+        // cannot reset retry limits. A verified success can skip the next download.
+        var model =
+            combined && input.Documents.Any(d => !string.IsNullOrWhiteSpace(d.Text))
+                ? provider.ModelId
+                : null;
+        var revision = Stamp(input);
+        var fingerprint = Fingerprint(revision, stamp, model, complete);
         var prepared = new PreparedRecording(
             fingerprint,
             null,
-            material.Complete ? revision : null,
+            complete ? revision : null,
             artist.uuid,
             stamp
         );
-        if (cache?.Fingerprint == fingerprint && cache.Result != null)
+        if (cache?.Lookup(fingerprint) is { } cached)
         {
-            var saved = JsonSerializer.Deserialize<RecordingProposal>(cache.Result)!;
-            if (cache.Waiting || !cache.Failed && saved is { Complete: true, RetryModel: false })
-            {
-                logger.LogDebug("Recording proposal cache hit for {Id}", input.Identifier);
-                return prepared with { Proposal = saved, Waiting = cache.Waiting };
-            }
+            prepared = prepared with { Proposal = cached, Waiting = cache.Waiting };
         }
-        var titles = material.Vocabulary?.Index() ?? RecordingTitles.TextOnly;
-        string? failure = material.Complete ? null : "IncompleteSheets";
-        if (model != null && material.Complete)
+        else
+        {
+            prepared = await ReadProposalAsync(
+                prepared,
+                input,
+                material.Vocabulary,
+                model,
+                complete,
+                cache,
+                token
+            );
+        }
+
+        if (
+            manifest != null
+            && prepared is { Waiting: false, Failure: null, Proposal: { Complete: true } proposal }
+        )
+        {
+            return prepared with
+            {
+                Fingerprint = manifest,
+                Proposal = proposal with { SheetRevision = revision },
+            };
+        }
+
+        return prepared;
+    }
+
+    private async Task<PreparedRecording> ReadProposalAsync(
+        PreparedRecording prepared,
+        RecordingInput input,
+        SongVocabulary? vocabulary,
+        string? model,
+        bool complete,
+        RecordingCache? cache,
+        CancellationToken token
+    )
+    {
+        var titles = vocabulary?.Index() ?? RecordingTitles.TextOnly;
+        string? failure = complete ? null : "IncompleteSheets";
+        if (model != null && complete)
         {
             try
             {
@@ -251,9 +334,9 @@ public sealed class RecordingIngestor(
         var parser = RecordingExtractor.Parse(input, titles);
         return prepared with
         {
-            Proposal = RecordingProposal.From(parser, null, material.Complete, input, titles) with
+            Proposal = RecordingProposal.From(parser, null, complete, input, titles) with
             {
-                RetryModel = combined && material.Complete,
+                RetryModel = model != null && complete,
             },
             Failure = failure,
         };
