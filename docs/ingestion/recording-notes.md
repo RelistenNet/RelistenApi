@@ -1,78 +1,51 @@
-# Stage recording metadata without publishing
+# Enrich recordings before matching songs and venues
 
-Apply migrations 35–37 before enabling extraction. Set `RecordingMetadata__Mode=Parser` on the importing host and leave all publishing switches off. The default mode is off. Each selected recording gets a proposal in `source_recording_metadata.result`. To check what listeners actually get, read `sources`, `source_tracks` and `source_sets`. A proposal can contain changes that never publish.
+The importer reads the provider response, fills eligible gaps from this recording’s notes and saves the result through the usual source, venue and playback services. Normalization then identifies songs and venues for artists with matching enabled. An unmatched venue can still appear by its imported name.
 
-Temporal and the legacy importer share these rules. Ordinary archive.org discovery still selects changed items and due retries. Enabling a switch does not scan historical recordings. Target the recordings you want to revisit. Phish.in checks the notes when processing each listed show.
+## Stage the first import
 
-## Reuse paid replies
+Apply migrations 35–37 before enabling extraction. On the importing host, set `RecordingMetadata__Mode=Parser` or `Combined` and leave publication off. **Use store-only mode on unpublished sources.** On a previously enriched source, reimport with a field off restores the provider value for that field.
 
-Set `DATABASE_URL` to the intended catalog. Run each command with its own reply directory and manifests, oldest first.
+Temporal and Hangfire use the same policy. archive.org discovery selects changed items and due retries. A switch change alone does not select historical items. Phish.in checks the notes of listed shows. Inspect `source_recording_metadata.result` for proposals and evidence. Compare `sources`, `source_tracks` and `source_sets` to see what listeners get.
 
-```sh
-dotnet run --project tools/RecordingMetadata -- import-replies archive.org "$ARCHIVE_CACHE" "$ARCHIVE_MANIFEST"
-dotnet run --project tools/RecordingMetadata -- import-replies phish.in "$PHISH_CACHE" "$PHISH_MANIFEST"
-```
+Combined mode can spend money. To reuse paid replies, first follow the [cache import instructions](../../tools/RecordingMetadata/README.md). A matching proposal skips extraction. Changes to the input, completeness, extractor, title parser, vocabulary or model invalidate it. A saved reply can still serve an identical model request.
 
-The loader resolves each provider and identifier in the target catalog. It leaves existing replies and listener fields alone. Keep the original cache and manifests private for reuse on another catalog.
+## Choose fields to publish
 
-`RecordingMetadata__Mode=Combined` checks the saved proposal first. The fingerprint covers the input, completeness, extractor and title parser versions, vocabulary and model. If the proposal is stale, ingestion can still reuse a reply for the exact model request. A miss can spend money when the host has a model key. Leave the key unset for a local cache-only check. A model failure falls back to the parser.
+Each switch defaults to off. Prefix a field below with `RecordingMetadata__Publish`, for example `RecordingMetadata__PublishVenue=true`.
 
-## Choose listener changes independently
+| Field | What changes on reimport |
+| --- | --- |
+| Taper, Transfer, Source, Lineage | Fill blank credits and signal paths with cited values. Credits enables all four unless an individual switch overrides it. |
+| Venue, Location | For archive.org artists with per-source venues, fill blanks and Unknown values. A venue identical to coverage also counts as missing. The importer looks up or creates the ordinary artist venue. |
+| Titles, Sets | For archive.org only, use supported file placements and divisions from the recording. Keep moderator and user song rulings, and protect existing song matches. The printed setlist stays in the proposal. |
+| RecordingType | Expose SBD, AUD, FM, Matrix or unknown. |
+| Soundboard | SBD sets the flag. AUD and FM clear it. A Matrix with a board feed sets it, an audience-only mix clears it and an unspecified mix retains the provider flag. |
+| Equipment, MicPosition, Mix, Issues | Include each detail with its citation in the API’s recording_details. |
 
-Each switch defaults to off. Prefix the field below with `RecordingMetadata__Publish` to enable it, for example `RecordingMetadata__PublishTitles=true`.
+Phish.in owns its venues, titles and sets. A show uses a known venue in preference to Unknown. Curator rulings, Phish.in and setlist venues take precedence over a tape majority. Mapped spellings vote together for artists with venue matching. Otherwise each name and location pair gets one vote per tape. Ties favor a location, then the current venue, then the lowest venue ID.
 
-| Field | Publication rule |
-|---|---|
-| `Taper`, `Transfer`, `Source`, `Lineage` | Fill blank credits and signal paths with cited readings. `PublishCredits` supplies the default for all four. An individual setting wins. |
-| `Titles` | On archive.org, fill placeholders, clean filenames and expand supported medleys. Keep a song already named unless the sheet places it elsewhere and file codes or durations support the correction. Run the song matcher before publication. Protect the order and multiplicity of existing song links. |
-| `Sets` | On archive.org, jump to headings linked to files by duration, file code, numbering, title or a model placement. The source notes decide. Another recording can disagree. |
-| `Venue`, `Location` | Resolve a missing name or location to an existing venue for this artist. Require a unique identity in a recognized locality. Preserve known values. When both fields are missing, both switches must be on because the source has one venue reference. |
-| `RecordingType` | Set an unknown type to a cited SBD, AUD, Matrix or FM reading. |
-| `Soundboard` | Correct the flag in either direction. SBD and Matrix count because a board feed contributes to the recording. AUD and FM do not. An unknown type leaves the flag alone. |
-| `Equipment`, `MicPosition`, `Mix`, `Issues` | Publish each supported detail with its source, line and excerpt. |
+## Recover or roll back
 
-Phish.in owns its titles and sets. A human song ruling holds back new playback edits for the recording. The printed setlist stays in the proposal. See the [set audit](../design/2026-12-18-recording-notes.md#step-5-does-the-jump-follow-this-recordings-notes).
+A failed model request falls back to the parser. When a sheet download fails, a prior complete reading can still serve the same provider input. Check `failure`, `attempts` and `retry_at` for the retry state. Discovery retries after 15 minutes and two hours, then stops for that fingerprint. A storage failure rolls back the optional write and lets the provider import continue.
 
-The source API exposes `recording_type` and `recording_details`. Each of `equipment`, `mic_position` and `mix` contains a value and evidence. Each entry in `issues` contains a kind, description and evidence. A line number of zero identifies structured metadata. The existing soundboard filter still uses `is_soundboard`. Microphones near the soundboard are audience audio. An all-audience blend remains AUD. A short audience patch on a board tape leaves it SBD.
-
-## Freeze or roll back
-
-Turning off publication or extraction keeps published changes on unchanged recordings. Changed audio or notes can invalidate them. Isolate the importing host from unrelated work before rolling anything back. Set `RecordingMetadata__RollbackEquipment=true` to withdraw equipment, for example. Use the same pattern for any field above. Rolling back either half of a jointly filled venue reference restores the original reference. `RecordingMetadata__Rollback=true` withdraws all owned changes. Rollback wins for **every recording the host processes**. Reimport only the affected items, check their rows and unset the rollback flags. Retain the paid replies.
-
-A cited venue alias can confirm the artist’s existing show venue when the alias resolves to exactly one canonical venue in the same town. The source then displays the show’s name, which can differ from the name at the time of the recording. When only the location is missing, a cited town can resolve rows with the same literal venue name and different spellings of that town, provided none has a conflicting canonical identity. Neither rule creates a venue or borrows another artist’s row.
-
-A source venue can change which venue the show displays. Rebuilding groups by artist and date. It chooses the setlist venue first, then the highest source venue ID. Compare those choices before publishing. After a direct backfill, refresh the affected shows and run venue matching for their artists and song matching for the artists with song lists. A direct write skips the normal workflow steps.
-
-## Diagnose a missing enhancement
+Before rollback, save the target identifiers from the publication receipts.
 
 ```sql
-SELECT s.upstream_identifier, m.failure, m.attempts, m.retry_at,
-       m.result IS NOT NULL AS has_proposal, m.applied
-FROM sources s LEFT JOIN source_recording_metadata m ON m.source_uuid = s.uuid
-WHERE s.uuid = :source_uuid;
+SELECT s.artist_id, s.upstream_identifier, m.applied
+FROM source_recording_metadata m JOIN sources s ON s.uuid = m.source_uuid
+WHERE m.applied IS NOT NULL;
 ```
 
-`applied` records ownership and the native credit baseline. A nonempty receipt alone does not imply a listener change. Incomplete sheets withhold new edits. The first failure schedules another attempt after 15 minutes, the second after two hours. After the third failure, the same failed model request remains on hold. A changed fingerprint can start a new series. For a corrected key with unchanged input, reset the affected row’s attempts to zero and retry time to now before reimporting.
+Snapshot the listener rows first if you need an exact historical restore. To keep venue fills and remove locations, leave extraction and `RecordingMetadata__PublishVenue=true` enabled and set `RecordingMetadata__PublishLocation=false`. Turn off extraction to restore all provider fields.
 
-A missing table or rejected metadata write leaves the provider import running. Check worker warnings because a failed write cannot record its own retry. Repair storage and reselect the item. A transaction that never commits can lose a newly purchased reply.
+Target an archive.org item by artist slug and upstream identifier. The Phish.in job processes the artist, so check **all** publication settings on that host before starting it.
 
-## What the notes could tell us
+```sh
+dotnet run --project RelistenIngestionWorker -- --import=ARTIST_SLUG --item=UPSTREAM_IDENTIFIER
+dotnet run --project RelistenIngestionWorker -- --import=phish --provider=phish.in
+```
 
-Readers saw the notes before seeing the proposals. Each provider contributed 100 recordings and four fields per recording. Phish.in had 400 gaps. On archive.org, 315 fields already had structured tags, leaving 85 gaps. A useful answer could be partial. A reader could verify what the notes said, but could not independently verify the taper's account.
+Check listener rows and run the usual rebuild and matching steps if the job skipped them.
 
-| Provider and field | Gaps before extraction | Useful proposals | Misleading or uncertain | Still blank, answer in notes | Still blank, no clear answer |
-|---|---:|---:|---:|---:|---:|
-| Phish.in taper | 100 | 51 | 2 | 7 | 40 |
-| Phish.in transfer credit | 100 | 45 | 1 | 9 | 45 |
-| Phish.in audio source | 100 | 89 | 2 | 8 | 1 |
-| Phish.in lineage | 100 | 85 | 4 | 9 | 2 |
-| archive.org taper | 16 | 3 | 1 | 1 | 11 |
-| archive.org transfer credit | 29 | 2 | 0 | 1 | 26 |
-| archive.org audio source | 16 | 8 | 0 | 4 | 4 |
-| archive.org lineage | 24 | 7 | 1 | 7 | 9 |
-
-The next place to improve is signal paths. Readers found evidence in 17 of 20 remaining Phish.in source and lineage gaps and 11 of 24 on archive.org. For credits those counts were 16 of 101 and 2 of 39.
-
-Of 301 initial proposals from the parser and Luna together, readers marked eight misleading and three uncertain. On Phish.in recording 448, a credit after the patch instructions identified the taper of the repair. On [this archive.org recording](https://archive.org/details/phish1998-11-25.cm300cp4), the credit included “Official Taper Section.”
-
-Replaying the same examples through the revised field checks retained 261 useful Phish.in values and 21 archive.org values, including the cleaned credit. The checks withheld the other seven misleading values, all three uncertain ones and nine useful ones. These examples guided the fixes. Use a new sample to estimate accuracy.
+Reimport uses the current upstream response. It can pick up newer provider data. It preserves later manual edits to published credits and moderated tracks. It does not delete unused venue rows, cached replies or curator rulings.
