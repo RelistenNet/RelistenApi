@@ -1,9 +1,13 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using FluentAssertions;
 using NUnit.Framework;
 using Relisten.Import;
+using Relisten.Normalization;
 using Relisten.Normalization.Recordings;
+using Relisten.Normalization.Songs;
+using Relisten.Normalization.Titles;
 using File = Relisten.Vendor.ArchiveOrg.Metadata.File;
 
 namespace RelistenApiTests.Importers.ArchiveOrg;
@@ -11,6 +15,26 @@ namespace RelistenApiTests.Importers.ArchiveOrg;
 [TestFixture]
 internal class TestRecordingProposal
 {
+    [TestCase("Rise > Rise", true)]
+    [TestCase("Drums with Oteil", true)]
+    [TestCase("Rise > Drums", false)]
+    public void ProtectExistingSongLinksWhenPublishing(string title, bool blocked)
+    {
+        var rise = SongId.New();
+        var vocabulary = new SongVocabulary(
+            1,
+            "Artist",
+            "artist",
+            [new(rise, "Rise", null), new(SongId.New(), "Drums", null)],
+            new Dictionary<string, SongId>()
+        );
+        var track = new CatalogueTrack(Guid.NewGuid(), null, TitleParser.Parse(title, 1))
+        {
+            Existing = [new("rise", rise, true, 0.95f, TrackBasis.SongName)],
+        };
+        PublishedSongs.UnsafeChanges(vocabulary, [track]).Contains(track.Uuid).Should().Be(blocked);
+    }
+
     [TestCase(StartBasis.LocatedHeading, StartBasis.ModelHeading, 2)]
     [TestCase(StartBasis.LocatedHeading, StartBasis.LocatedHeading, null)]
     [TestCase(StartBasis.Summary, StartBasis.Summary, null)]

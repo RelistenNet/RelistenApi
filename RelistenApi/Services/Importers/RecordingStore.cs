@@ -66,7 +66,18 @@ internal static class RecordingStore
                     stored == null ? null : JsonSerializer.Deserialize<PublishedRecording>(stored);
                 var input = new PublicationInput(source, previous, playback, prior, tags);
                 fallback = input.Retained;
-                if (prepared != null && !await VocabularyMatches(c, prepared))
+                var vocabulary =
+                    prepared?.VocabularyStamp == null
+                        ? null
+                        : await SongVocabulary.LoadAsync(
+                            (NpgsqlConnection)c,
+                            null,
+                            prepared.ArtistUuid
+                        );
+                if (
+                    vocabulary != null
+                    && RecordingIngestor.Stamp(vocabulary) != prepared!.VocabularyStamp
+                )
                 {
                     prepared = prepared with
                     {
@@ -78,6 +89,17 @@ internal static class RecordingStore
                 }
                 var curated = playback != null && await CuratedAsync(c, source.id);
                 var next = input.Resolve(policy, prepared, curated);
+                if (policy.Titles && !curated && vocabulary != null && next.Edits.Titles.Length > 0)
+                {
+                    next = await PublishedSongs.ProtectAsync(
+                        (NpgsqlConnection)c,
+                        source.id,
+                        prepared!.ArtistUuid,
+                        vocabulary,
+                        next,
+                        input.Retained
+                    );
+                }
                 await SaveReceiptAsync(c, source.uuid, prepared, stored, next.Receipt);
                 var changed = await WriteCreditsAsync(c, source, next.Fields);
                 await c.ExecuteAsync("RELEASE SAVEPOINT recording_metadata");
@@ -123,20 +145,6 @@ internal static class RecordingStore
                 moderator = AuthorTypes.Moderator,
             }
         );
-
-    private static async Task<bool> VocabularyMatches(IDbConnection c, PreparedRecording prepared)
-    {
-        if (prepared.VocabularyStamp == null)
-        {
-            return true;
-        }
-        var vocabulary = await SongVocabulary.LoadAsync(
-            (NpgsqlConnection)c,
-            null,
-            prepared.ArtistUuid
-        );
-        return RecordingIngestor.Stamp(vocabulary) == prepared.VocabularyStamp;
-    }
 
     private static async Task<bool> WriteCreditsAsync(
         IDbConnection c,

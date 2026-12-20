@@ -132,54 +132,13 @@ public sealed class CatalogueState
             return result;
         }
 
-        // The parts already written: rulings survive a re-match, people's rows lock a track.
-        var existing = (
-            await connection.QueryAsync<(
-                Guid Track,
-                string? Text,
-                SongId? Song,
-                bool Resolved,
-                float? Confidence,
-                string Basis,
-                string AuthorType,
-                bool SegueAfter
-            )>(
-                """
-                -- A part naming a merged song names its survivor (readers follow merged_into).
-                WITH RECURSIVE survivor AS (
-                    SELECT id AS song, id, merged_into, 0 AS depth FROM norm.songs WHERE artist_uuid = @artistUuid
-                    UNION ALL
-                    SELECT s.song, m.id, m.merged_into, s.depth + 1
-                    FROM survivor s JOIN norm.songs m ON m.id = s.merged_into
-                    WHERE s.depth < 20
-                )
-                SELECT ts.track_uuid, ts.text, coalesce(v.id, ts.song_id), ts.resolved, ts.confidence, ts.basis,
-                       ts.author_type, ts.segue_after
-                FROM norm.track_songs ts JOIN source_tracks t ON t.uuid = ts.track_uuid
-                LEFT JOIN survivor v ON v.song = ts.song_id AND v.merged_into IS NULL
-                WHERE CASE WHEN @allTracks THEN t.artist_id = @Id ELSE ts.track_uuid = ANY(@open) END
-                ORDER BY ts.track_uuid, ts.part
-                """,
-                new
-                {
-                    Id = artist.ArtistId,
-                    artistUuid,
-                    allTracks,
-                    open = allTracks ? [] : tracks.Select(t => t.Uuid).ToArray(),
-                },
-                tx
-            )
-        ).ToLookup(
-            r => r.Track,
-            r => new ExistingPart(
-                r.Text,
-                r.Song,
-                r.Resolved,
-                r.Confidence,
-                r.Basis,
-                r.AuthorType,
-                r.SegueAfter
-            )
+        var existing = await ExistingAsync(
+            connection,
+            tx,
+            artistUuid,
+            artist.ArtistId,
+            allTracks ? [] : tracks.Select(t => t.Uuid).ToArray(),
+            allTracks
         );
 
         var setlist = await connection.QueryAsync<(Guid Uuid, string Name, int Plays)>(
@@ -236,5 +195,65 @@ public sealed class CatalogueState
             ExactOnlyAliases = artist.ExactOnlyAliases ?? [],
             Aliases = artist.Aliases,
         };
+    }
+
+    public static async Task<ILookup<Guid, ExistingPart>> ExistingAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? tx,
+        Guid artistUuid,
+        int artistId,
+        Guid[] trackIds,
+        bool allTracks = false
+    )
+    {
+        // The parts already written: rulings survive a re-match, people's rows lock a track.
+        return (
+            await connection.QueryAsync<(
+                Guid Track,
+                string? Text,
+                SongId? Song,
+                bool Resolved,
+                float? Confidence,
+                string Basis,
+                string AuthorType,
+                bool SegueAfter
+            )>(
+                """
+                -- A part naming a merged song names its survivor (readers follow merged_into).
+                WITH RECURSIVE survivor AS (
+                    SELECT id AS song, id, merged_into, 0 AS depth FROM norm.songs WHERE artist_uuid = @artistUuid
+                    UNION ALL
+                    SELECT s.song, m.id, m.merged_into, s.depth + 1
+                    FROM survivor s JOIN norm.songs m ON m.id = s.merged_into
+                    WHERE s.depth < 20
+                )
+                SELECT ts.track_uuid, ts.text, coalesce(v.id, ts.song_id), ts.resolved, ts.confidence, ts.basis,
+                       ts.author_type, ts.segue_after
+                FROM norm.track_songs ts JOIN source_tracks t ON t.uuid = ts.track_uuid
+                LEFT JOIN survivor v ON v.song = ts.song_id AND v.merged_into IS NULL
+                WHERE CASE WHEN @allTracks THEN t.artist_id = @Id ELSE ts.track_uuid = ANY(@open) END
+                ORDER BY ts.track_uuid, ts.part
+                """,
+                new
+                {
+                    Id = artistId,
+                    artistUuid,
+                    allTracks,
+                    open = trackIds,
+                },
+                tx
+            )
+        ).ToLookup(
+            r => r.Track,
+            r => new ExistingPart(
+                r.Text,
+                r.Song,
+                r.Resolved,
+                r.Confidence,
+                r.Basis,
+                r.AuthorType,
+                r.SegueAfter
+            )
+        );
     }
 }
