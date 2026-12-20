@@ -17,6 +17,11 @@ internal static class Program
             e.Cancel = true;
             stop.Cancel();
         };
+        if (args is ["import-cache", var path])
+        {
+            await ImportCache.RunAsync(path, stop.Token);
+            return 0;
+        }
         if (args is ["import-replies", var provider, var directory, .. var manifests])
         {
             await ImportReplies.RunAsync(provider, directory, manifests, stop.Token);
@@ -25,7 +30,7 @@ internal static class Program
         if (args is not ["extract", var identifier, .. var flags])
         {
             Console.Error.WriteLine(
-                "Expected import-replies PROVIDER CACHE MANIFEST... or extract IDENTIFIER [--method parser|combined] [--include-input]"
+                "Expected import-cache FILE.gz, import-replies PROVIDER CACHE MANIFEST... or extract IDENTIFIER [--method parser|combined] [--include-input]"
             );
             return 2;
         }

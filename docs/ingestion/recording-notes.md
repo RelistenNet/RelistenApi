@@ -6,8 +6,7 @@ The importer reads the provider response, fills eligible gaps from this recordin
 
 **Keep extraction enabled and mark the recordings due for each pass.** A switch controls what the importer writes. By itself it leaves unchanged archive.org recordings out of discovery.
 
-**Stage once.** Deploy with extraction off and apply migrations 35–37. For Combined mode, [load any paid replies](../../tools/RecordingMetadata/README.md) first. Snapshot the listener rows if you need an exact historical restore. On every importing host set `RecordingMetadata__Mode=Combined` or `Parser`. Leave all publish switches off to stage unpublished sources. Combined can spend money when a request changes or has no reply.
-
+**Stage once.** Deploy with extraction off and apply migrations 35–37. Before the first Combined refresh, [seed the extraction cache](../../tools/RecordingMetadata/README.md#seed-the-extraction-cache-before-the-first-refresh). Snapshot the listener rows if you need an exact historical restore. For the prepared cache, verify that every importing host resolves `OpenAI__Model` to `gpt-6-luna` before setting `RecordingMetadata__Mode=Combined`. A different model can invalidate nearly every proposal and paid reply. Use `Parser` for a separate parser-only run. Leave all publish switches off to stage unpublished sources. Combined can spend money when a request changes or has no reply.
 
 **Queue a pass.** Set `DATABASE_URL` to the intended PostgreSQL URI. From the repository root, choose one scope. The artist filter limits which recordings become due. Switches also affect ordinary imports outside that scope.
 
@@ -21,15 +20,15 @@ psql "${DATABASE_URL:?Set the target catalog URI}" -X -v ON_ERROR_STOP=1 -v arti
 
 The [SQL](queue-recordings.sql) creates missing rows, including sources without replies. For existing rows it sets only `retry_at`. The next [full refresh](operations.md) (daily at 07:00 UTC) covers historical recordings. Thin refreshes can miss them. Phish.in already checks listed shows on an artist refresh.
 
-**What gets downloaded.** Each selected archive.org recording needs fresh item JSON. On the first pass the importer reads the eligible sheets even with a paid reply. The parser needs their text. On later passes a complete, verified proposal skips all sheet downloads when the recording inputs, sheet names and checksums, extractor versions, song vocabulary and model settings still match. Publication switches can change without invalidating it.
+**What gets downloaded.** Each selected archive.org recording needs fresh item JSON. A seeded proposal can skip all sheet downloads on the first pass when the recording inputs, sheet names and checksums, extractor versions, song vocabulary and model settings still match. Publication switches can change without invalidating it.
 
-If any checksum is missing or changes, the importer reads all eligible sheets again. It also does this after a partial download or for proposals saved before checksum verification was recorded. A matching paid request still reuses its reply.
+A cache miss, missing checksum or partial download requires reading all eligible sheets. An exact request match can still reuse a paid reply. Older archive.org cache keys that included the database artist ID miss once. To measure reuse on a pilot, enable debug logging for `Relisten.Import.RecordingIngestor` and count distinct artist UUID and identifier pairs with `CacheBasis` equal to `manifest` or `content`. Compare with the recordings processed, including misses. These are lookup hits. Verify successful writes separately and exclude paid reply reuse from the count.
 
 Store-only still imports provider changes and runs normal archive.org deletion checks. A recording that no longer has a VBR MP3 can leave the catalog. To block cleanup on a pilot, request a full artist refresh with `archiveDeletionLimit=0` before scheduled discovery. The override lasts for that refresh only.
 
 ## Check each pass before changing settings
 
-Wait for the full refresh to finish. Compare the queued count with provider outcomes, including skips, failures and removals. In psql set `artist` to the same slug or `*` as above. The last four counts can overlap.
+A seeded proposal can look successful before the worker sees it. Run the queue SQL first and wait for the full refresh to finish. Compare the queued count with provider outcomes, including skips, failures and removals. In psql set `artist` to the same slug or `*` as above. The last four counts can overlap.
 
 ```sql
 \set artist gratefolk
