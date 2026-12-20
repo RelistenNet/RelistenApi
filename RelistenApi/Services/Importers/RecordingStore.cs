@@ -100,12 +100,32 @@ internal static class RecordingStore
                         input.Retained
                     );
                 }
-                await SaveReceiptAsync(c, source.uuid, prepared, stored, next.Receipt);
+                var venue = await RecordingVenue.ApplyAsync(
+                    c,
+                    source,
+                    previous,
+                    policy,
+                    prior?.Place,
+                    prepared?.Proposal
+                );
+                var receipt = next.Receipt;
+                if (venue.Fill != null)
+                {
+                    receipt ??= new PublishedRecording(
+                        prepared?.Revision ?? prior!.Revision,
+                        null,
+                        new(),
+                        [],
+                        []
+                    );
+                    receipt = receipt with { Place = venue.Fill };
+                }
+                await SaveReceiptAsync(c, source.uuid, prepared, stored, receipt);
                 var changed = await WriteCreditsAsync(c, source, next.Fields);
                 await c.ExecuteAsync("RELEASE SAVEPOINT recording_metadata");
                 return next.Edits with
                 {
-                    FieldsChanged = changed,
+                    FieldsChanged = changed || venue.Changed,
                     Previous = prior,
                     PreserveExisting = curated && !policy.Rollback,
                 };

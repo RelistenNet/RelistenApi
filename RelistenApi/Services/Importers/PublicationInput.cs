@@ -13,7 +13,8 @@ internal sealed record PublishedRecording(
     PlayableTrack[] Titles,
     SetStart[] Sets,
     RecordingFields? Native = null,
-    string? Notes = null
+    string? Notes = null,
+    VenueFill? Place = null
 );
 
 internal sealed record Publication(
@@ -79,6 +80,18 @@ internal sealed class PublicationInput(
                     policy.Sets ? edits.Sets : retained.Sets
                 );
             }
+        }
+        if (policy.Mode("Credits") == PublicationMode.Withdraw)
+        {
+            credits = new();
+        }
+        if (!curated && policy.Mode("Titles") == PublicationMode.Withdraw)
+        {
+            retained = retained with { Titles = [] };
+        }
+        if (!curated && policy.Mode("Sets") == PublicationMode.Withdraw)
+        {
+            retained = retained with { Sets = [] };
         }
         var next = baseline.Fill(credits);
         var owned = next.Without(baseline);
