@@ -66,13 +66,13 @@ internal sealed class PublicationInput(
             && (prepared?.Revision == null || prior.Revision == prepared.Revision);
         // Recheck file identity even when extraction is disabled.
         var retained = Retained;
-        var credits = unchanged ? prior!.Credits : new RecordingFields();
+        RecordingFields? proposed = null;
         if (prepared?.Proposal is { Complete: true } proposal && prepared.Revision != null)
         {
             var preserve = unchanged && proposal.RetryModel;
-            if (policy.Credits && !preserve)
+            if (!preserve)
             {
-                credits = proposal.Fields();
+                proposed = proposal.Fields();
             }
             if (playback != null && !curated && !preserve)
             {
@@ -83,15 +83,12 @@ internal sealed class PublicationInput(
                 );
             }
         }
-        if (policy.Mode("Credits") == PublicationMode.Withdraw)
-        {
-            credits = new();
-        }
-        if (!curated && policy.Mode("Titles") == PublicationMode.Withdraw)
+        var credits = ResolveCredits(policy, unchanged ? prior!.Credits : new(), proposed);
+        if (policy.Mode("Titles") == PublicationMode.Withdraw)
         {
             retained = retained with { Titles = [] };
         }
-        if (!curated && policy.Mode("Sets") == PublicationMode.Withdraw)
+        if (policy.Mode("Sets") == PublicationMode.Withdraw)
         {
             retained = retained with { Sets = [] };
         }
@@ -113,6 +110,27 @@ internal sealed class PublicationInput(
                     notes
                 );
         return new(next, retained, receipt);
+    }
+
+    private static RecordingFields ResolveCredits(
+        RecordingPolicy policy,
+        RecordingFields retained,
+        RecordingFields? proposed
+    )
+    {
+        string? Choose(string field, string? current, string? next) =>
+            policy.Mode(field) switch
+            {
+                PublicationMode.Withdraw => null,
+                PublicationMode.Publish when proposed != null => next,
+                _ => current,
+            };
+        return new(
+            Choose("Taper", retained.Taper, proposed?.Taper),
+            Choose("Transfer", retained.Transfer, proposed?.Transfer),
+            Choose("Source", retained.Source, proposed?.Source),
+            Choose("Lineage", retained.Lineage, proposed?.Lineage)
+        );
     }
 
     private RecordingFields UnpublishedFields()

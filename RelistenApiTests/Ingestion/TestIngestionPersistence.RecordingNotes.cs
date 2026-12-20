@@ -53,6 +53,11 @@ public partial class TestIngestionPersistence
             ["OpenAI:Model"] = recordingModel.ModelId,
             ["RecordingMetadata:Mode"] = mode,
             ["RecordingMetadata:PublishCredits"] = "true",
+            ["RecordingMetadata:PublishRecordingType"] = "true",
+            ["RecordingMetadata:PublishSoundboard"] = "true",
+            ["RecordingMetadata:PublishEquipment"] = "true",
+            ["RecordingMetadata:PublishVenue"] = "true",
+            ["RecordingMetadata:PublishLocation"] = "true",
             ["RecordingMetadata:PublishTitles"] = "true",
             ["RecordingMetadata:PublishSets"] = "true",
             ["RecordingMetadata:Rollback"] = "false",
@@ -76,6 +81,46 @@ public partial class TestIngestionPersistence
             {
                 config[key] = value;
             }
+        }
+    }
+
+    [Test]
+    public async Task RecordingNotesPublishEquipmentAndWithdrawItWithoutChangingRecordingType()
+    {
+        await ConfigureProvider("phish.in", 2);
+        using var settings = EnableNotes();
+        upstream.Respond = uri =>
+            ProviderFixtures
+                .Response("phish.in", uri)
+                .Replace(
+                    "Fixture notes",
+                    "Source: Schoeps MK41 > Sound Devices 722\\nLocation: OTS"
+                );
+
+        Task<(string Type, string? Quote)> Read() =>
+            db.WithWriteConnection(c =>
+                c.QueryFirstAsync<(string, string?)>(
+                    "SELECT recording_type,recording_details#>>'{equipment,evidence,quote}' FROM sources WHERE artist_id=@artistId",
+                    new { artistId }
+                )
+            );
+
+        await Import();
+        var first = await Read();
+        first.Type.Should().Be("AUD");
+        first.Quote.Should().Contain("Schoeps MK41");
+        RecordingConfig["RecordingMetadata:PublishEquipment"] = "false";
+        await RunProviderJob(null);
+        (await Read()).Should().Be(first);
+        try
+        {
+            RecordingConfig["RecordingMetadata:RollbackEquipment"] = "true";
+            await RunProviderJob(null);
+            (await Read()).Should().Be(("AUD", (string?)null));
+        }
+        finally
+        {
+            RecordingConfig["RecordingMetadata:RollbackEquipment"] = null;
         }
     }
 

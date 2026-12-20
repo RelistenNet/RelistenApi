@@ -19,7 +19,8 @@ internal sealed record RecordingAudio(string Type, bool Soundboard, AudioFill? F
         AudioFill? prior,
         PublicationMode typeMode,
         PublicationMode flagMode,
-        string? kind
+        string? kind,
+        bool providerRefreshed = false
     )
     {
         var owned = prior?.Type == current ? prior.Type : null;
@@ -34,6 +35,10 @@ internal sealed record RecordingAudio(string Type, bool Soundboard, AudioFill? F
         }
 
         var change = prior?.Soundboard;
+        if (providerRefreshed && change?.Published == flag)
+        {
+            change = null;
+        }
         var original = change?.Original ?? flag;
         if (flagMode == PublicationMode.Withdraw)
         {
@@ -56,6 +61,7 @@ internal sealed record RecordingAudio(string Type, bool Soundboard, AudioFill? F
         Source source,
         RecordingPolicy policy,
         AudioFill? prior,
+        bool providerRefreshed,
         RecordingProposal? proposal
     )
     {
@@ -75,7 +81,8 @@ internal sealed record RecordingAudio(string Type, bool Soundboard, AudioFill? F
             prior,
             typeMode,
             flagMode,
-            proposal?.SupportedType
+            proposal?.SupportedType,
+            providerRefreshed
         );
         if (next.Type == source.recording_type && next.Soundboard == source.is_soundboard)
         {

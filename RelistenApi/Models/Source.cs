@@ -91,6 +91,8 @@ namespace Relisten.Api.Models
 
     public class Source : SlimSource
     {
+        internal Source CopyForUpdate() => (Source)MemberwiseClone();
+
         [JsonIgnore]
         [System.Text.Json.Serialization.JsonIgnore]
         public string[]? upstream_collections { get; set; }

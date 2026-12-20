@@ -2,52 +2,38 @@ using Microsoft.Extensions.Configuration;
 
 namespace Relisten.Import;
 
-enum PublicationMode
+internal enum PublicationMode
 {
     Hold,
     Publish,
     Withdraw,
 }
 
-internal sealed record RecordingPolicy(
-    bool Extract,
-    bool Credits,
-    bool Titles,
-    bool Sets,
-    bool Rollback
-)
+internal sealed record RecordingPolicy(bool Extract, bool Rollback, IConfiguration Settings)
 {
-    private IConfiguration? Settings { get; init; }
+    public bool Titles => Mode("Titles") == PublicationMode.Publish;
+    public bool Sets => Mode("Sets") == PublicationMode.Publish;
 
     public PublicationMode Mode(string field)
     {
-        bool On(string key) => bool.TryParse(Settings?[key], out var value) && value;
-        if (Rollback || On("Rollback" + field))
+        var credit = field is "Taper" or "Transfer" or "Source" or "Lineage";
+        bool On(string key) => bool.TryParse(Settings[key], out var value) && value;
+        if (Rollback || On("Rollback" + field) || credit && On("RollbackCredits"))
         {
             return PublicationMode.Withdraw;
         }
-        return Extract && On("Publish" + field) ? PublicationMode.Publish : PublicationMode.Hold;
+        // The original group switch supplies the default. An individual
+        // switch can freeze one credit while the other three keep publishing.
+        var publish = bool.TryParse(Settings["Publish" + field], out var explicitValue)
+            ? explicitValue
+            : credit && On("PublishCredits");
+        return Extract && publish ? PublicationMode.Publish : PublicationMode.Hold;
     }
 
     public static RecordingPolicy Read(IConfiguration configuration)
     {
         var settings = configuration.GetSection("RecordingMetadata");
-        bool On(string name) => bool.TryParse(settings[name], out var value) && value;
-        // Rollback is explicit. Disabling either extraction or publication freezes prior fills.
-        if (On("Rollback"))
-        {
-            return new(false, false, false, false, true);
-        }
-        var enabled = settings["Mode"] is "Parser" or "Combined";
-        return new(
-            enabled,
-            enabled && On("PublishCredits"),
-            enabled && On("PublishTitles"),
-            enabled && On("PublishSets"),
-            false
-        )
-        {
-            Settings = settings,
-        };
+        var rollback = bool.TryParse(settings["Rollback"], out var value) && value;
+        return new(!rollback && settings["Mode"] is "Parser" or "Combined", rollback, settings);
     }
 }

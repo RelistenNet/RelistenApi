@@ -760,6 +760,7 @@ namespace Relisten.Import
                     ? null
                     : await _sourceService.ForArtistAndIdForUpdate(artist, listed.id);
 
+            Source? previous = null;
             if (dbSource == null)
             {
                 dbSource = await ProcessShow(
@@ -813,6 +814,8 @@ namespace Relisten.Import
                 )
             )
             {
+                previous = dbSource;
+                dbSource = dbSource.CopyForUpdate();
                 dbSource.updated_at = show.updated_at;
                 dbSource.venue_id = existingVenues[show.venue.id.ToString()]!.id;
                 dbSource.display_date = show.date;
@@ -851,7 +854,8 @@ namespace Relisten.Import
                         dbSource,
                         recording,
                         recordings.Policy,
-                        log
+                        log,
+                        previous: previous
                     )
                 ).FieldsChanged;
             }

@@ -62,6 +62,11 @@ internal sealed class ArchivePlaybackState
         foreach (var track in playback.Where(SameAudio))
         {
             var current = rows[track.Position - 1].Title;
+            if (edits.PreserveExisting)
+            {
+                titles[track.Position] = current;
+                continue;
+            }
             var prior = edits.Previous?.Titles.FirstOrDefault(t =>
                 t.Position == track.Position && t.File == track.Mp3.name
             );
@@ -95,7 +100,7 @@ internal sealed class ArchivePlaybackState
         {
             return false;
         }
-        if (edits.PreserveExisting)
+        if (edits.PreserveExisting && !edits.WithdrawSets)
         {
             return true;
         }

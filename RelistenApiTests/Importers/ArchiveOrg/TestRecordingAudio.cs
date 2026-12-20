@@ -20,6 +20,10 @@ internal class TestRecordingAudio
         var back = RecordingAudio.Resolve(kind, board, result.Fill, Hold, Withdraw, null);
         back.Soundboard.Should().Be(!board);
         back.Type.Should().Be(kind);
+        RecordingAudio
+            .Resolve(kind, board, result.Fill, Hold, Withdraw, null, providerRefreshed: true)
+            .Soundboard.Should()
+            .Be(board);
     }
 
     [Test]

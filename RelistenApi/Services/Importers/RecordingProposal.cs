@@ -189,7 +189,8 @@ internal sealed record ArchiveEdits(
     SetStart[] Sets,
     bool FieldsChanged = false,
     PublishedRecording? Previous = null,
-    bool PreserveExisting = false
+    bool PreserveExisting = false,
+    bool WithdrawSets = false
 )
 {
     public static readonly ArchiveEdits None = new([], []);

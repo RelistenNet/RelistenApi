@@ -56,13 +56,14 @@ internal static class RecordingStore
         {
             await c.ExecuteAsync("SAVEPOINT recording_metadata");
             var fallback = ArchiveEdits.None;
+            PublishedRecording? prior = null;
             try
             {
                 var stored = await c.QuerySingleOrDefaultAsync<string>(
                     "SELECT applied::text FROM source_recording_metadata WHERE source_uuid=@uuid",
                     new { source.uuid }
                 );
-                var prior =
+                prior =
                     stored == null ? null : JsonSerializer.Deserialize<PublishedRecording>(stored);
                 var input = new PublicationInput(source, previous, playback, prior, tags);
                 fallback = input.Retained;
@@ -100,53 +101,26 @@ internal static class RecordingStore
                         input.Retained
                     );
                 }
-                var venue = await RecordingVenue.ApplyAsync(
+                var (receipt, sourceChanged) = await PublishSourceAsync(
                     c,
                     source,
                     previous,
                     policy,
-                    prior?.Place,
-                    prepared?.Proposal
+                    prior,
+                    prepared,
+                    next.Receipt
                 );
-                var audio = await RecordingAudio.ApplyAsync(
-                    c,
-                    source,
-                    policy,
-                    prior?.Audio,
-                    prepared?.Proposal
-                );
-                var details = await PublishedDetails.ApplyAsync(
-                    c,
-                    source,
-                    policy,
-                    prior?.Details,
-                    prepared?.Proposal
-                );
-                var receipt = next.Receipt;
-                if (venue.Fill != null || audio.Fill != null || details.Owned != null)
-                {
-                    receipt ??= new PublishedRecording(
-                        prepared?.Revision ?? prior!.Revision,
-                        null,
-                        new(),
-                        [],
-                        []
-                    );
-                    receipt = receipt with
-                    {
-                        Place = venue.Fill,
-                        Audio = audio.Fill,
-                        Details = details.Owned,
-                    };
-                }
                 await SaveReceiptAsync(c, source.uuid, prepared, stored, receipt);
                 var changed = await WriteCreditsAsync(c, source, next.Fields);
                 await c.ExecuteAsync("RELEASE SAVEPOINT recording_metadata");
                 return next.Edits with
                 {
-                    FieldsChanged = changed || venue.Changed || audio.Changed || details.Changed,
+                    FieldsChanged = changed || sourceChanged,
                     Previous = prior,
-                    PreserveExisting = curated && !policy.Rollback,
+                    PreserveExisting = curated && policy.Mode("Titles") != PublicationMode.Withdraw,
+                    WithdrawSets =
+                        policy.Mode("Sets") == PublicationMode.Withdraw
+                        && input.Retained.Sets.Length > 0,
                 };
             }
             catch (Exception e) when (e is not OutOfMemoryException)
@@ -161,15 +135,103 @@ internal static class RecordingStore
                 );
                 if (previous != null)
                 {
-                    await WriteCreditsAsync(
-                        c,
-                        source,
-                        RecordingFields.For(source).Fill(RecordingFields.For(previous))
-                    );
+                    await RestoreOwnedAsync(c, source, previous, prior);
                 }
                 return fallback with { PreserveExisting = true };
             }
         });
+
+    private static async Task<(PublishedRecording? Receipt, bool Changed)> PublishSourceAsync(
+        IDbConnection c,
+        Source source,
+        Source? previous,
+        RecordingPolicy policy,
+        PublishedRecording? prior,
+        PreparedRecording? prepared,
+        PublishedRecording? receipt
+    )
+    {
+        var venue = await RecordingVenue.ApplyAsync(
+            c,
+            source,
+            previous,
+            policy,
+            prior?.Place,
+            prepared?.Proposal
+        );
+        var audio = await RecordingAudio.ApplyAsync(
+            c,
+            source,
+            policy,
+            prior?.Audio,
+            previous != null,
+            prepared?.Proposal
+        );
+        var details = await PublishedDetails.ApplyAsync(
+            c,
+            source,
+            policy,
+            prior?.Details,
+            prepared?.Proposal
+        );
+
+        if (venue.Fill != null || audio.Fill != null || details.Owned != null)
+        {
+            receipt ??= new PublishedRecording(
+                prepared?.Revision ?? prior!.Revision,
+                null,
+                new(),
+                [],
+                []
+            );
+            receipt = receipt with
+            {
+                Place = venue.Fill,
+                Audio = audio.Fill,
+                Details = details.Owned,
+            };
+        }
+
+        return (receipt, venue.Changed || audio.Changed || details.Changed);
+    }
+
+    // The provider's upsert precedes the optional savepoint. Restore only fills
+    // that still belonged to us on the locked row before the failed refresh.
+    private static async Task RestoreOwnedAsync(
+        IDbConnection c,
+        Source source,
+        Source previous,
+        PublishedRecording? prior
+    )
+    {
+        await WriteCreditsAsync(
+            c,
+            source,
+            RecordingFields.For(source).Fill(RecordingFields.For(previous))
+        );
+        var venue =
+            prior?.Place is { } place
+            && previous.venue_id == place.Published
+            && source.venue_id == place.Original
+                ? previous.venue_id
+                : source.venue_id;
+        var board =
+            prior?.Audio?.Soundboard?.Published == previous.is_soundboard
+                ? previous.is_soundboard
+                : source.is_soundboard;
+        if (venue != source.venue_id || board != source.is_soundboard)
+        {
+            await c.ExecuteAsync(
+                "UPDATE sources SET venue_id=@venue,is_soundboard=@board WHERE id=@id",
+                new
+                {
+                    source.id,
+                    venue,
+                    board,
+                }
+            );
+        }
+    }
 
     private static Task<bool> CuratedAsync(IDbConnection c, int id) =>
         c.ExecuteScalarAsync<bool>(
