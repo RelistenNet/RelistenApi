@@ -350,6 +350,36 @@ internal static partial class RecordingSignal
 
     internal static bool GenericMix(string text) => Blend().Match(text).Length == text.Length;
 
+    internal static bool NamesMix(string text) => Blend().IsMatch(Primary(text));
+
+    internal static bool? BoardInMix(string text)
+    {
+        var feed = BoardLocation().Replace(Primary(text), " ");
+        if (Uncertain().IsMatch(feed) || OtherVersion().IsMatch(feed) || NegatedMix().IsMatch(feed))
+        {
+            return null;
+        }
+        if (HasBoardFeed(feed))
+        {
+            return true;
+        }
+        // One named microphone tells us nothing about the other input.
+        // Clear a board flag only for an audience mix or two identified mic feeds.
+        if (AudienceMix().IsMatch(feed))
+        {
+            return false;
+        }
+
+        return CombinedInputs().Split(feed).Count(HasMicFeed) >= 2 ? false : null;
+    }
+
+    [GeneratedRegex(
+        @"\b(?:(?:d?aud|audience|mid[- ]side|\d+[ -]?mics?(?: surround)?)\s+(?:matrix|mtx)|(?:matrix|mtx) (?:of )?(?:d?aud|audience))\b",
+        IgnoreCase,
+        RecordingText.MatchTimeoutMs
+    )]
+    private static partial Regex AudienceMix();
+
     private static bool HasBoardFeed(string signal) =>
         Board().IsMatch(signal) || CaptureHardware.HasConsole(signal);
 
