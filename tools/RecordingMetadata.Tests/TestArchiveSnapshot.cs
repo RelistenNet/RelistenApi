@@ -109,9 +109,8 @@ public class TestArchiveSnapshot
         using var client = new HttpClient(handler);
         var snapshot = await new ArchiveSnapshot(null, client).ReadAsync("example", default);
         var live = new UnexpectedModel();
-        var model = new SnapshotModel(null, live.ModelId, live);
 
-        var compare = () => model.CompareAsync(snapshot, RecordingTitles.TextOnly, default);
+        var compare = () => Program.CompareAsync(snapshot, live, default);
 
         await compare
             .Should()

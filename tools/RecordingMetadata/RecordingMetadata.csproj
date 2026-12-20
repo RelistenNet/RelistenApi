@@ -12,7 +12,6 @@
       Include="../../Shared/PostgresConnectionString.cs"
       Link="PostgresConnectionString.cs"
     />
-    <Content Include="Review/*" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../RelistenApi/RelistenApi.csproj" />
   </ItemGroup>
 </Project>
