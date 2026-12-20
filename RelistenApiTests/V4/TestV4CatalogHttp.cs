@@ -1115,13 +1115,18 @@ public sealed partial class TestV4CatalogHttp
         return metadata;
     }
 
-    private static void AssertSchemaFields(JsonNode document, string schema, JsonNode response)
+    private static void AssertSchemaFields(
+        JsonNode document,
+        string schema,
+        JsonNode response,
+        params string[] omitted
+    )
     {
         var properties = document["components"]!["schemas"]![schema]!["properties"]!.AsObject();
         properties
             .Select(field => field.Key)
             .Should()
-            .BeEquivalentTo(response.AsObject().Select(field => field.Key));
+            .BeEquivalentTo(response.AsObject().Select(field => field.Key).Concat(omitted));
         document["components"]!["schemas"]![schema]!["required"]!
             .AsArray()
             .Select(field => field!.GetValue<string>())
