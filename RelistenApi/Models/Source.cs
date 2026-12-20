@@ -39,6 +39,15 @@ namespace Relisten.Api.Models
         public bool is_soundboard { get; set; }
         public string recording_type { get; set; } = "unknown";
 
+        [JsonIgnore, System.Text.Json.Serialization.JsonIgnore]
+        public string? recording_details { get; set; }
+
+        [
+            JsonProperty("recording_details"),
+            System.Text.Json.Serialization.JsonPropertyName("recording_details")
+        ]
+        public SourceDetails? RecordingDetails => SourceDetails.Read(recording_details);
+
         [Required]
         public bool is_remaster { get; set; }
 

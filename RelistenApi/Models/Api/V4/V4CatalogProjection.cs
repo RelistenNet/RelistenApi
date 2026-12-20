@@ -64,6 +64,7 @@ public static partial class V4CatalogProjection
             DisplayDate = value.display_date,
             IsSoundboard = value.is_soundboard,
             RecordingType = value.recording_type,
+            RecordingDetails = SourceDetails.Read(value.recording_details),
             IsRemaster = value.is_remaster,
             HasJamcharts = value.has_jamcharts,
             AvgRating = value.avg_rating,

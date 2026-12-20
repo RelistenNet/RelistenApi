@@ -115,8 +115,15 @@ internal static class RecordingStore
                     prior?.Audio,
                     prepared?.Proposal
                 );
+                var details = await PublishedDetails.ApplyAsync(
+                    c,
+                    source,
+                    policy,
+                    prior?.Details,
+                    prepared?.Proposal
+                );
                 var receipt = next.Receipt;
-                if (venue.Fill != null || audio.Fill != null)
+                if (venue.Fill != null || audio.Fill != null || details.Owned != null)
                 {
                     receipt ??= new PublishedRecording(
                         prepared?.Revision ?? prior!.Revision,
@@ -125,14 +132,19 @@ internal static class RecordingStore
                         [],
                         []
                     );
-                    receipt = receipt with { Place = venue.Fill, Audio = audio.Fill };
+                    receipt = receipt with
+                    {
+                        Place = venue.Fill,
+                        Audio = audio.Fill,
+                        Details = details.Owned,
+                    };
                 }
                 await SaveReceiptAsync(c, source.uuid, prepared, stored, receipt);
                 var changed = await WriteCreditsAsync(c, source, next.Fields);
                 await c.ExecuteAsync("RELEASE SAVEPOINT recording_metadata");
                 return next.Edits with
                 {
-                    FieldsChanged = changed || venue.Changed || audio.Changed,
+                    FieldsChanged = changed || venue.Changed || audio.Changed || details.Changed,
                     Previous = prior,
                     PreserveExisting = curated && !policy.Rollback,
                 };

@@ -104,7 +104,7 @@ internal sealed record RecordingVenue(int Id, string Name, string? Location, str
         }
         var original = prior == null ? before.venue_id : prior.Original;
         const string venues = """
-            SELECT v.id,v.name,v.location,e.venue_id AS canonical
+            SELECT v.id::int AS id,v.name,v.location,e.venue_id AS canonical
             FROM venues v LEFT JOIN norm.venue_evidence e ON e.legacy_venue_uuid=v.uuid
             """;
         var showId = await connection.ExecuteScalarAsync<int?>(

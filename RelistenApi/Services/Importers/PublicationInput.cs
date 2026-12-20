@@ -15,7 +15,8 @@ internal sealed record PublishedRecording(
     RecordingFields? Native = null,
     string? Notes = null,
     VenueFill? Place = null,
-    AudioFill? Audio = null
+    AudioFill? Audio = null,
+    System.Collections.Generic.Dictionary<string, string>? Details = null
 );
 
 internal sealed record Publication(

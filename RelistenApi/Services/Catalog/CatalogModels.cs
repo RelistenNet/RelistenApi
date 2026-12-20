@@ -47,6 +47,7 @@ public sealed class CatalogSource : CatalogTimestamps
     public string display_date { get; set; } = null!;
     public bool is_soundboard { get; set; }
     public string recording_type { get; set; } = "unknown";
+    public string? recording_details { get; set; }
     public bool is_remaster { get; set; }
     public bool has_jamcharts { get; set; }
     public double avg_rating { get; set; }
