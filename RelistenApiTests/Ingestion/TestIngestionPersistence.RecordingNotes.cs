@@ -59,6 +59,7 @@ public partial class TestIngestionPersistence
             ["OpenAI:Model"] = recordingModel.ModelId,
             ["RecordingMetadata:Mode"] = mode,
             ["RecordingMetadata:PublishCredits"] = "true",
+            ["RecordingMetadata:PublishTaper"] = null,
             ["RecordingMetadata:PublishRecordingType"] = "true",
             ["RecordingMetadata:PublishSoundboard"] = "true",
             ["RecordingMetadata:PublishEquipment"] = "true",
@@ -115,6 +116,7 @@ public partial class TestIngestionPersistence
         first.Type.Should().Be("AUD");
         first.Quote.Should().Contain("Schoeps MK41");
         RecordingConfig["RecordingMetadata:PublishEquipment"] = "false";
+        (await QueueRecordings()).Should().BePositive();
         await RunProviderJob(null);
         (await Read()).Should().Be(("AUD", (string?)null));
     }
@@ -285,15 +287,19 @@ public partial class TestIngestionPersistence
             )
         );
 
-    private Task MakeRetryDue() =>
-        db.WithWriteConnection(c =>
+    private async Task<int> QueueRecordings()
+    {
+        var sql = await File.ReadAllTextAsync(
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", "queue-recordings.sql")
+        );
+        // Bind the runbook's psql variable through Dapper on the disposable catalog.
+        return await db.WithWriteConnection(c =>
             c.ExecuteAsync(
-                """
-                UPDATE source_recording_metadata SET retry_at=now() WHERE source_uuid IN (SELECT uuid FROM sources WHERE artist_id=@artistId)
-                """,
-                new { artistId }
+                sql.Replace(":'artist'", "@slug"),
+                new { slug = "fixture-" + artistUuid }
             )
         );
+    }
 
     private void ServeRecording(string title = "Good title")
     {
@@ -301,6 +307,36 @@ public partial class TestIngestionPersistence
         metadata["metadata"]!["description"] = "Taped by: Jane Smith";
         upstream.Respond = uri =>
             uri.AbsolutePath.StartsWith("/metadata/") ? metadata.ToString() : Listing;
+    }
+
+    [Test]
+    public async Task RecordingNotesBackfillAndWithdrawOnUnchangedArtistRefreshes()
+    {
+        using var settings = EnableNotes("Combined");
+        ServeRecording();
+        RecordingConfig["RecordingMetadata:Mode"] = null;
+        await Import();
+
+        RecordingConfig["RecordingMetadata:Mode"] = "Combined";
+        RecordingConfig["RecordingMetadata:PublishTaper"] = "false";
+        (await QueueRecordings()).Should().Be(1);
+        await Import();
+        var staged = await RecordingNotesRow();
+        staged.Taper.Should().BeNullOrEmpty();
+        staged.Proposal.Should().Contain("Jane Smith");
+
+        RecordingConfig["RecordingMetadata:PublishTaper"] = "true";
+        (await Import()).CompletedItems.Should().Be(0);
+        await QueueRecordings();
+        await Import();
+        (await RecordingNotesRow()).Taper.Should().Be("Jane Smith");
+
+        RecordingConfig["RecordingMetadata:PublishTaper"] = "false";
+        await QueueRecordings();
+        await Import();
+        (await RecordingNotesRow()).Should().Be(staged);
+        (await Import()).CompletedItems.Should().Be(0);
+        recordingModel.Calls.Should().Be(1);
     }
 
     [Test]
@@ -315,7 +351,7 @@ public partial class TestIngestionPersistence
         recordingModel.Calls.Should().Be(1);
         for (int attempt = 2; attempt <= 3; attempt++)
         {
-            await MakeRetryDue();
+            await QueueRecordings();
             await Import();
             recordingModel.Calls.Should().Be(attempt);
         }
@@ -435,7 +471,7 @@ public partial class TestIngestionPersistence
         var partial = await RecordingNotesRow();
         JObject.Parse(partial.Proposal)["Complete"]!.Value<bool>().Should().BeFalse();
         partial.Transfer.Should().BeNullOrEmpty();
-        await MakeRetryDue();
+        await QueueRecordings();
         response = Sheet;
         await Import();
         var row = await RecordingNotesRow();

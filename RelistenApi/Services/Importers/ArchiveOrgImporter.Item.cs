@@ -46,7 +46,7 @@ public partial class ArchiveOrgImporter
 
         if (retryRecordings.Contains(source.id))
         {
-            return "recording_incomplete";
+            return "recording_due";
         }
 
         if (review != null)
