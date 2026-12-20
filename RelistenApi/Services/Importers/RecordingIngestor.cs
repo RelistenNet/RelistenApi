@@ -27,7 +27,8 @@ internal sealed record PreparedRecording(
     string? VocabularyStamp,
     string? Failure = null,
     string? RequestKey = null,
-    string? Reply = null
+    string? Reply = null,
+    bool Waiting = false
 );
 
 internal sealed record RecordingCache(
@@ -35,7 +36,8 @@ internal sealed record RecordingCache(
     string? Result,
     string? RequestKey,
     string? Reply,
-    bool Waiting
+    bool Waiting,
+    bool Failed
 );
 
 /// Fetch, decode and interpret before taking the provider's write locks.
@@ -157,7 +159,7 @@ public sealed class RecordingIngestor(
                     new CommandDefinition(
                         """
                         SELECT m.fingerprint,m.result::text AS result,m.request_key AS RequestKey,m.reply,
-                               (m.failure IS NOT NULL AND (m.retry_at IS NULL OR m.retry_at>now())) AS Waiting
+                               (m.failure IS NOT NULL AND (m.retry_at IS NULL OR m.retry_at>now())) AS Waiting, m.failure IS NOT NULL AS Failed
                         FROM source_recording_metadata m JOIN sources s ON s.uuid=m.source_uuid
                         WHERE s.artist_id=@artistId AND s.upstream_identifier=@id
                         """,
@@ -220,10 +222,10 @@ public sealed class RecordingIngestor(
         if (cache?.Fingerprint == fingerprint && cache.Result != null)
         {
             var saved = JsonSerializer.Deserialize<RecordingProposal>(cache.Result)!;
-            if (cache.Waiting || saved is { Complete: true, RetryModel: false })
+            if (cache.Waiting || !cache.Failed && saved is { Complete: true, RetryModel: false })
             {
                 logger.LogDebug("Recording proposal cache hit for {Id}", input.Identifier);
-                return prepared with { Proposal = saved };
+                return prepared with { Proposal = saved, Waiting = cache.Waiting };
             }
         }
         var titles = material.Vocabulary?.Index() ?? RecordingTitles.TextOnly;

@@ -14,7 +14,7 @@ namespace RelistenApiTests.Importers.ArchiveOrg;
 internal class TestPublishedDetails
 {
     [Test]
-    public void PublishCitationsAsObjectsAndWithdrawOnlyUneditedFields()
+    public void ApiIncludesEvidenceAndOmitsUncitedDetails()
     {
         var policy = RecordingPolicy.Read(
             new ConfigurationBuilder()
@@ -40,20 +40,10 @@ internal class TestPublishedDetails
             [],
             new Dictionary<string, Evidence> { { "equipment", evidence } }
         );
-        var next = PublishedDetails.Resolve(null, null, policy, details);
-        var source = new Source { recording_details = JsonSerializer.Serialize(next.Value) };
+        var next = RecordingDetailsProjection.Read(policy, details);
+        var source = new Source { recording_details = JsonSerializer.Serialize(next) };
         var wire = Newtonsoft.Json.Linq.JObject.FromObject(source);
         wire.SelectToken("recording_details.equipment.evidence.line")!.Value<int>().Should().Be(4);
         source.RecordingDetails!.mix.Should().BeNull();
-        var rollback = policy with { Rollback = true };
-        PublishedDetails
-            .Resolve(source.RecordingDetails, next.Owned, rollback, null)
-            .Value.Should()
-            .BeNull();
-        var edited = source.RecordingDetails with
-        {
-            equipment = source.RecordingDetails.equipment! with { value = "AKG 461" },
-        };
-        PublishedDetails.Resolve(edited, next.Owned, rollback, null).Value.Should().Be(edited);
     }
 }

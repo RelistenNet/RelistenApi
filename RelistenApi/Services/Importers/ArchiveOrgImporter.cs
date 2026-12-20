@@ -418,81 +418,38 @@ namespace Relisten.Import
                         })
                         .ToList();
 
-            Venue? dbVenue = null;
-            if (artist.features.per_source_venues)
-            {
-                var venueName = string.IsNullOrEmpty(meta.venue) ? meta.coverage : meta.venue;
-
-                if (string.IsNullOrEmpty(venueName))
-                {
-                    venueName = "Unknown Venue";
-                }
-
-                var venueUpstreamId =
-                    venueName
-                    + (string.IsNullOrEmpty(meta.coverage) ? "blank coverage" : meta.coverage);
-                dbVenue = await _venueService.ForUpstreamIdentifier(artist, venueUpstreamId);
-
-                if (dbVenue == null)
-                {
-                    dbVenue = await _venueService.Save(
-                        new Venue
-                        {
-                            artist_id = artist.id,
-                            name = venueName,
-                            location = string.IsNullOrEmpty(meta.coverage)
-                                ? "Unknown Location"
-                                : meta.coverage,
-                            upstream_identifier = venueUpstreamId,
-                            slug = Slugify(venueName),
-                            updated_at = searchDoc.max_updated_at,
-                        }
-                    );
-                }
-            }
-
-            RecordingFields? tags = null;
-            if (isUpdate)
-            {
-                var src = CreateSourceForMetadata(
-                    artist,
-                    detailsRoot,
-                    searchDoc,
-                    properDisplayDate
-                );
-                src.id = dbSource!.id;
-                src.venue_id = dbVenue?.id;
-
-                // Rebuild owns reassociation after a date change. Keep an already
-                // correct association so ordinary metadata updates remain playable.
-                if (src.display_date == dbSource.display_date)
-                {
-                    src.show_id = dbSource.show_id;
-                }
-
-                tags = RecordingFields.For(src);
-                if (!SameArchiveSource(dbSource, src))
-                {
-                    dbSource = await _sourceService.Save(src);
-                }
-                if (dbVenue != null)
-                    dbSource.venue = dbVenue;
-
-                stats.Updated++;
-            }
-            else
-            {
-                dbSource = await _sourceService.Save(
-                    CreateSourceForMetadata(
+            var playback = ArchivePlayback.InOrder(files!).ToArray();
+            var provider = ProviderRecording.FromArchive(
+                detailsRoot,
+                playback,
+                artist.features.per_source_venues,
+                recordings.Policy.Extract
+            );
+            var saved = await RecordingStore.ImportAsync(
+                db,
+                previous,
+                provider,
+                recording,
+                recordings.Policy,
+                log,
+                effective =>
+                    SaveRecordingAsync(
                         artist,
                         detailsRoot,
                         searchDoc,
                         properDisplayDate,
-                        dbVenue
+                        previous,
+                        effective
                     )
-                );
+            );
+            dbSource = saved.Source;
+            if (isUpdate)
+            {
+                stats.Updated++;
+            }
+            else
+            {
                 stats.Created++;
-
                 existingSources[dbSource.upstream_identifier] = dbSource;
             }
 
@@ -505,23 +462,53 @@ namespace Relisten.Import
                 )
             ).Count();
 
-            var playback = ArchivePlayback.InOrder(files!).ToArray();
-            var edits = await RecordingStore.SaveAsync(
-                db,
-                dbSource,
-                recording,
-                recordings.Policy,
-                log,
-                playback,
-                previous,
-                tags
-            );
-            stats.Created += await SavePlaybackAsync(artist, dbSource, meta, playback, edits);
+            stats.Created += await SavePlaybackAsync(artist, dbSource, meta, playback, saved.Edits);
             return stats;
         }
 
-        // The provider fields are independent of the four credits resolved
-        // by RecordingStore. A targeted retry need not rewrite a published row.
+        private async Task<Source> SaveRecordingAsync(
+            Artist artist,
+            RootObject details,
+            SearchDoc doc,
+            string date,
+            Source? previous,
+            EffectiveRecording effective
+        )
+        {
+            Venue? venue = null;
+            if (effective.Place is { } place)
+            {
+                venue =
+                    await _venueService.ForUpstreamIdentifier(artist, place.UpstreamId)
+                    ?? await _venueService.Save(
+                        new Venue
+                        {
+                            artist_id = artist.id,
+                            name = place.Name,
+                            location = place.Location,
+                            upstream_identifier = place.UpstreamId,
+                            slug = Slugify(place.Name),
+                            updated_at = doc.max_updated_at,
+                        }
+                    );
+            }
+            var source = CreateSourceForMetadata(artist, details, doc, date, venue, effective);
+            if (previous != null)
+            {
+                source.id = previous.id;
+                // Rebuild owns reassociation after an upstream date correction.
+                if (previous.display_date == date)
+                {
+                    source.show_id = previous.show_id;
+                }
+                if (SameArchiveSource(previous, source))
+                {
+                    return previous;
+                }
+            }
+            return await _sourceService.Save(source);
+        }
+
         private static bool SameArchiveSource(Source existing, Source incoming) =>
             existing.updated_at == incoming.updated_at
             && existing.display_date == incoming.display_date
@@ -532,8 +519,7 @@ namespace Relisten.Import
             && existing.flac_type == incoming.flac_type
             && existing.description == incoming.description
             && existing.taper_notes == incoming.taper_notes
-            && RecordingFields.For(incoming).Fill(RecordingFields.For(existing))
-                == RecordingFields.For(existing)
+            && RecordingFields.For(incoming) == RecordingFields.For(existing)
             && (
                 incoming.upstream_collections == null
                 || incoming.upstream_collections.SequenceEqual(existing.upstream_collections ?? [])
@@ -567,7 +553,7 @@ namespace Relisten.Import
                         )
                         .ToArray();
             var current = await ArchivePlaybackState.ReadAsync(db, dbSource.id);
-            var titles = current.ResolveTitles(playback, edits);
+            var titles = current.ResolveTitles(meta.identifier, playback, edits);
             if (current.Matches(playback, sets, edits, titles))
             {
                 return 0;
@@ -665,22 +651,16 @@ namespace Relisten.Import
             };
         }
 
-        private Source CreateSourceForMetadata(
+        private static Source CreateSourceForMetadata(
             Artist artist,
             RootObject detailsRoot,
             SearchDoc searchDoc,
             string properDisplayDate,
-            Venue? dbVenue = null
+            Venue? dbVenue,
+            EffectiveRecording effective
         )
         {
             var meta = detailsRoot.metadata;
-
-            var sbd =
-                meta.identifier.EmptyIfNull().ContainsInsensitive("sbd")
-                || meta.title.EmptyIfNull().ContainsInsensitive("sbd")
-                || meta.source.EmptyIfNull().ContainsInsensitive("sbd")
-                || meta.lineage.EmptyIfNull().ContainsInsensitive("sbd");
-
             var remaster =
                 meta.identifier.EmptyIfNull().ContainsInsensitive("remast")
                 || meta.title.EmptyIfNull().ContainsInsensitive("remast")
@@ -698,10 +678,9 @@ namespace Relisten.Import
                 flac_type = FlacType.Flac16Bit;
             }
 
-            return new Source
+            var source = new Source
             {
                 artist_id = artist.id,
-                is_soundboard = sbd,
                 is_remaster = remaster,
                 has_jamcharts = false,
                 avg_rating = 0, // dbReviews.Average(rev => 1.0 * rev.rating),
@@ -710,15 +689,13 @@ namespace Relisten.Import
                 upstream_collections = meta.CollectionNames(),
                 description = meta.description.EmptyIfNull(),
                 taper_notes = meta.notes.EmptyIfNull(),
-                source = meta.source.EmptyIfNull(),
-                taper = meta.taper.EmptyIfNull(),
-                transferrer = meta.transferer.EmptyIfNull(),
-                lineage = meta.lineage.EmptyIfNull(),
                 updated_at = searchDoc.max_updated_at,
                 venue_id = dbVenue?.id,
                 display_date = properDisplayDate,
                 flac_type = flac_type,
             };
+            effective.ApplyTo(source);
+            return source;
         }
 
         private SourceTrack CreateSourceTrackForFile(
@@ -739,7 +716,7 @@ namespace Relisten.Import
                 source_id = dbSource.id,
                 duration = track.Seconds,
                 slug = SlugifyTrack(track.Title),
-                mp3_url = $"https://archive.org/download/{meta.identifier}/{file.name}",
+                mp3_url = track.Url(meta.identifier),
                 mp3_md5 = file.md5,
                 flac_url =
                     flac == null

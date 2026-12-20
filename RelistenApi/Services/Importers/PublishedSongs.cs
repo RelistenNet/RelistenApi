@@ -14,28 +14,33 @@ namespace Relisten.Import;
 // Reparse against the locked source's current matches, even on a proposal cache hit.
 internal static class PublishedSongs
 {
-    public static async Task<Publication> ProtectAsync(
+    public static async Task<ArchiveEdits> ProtectAsync(
         NpgsqlConnection connection,
         int sourceId,
         Guid artistUuid,
         SongVocabulary vocabulary,
-        Publication publication,
-        ArchiveEdits retained
+        ArchiveEdits edits,
+        string[] urls
     )
     {
-        var titles = publication.Edits.Titles.ToDictionary(t => t.Position);
+        var titles = edits.Titles.ToDictionary(t => t.Position);
         var rows = (
             await connection.QueryAsync<(Guid Id, int Position, string Title)>(
                 """
-                SELECT uuid,track_position,title FROM source_tracks
-                WHERE source_id=@sourceId AND NOT is_orphaned AND track_position=ANY(@positions)
+                SELECT uuid,array_position(@urls,mp3_url::text),title FROM source_tracks
+                WHERE source_id=@sourceId AND mp3_url=ANY(@changed)
                 """,
-                new { sourceId, positions = titles.Keys.ToArray() }
+                new
+                {
+                    sourceId,
+                    urls,
+                    changed = titles.Keys.Select(i => urls[i - 1]).ToArray(),
+                }
             )
         ).Where(r => r.Title != titles[r.Position].Title).ToArray();
         if (rows.Length == 0)
         {
-            return publication;
+            return edits;
         }
 
         var existing = await CatalogueState.ExistingAsync(
@@ -58,27 +63,15 @@ internal static class PublishedSongs
             .ToArray();
         if (changes.Length == 0)
         {
-            return publication;
+            return edits;
         }
 
         var blocked = UnsafeChanges(vocabulary, changes);
         foreach (var row in rows.Where(r => blocked.Contains(r.Id)))
         {
             titles.Remove(row.Position);
-            var prior = retained.Titles.FirstOrDefault(t =>
-                t.Position == row.Position && t.Title == row.Title
-            );
-            if (prior != null)
-            {
-                titles[row.Position] = prior;
-            }
         }
-        var accepted = titles.Values.OrderBy(t => t.Position).ToArray();
-        return publication with
-        {
-            Edits = publication.Edits with { Titles = accepted },
-            Receipt = publication.Receipt! with { Titles = accepted },
-        };
+        return edits with { Titles = titles.Values.OrderBy(t => t.Position).ToArray() };
     }
 
     internal static HashSet<Guid> UnsafeChanges(SongVocabulary vocabulary, CatalogueTrack[] changes)

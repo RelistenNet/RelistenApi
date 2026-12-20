@@ -537,9 +537,6 @@ namespace Relisten.Import
             PerformContext? ctx
         )
         {
-            dbSource.has_jamcharts = fullShow.tags.Count(t => t.name == "Jamcharts") > 0;
-            dbSource = await _sourceService.Save(dbSource);
-
             var setIndexMap = BuildSetIndexMap(fullShow.tracks);
             var sets = new Dictionary<string, SourceSet?>();
 
@@ -760,31 +757,54 @@ namespace Relisten.Import
                     ? null
                     : await _sourceService.ForArtistAndIdForUpdate(artist, listed.id);
 
-            Source? previous = null;
-            if (dbSource == null)
+            if (dbSource != null && show.updated_at < dbSource.updated_at)
             {
-                dbSource = await ProcessShow(
-                    stats,
-                    artist,
-                    show,
-                    src,
-                    new Source
-                    {
-                        updated_at = show.updated_at,
-                        artist_id = artist.id,
-                        venue_id = existingVenues[show.venue.id.ToString()]!.id,
-                        display_date = show.date,
-                        upstream_identifier = show.id.ToString(),
-                        is_soundboard = show.sbd,
-                        is_remaster = show.remastered,
-                        description = "",
-                        taper_notes = show.taper_notes,
-                    },
-                    ctx
-                );
+                // A newer source can survive deletion of the setlist row.
+                if (!existingSetlistShows.ContainsKey(show.date))
+                {
+                    await ProcessSetlistShow(
+                        stats,
+                        show,
+                        artist,
+                        src,
+                        dbSource,
+                        new Dictionary<string, SourceSet?>()
+                    );
+                }
+                scope.Complete();
+                return false;
+            }
 
-                existingSources[dbSource.upstream_identifier] = dbSource!;
+            var oldType = dbSource?.recording_type;
+            var oldDetails = dbSource?.recording_details;
+            var previous = dbSource;
+            var refresh =
+                previous == null
+                || show.updated_at > previous.updated_at
+                || (previous.taper_notes ?? "") != (show.taper_notes ?? "");
+            var provider = new ProviderRecording(
+                new(),
+                show.sbd,
+                InputKey: RecordingIngestor.Stamp(new { show.date, show.taper_notes })
+            );
+            var saved = await RecordingStore.ImportAsync(
+                recordingDb,
+                previous,
+                provider,
+                recording,
+                recordings.Policy,
+                log,
+                effective => SaveRecordingAsync(artist, show, previous, refresh, effective)
+            );
+            dbSource = saved.Source;
+            existingSources[dbSource.upstream_identifier] = dbSource;
+            if (refresh)
+            {
+                await ProcessShow(stats, artist, show, src, dbSource, ctx);
+            }
 
+            if (previous == null)
+            {
                 stats.Created++;
 
                 stats.Created += (
@@ -806,29 +826,8 @@ namespace Relisten.Import
                     )
                 ).Count();
             }
-            else if (
-                show.updated_at > dbSource.updated_at
-                || (
-                    show.updated_at == dbSource.updated_at
-                    && (show.taper_notes ?? "") != (dbSource.taper_notes ?? "")
-                )
-            )
+            else if (refresh)
             {
-                previous = dbSource;
-                dbSource = dbSource.CopyForUpdate();
-                dbSource.updated_at = show.updated_at;
-                dbSource.venue_id = existingVenues[show.venue.id.ToString()]!.id;
-                dbSource.display_date = show.date;
-                dbSource.upstream_identifier = show.id.ToString();
-                dbSource.is_soundboard = show.sbd;
-                dbSource.is_remaster = show.remastered;
-                dbSource.description = "";
-                dbSource.taper_notes = show.taper_notes;
-
-                dbSource = await ProcessShow(stats, artist, show, src, dbSource, ctx);
-
-                existingSources[dbSource.upstream_identifier] = dbSource!;
-
                 stats.Updated++;
             }
             else if (!existingSetlistShows.ContainsKey(show.date))
@@ -845,22 +844,51 @@ namespace Relisten.Import
                 );
             }
 
-            var changed = false;
-            if ((dbSource.taper_notes ?? "") == (show.taper_notes ?? ""))
+            var changed =
+                refresh
+                || !ReferenceEquals(previous, dbSource)
+                || oldType != dbSource.recording_type
+                || oldDetails != dbSource.recording_details;
+            if (changed && !refresh)
             {
-                changed = (
-                    await RecordingStore.SaveAsync(
-                        recordingDb,
-                        dbSource,
-                        recording,
-                        recordings.Policy,
-                        log,
-                        previous: previous
-                    )
-                ).FieldsChanged;
+                stats.Updated++;
             }
             scope.Complete();
             return changed;
+        }
+
+        private async Task<Source> SaveRecordingAsync(
+            Artist artist,
+            PhishinShow show,
+            Source? previous,
+            bool refresh,
+            EffectiveRecording effective
+        )
+        {
+            var source = previous?.CopyForUpdate() ?? new Source();
+            if (refresh)
+            {
+                source.artist_id = artist.id;
+                source.updated_at = show.updated_at;
+                source.venue_id = existingVenues[show.venue.id.ToString()]!.id;
+                source.display_date = show.date;
+                source.upstream_identifier = show.id.ToString();
+                source.is_remaster = show.remastered;
+                source.description ??= "";
+                source.taper_notes = show.taper_notes;
+                source.has_jamcharts = show.tags.Any(t => t.name == "Jamcharts");
+            }
+            effective.ApplyTo(source);
+            if (
+                !refresh
+                && previous != null
+                && previous.is_soundboard == source.is_soundboard
+                && RecordingFields.For(previous) == effective.Credits
+            )
+            {
+                return previous;
+            }
+            return await _sourceService.Save(source);
         }
     }
 }

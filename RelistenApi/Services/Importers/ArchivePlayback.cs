@@ -16,6 +16,8 @@ internal sealed record ArchivePlayback(
     int Seconds
 )
 {
+    public string Url(string identifier) => $"https://archive.org/download/{identifier}/{Mp3.name}";
+
     public static bool IsPlayable(File? file) =>
         file is { format: "VBR MP3", name: not null, length: not null };
 

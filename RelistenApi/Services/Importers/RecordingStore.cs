@@ -9,7 +9,6 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Relisten.Api.Models;
 using Relisten.Normalization;
-using Relisten.Normalization.Recordings;
 using Relisten.Normalization.Songs;
 
 namespace Relisten.Import;
@@ -42,248 +41,226 @@ internal static class RecordingStore
         }
     }
 
-    public static Task<ArchiveEdits> SaveAsync(
+    // Both importers lock the existing source first. Return each connection
+    // to the ambient transaction before a provider calls its normal services.
+    public static async Task<(Source Source, ArchiveEdits Edits)> ImportAsync(
         DbService db,
-        Source source,
+        Source? previous,
+        ProviderRecording input,
         PreparedRecording? prepared,
         RecordingPolicy policy,
         ILogger logger,
-        ArchivePlayback[]? playback = null,
-        Source? previous = null,
-        RecordingFields? tags = null
-    ) =>
-        db.WithWriteConnection(async c =>
-        {
-            await c.ExecuteAsync("SAVEPOINT recording_metadata");
-            var fallback = ArchiveEdits.None;
-            PublishedRecording? prior = null;
-            try
-            {
-                var stored = await c.QuerySingleOrDefaultAsync<string>(
-                    "SELECT applied::text FROM source_recording_metadata WHERE source_uuid=@uuid",
-                    new { source.uuid }
-                );
-                prior =
-                    stored == null ? null : JsonSerializer.Deserialize<PublishedRecording>(stored);
-                var input = new PublicationInput(source, previous, playback, prior, tags);
-                fallback = input.Retained;
-                var vocabulary =
-                    prepared?.VocabularyStamp == null
-                        ? null
-                        : await SongVocabulary.LoadAsync(
-                            (NpgsqlConnection)c,
-                            null,
-                            prepared.ArtistUuid
-                        );
-                if (
-                    vocabulary != null
-                    && RecordingIngestor.Stamp(vocabulary) != prepared!.VocabularyStamp
-                )
-                {
-                    prepared = prepared with
-                    {
-                        Failure = "VocabularyChanged",
-                        Proposal = null,
-                        Fingerprint = null,
-                        Revision = null,
-                    };
-                }
-                var curated = playback != null && await CuratedAsync(c, source.id);
-                var next = input.Resolve(policy, prepared, curated);
-                if (policy.Titles && !curated && vocabulary != null && next.Edits.Titles.Length > 0)
-                {
-                    next = await PublishedSongs.ProtectAsync(
-                        (NpgsqlConnection)c,
-                        source.id,
-                        prepared!.ArtistUuid,
-                        vocabulary,
-                        next,
-                        input.Retained
-                    );
-                }
-                var (receipt, sourceChanged) = await PublishSourceAsync(
-                    c,
-                    source,
-                    previous,
-                    policy,
-                    prior,
-                    prepared,
-                    next.Receipt
-                );
-                await SaveReceiptAsync(c, source.uuid, prepared, stored, receipt);
-                var changed = await WriteCreditsAsync(c, source, next.Fields);
-                await c.ExecuteAsync("RELEASE SAVEPOINT recording_metadata");
-                return next.Edits with
-                {
-                    FieldsChanged = changed || sourceChanged,
-                    Previous = prior,
-                    PreserveExisting = curated && policy.Mode("Titles") != PublicationMode.Withdraw,
-                    WithdrawSets =
-                        policy.Mode("Sets") == PublicationMode.Withdraw
-                        && input.Retained.Sets.Length > 0,
-                };
-            }
-            catch (Exception e) when (e is not OutOfMemoryException)
-            {
-                await c.ExecuteAsync(
-                    "ROLLBACK TO SAVEPOINT recording_metadata; RELEASE SAVEPOINT recording_metadata"
-                );
-                logger.LogWarning(
-                    "Recording metadata unavailable for {Source} ({Error})",
-                    source.uuid,
-                    e.GetType().Name
-                );
-                if (previous != null)
-                {
-                    await RestoreOwnedAsync(c, source, previous, prior);
-                }
-                return fallback with { PreserveExisting = true };
-            }
-        });
-
-    private static async Task<(PublishedRecording? Receipt, bool Changed)> PublishSourceAsync(
-        IDbConnection c,
-        Source source,
-        Source? previous,
-        RecordingPolicy policy,
-        PublishedRecording? prior,
-        PreparedRecording? prepared,
-        PublishedRecording? receipt
+        Func<EffectiveRecording, Task<Source>> save
     )
     {
-        var venue = await RecordingVenue.ApplyAsync(
-            c,
-            source,
-            previous,
-            policy,
-            prior?.Place,
-            prepared?.Proposal
-        );
-        var audio = await RecordingAudio.ApplyAsync(
-            c,
-            source,
-            policy,
-            prior?.Audio,
-            previous != null,
-            prepared?.Proposal
-        );
-        var details = await PublishedDetails.ApplyAsync(
-            c,
-            source,
-            policy,
-            prior?.Details,
-            prepared?.Proposal
-        );
-
-        if (venue.Fill != null || audio.Fill != null || details.Owned != null)
+        await db.WithWriteConnection(c => c.ExecuteAsync("SAVEPOINT recording_metadata"));
+        try
         {
-            receipt ??= new PublishedRecording(
-                prepared?.Revision ?? prior!.Revision,
-                null,
-                new(),
-                [],
-                []
+            var plan = await db.WithWriteConnection(c =>
+                PlanAsync((NpgsqlConnection)c, previous, input, prepared, policy)
             );
-            receipt = receipt with
+            var source = await save(plan.Effective);
+            await db.WithWriteConnection(async c =>
             {
-                Place = venue.Fill,
-                Audio = audio.Fill,
-                Details = details.Owned,
+                await SaveDetailsAsync(c, source, previous, plan.Effective);
+                await SaveReceiptAsync(
+                    c,
+                    source.uuid,
+                    plan.Prepared,
+                    plan.Stored,
+                    plan.Effective.Receipt(input, plan.Prepared?.Revision)
+                );
+                await c.ExecuteAsync("RELEASE SAVEPOINT recording_metadata");
+            });
+            return (source, plan.Effective.Edits);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException and not OperationCanceledException)
+        {
+            await db.WithWriteConnection(c =>
+                c.ExecuteAsync(
+                    "ROLLBACK TO SAVEPOINT recording_metadata; RELEASE SAVEPOINT recording_metadata"
+                )
+            );
+            logger.LogWarning(
+                "Recording metadata unavailable for {Source} ({Error})",
+                previous?.uuid,
+                e.GetType().Name
+            );
+            // A missing migration must not break a provider refresh. Leave
+            // existing playback alone when we cannot establish ownership.
+            var fallback = RecordingEnrichment.Resolve(input, null, policy, previous);
+            return (await save(fallback), ArchiveEdits.None with { PreserveExisting = true });
+        }
+    }
+
+    private sealed record ImportPlan(
+        EffectiveRecording Effective,
+        PreparedRecording? Prepared,
+        string? Stored
+    );
+
+    private static async Task<ImportPlan> PlanAsync(
+        NpgsqlConnection c,
+        Source? previous,
+        ProviderRecording input,
+        PreparedRecording? prepared,
+        RecordingPolicy policy
+    )
+    {
+        var stored =
+            previous == null
+                ? null
+                : await c.QuerySingleOrDefaultAsync<string>(
+                    "SELECT applied::text FROM source_recording_metadata WHERE source_uuid=@uuid",
+                    new { previous.uuid }
+                );
+        var prior = stored == null ? null : JsonSerializer.Deserialize<RecordingReceipt>(stored);
+        var vocabulary =
+            prepared?.VocabularyStamp == null
+                ? null
+                : await SongVocabulary.LoadAsync(c, null, prepared.ArtistUuid);
+        if (vocabulary != null && RecordingIngestor.Stamp(vocabulary) != prepared!.VocabularyStamp)
+        {
+            prepared = prepared with
+            {
+                Failure = "VocabularyChanged",
+                Proposal = null,
+                Fingerprint = null,
+                Revision = null,
             };
         }
 
-        return (receipt, venue.Changed || audio.Changed || details.Changed);
+        prepared = await ReuseOnFailureAsync(c, previous, input, prior, prepared);
+        var urls = input.PlaybackUrls;
+        var curated =
+            input.Playback != null && previous != null
+                ? await CuratedAsync(c, previous.id, urls)
+                : null;
+        var next = RecordingEnrichment.Resolve(
+            input,
+            prepared?.Proposal,
+            policy,
+            previous,
+            prior,
+            curated
+        );
+        if (previous != null && vocabulary != null && next.Edits.Titles.Length > 0)
+        {
+            next = next with
+            {
+                Edits = await PublishedSongs.ProtectAsync(
+                    c,
+                    previous.id,
+                    prepared!.ArtistUuid,
+                    vocabulary,
+                    next.Edits,
+                    urls
+                ),
+            };
+        }
+        return new(next, prepared, stored);
     }
 
-    // The provider's upsert precedes the optional savepoint. Restore only fills
-    // that still belonged to us on the locked row before the failed refresh.
-    private static async Task RestoreOwnedAsync(
+    private static async Task<PreparedRecording?> ReuseOnFailureAsync(
         IDbConnection c,
-        Source source,
-        Source previous,
-        PublishedRecording? prior
+        Source? previous,
+        ProviderRecording input,
+        RecordingReceipt? prior,
+        PreparedRecording? prepared
     )
     {
-        await WriteCreditsAsync(
-            c,
-            source,
-            RecordingFields.For(source).Fill(RecordingFields.For(previous))
-        );
-        var venue =
-            prior?.Place is { } place
-            && previous.venue_id == place.Published
-            && source.venue_id == place.Original
-                ? previous.venue_id
-                : source.venue_id;
-        var board =
-            prior?.Audio?.Soundboard?.Published == previous.is_soundboard
-                ? previous.is_soundboard
-                : source.is_soundboard;
-        if (venue != source.venue_id || board != source.is_soundboard)
+        if (
+            prior?.InputKey != null
+            && prior.InputKey == input.InputKey
+            && prepared != null
+            && (prepared.Revision == null || prepared.Revision == prior.Revision)
+            && prepared.Proposal is not { Complete: true, RetryModel: false }
+        )
         {
-            await c.ExecuteAsync(
-                "UPDATE sources SET venue_id=@venue,is_soundboard=@board WHERE id=@id",
-                new
-                {
-                    source.id,
-                    venue,
-                    board,
-                }
+            // A transient failure isn't an instruction to undo a successful
+            // extraction. Only reuse it for the same provider input.
+            var cached = await c.QuerySingleOrDefaultAsync<(string Fingerprint, string Result)>(
+                "SELECT fingerprint,result::text FROM source_recording_metadata WHERE source_uuid=@uuid",
+                new { previous!.uuid }
             );
+            if (cached.Result != null)
+            {
+                return prepared with
+                {
+                    // Failure before reading the input has no new fingerprint.
+                    // The result and its fingerprint must stay paired in storage.
+                    Fingerprint = prepared.Fingerprint ?? cached.Fingerprint,
+                    Proposal = JsonSerializer.Deserialize<RecordingProposal>(cached.Result),
+                    Revision = prior.Revision,
+                };
+            }
         }
+
+        return prepared;
     }
 
-    private static Task<bool> CuratedAsync(IDbConnection c, int id) =>
-        c.ExecuteScalarAsync<bool>(
+    // These two new columns are optional until the migrations have run.
+    private static async Task SaveDetailsAsync(
+        IDbConnection c,
+        Source source,
+        Source? previous,
+        EffectiveRecording effective
+    )
+    {
+        var json = effective.Details == null ? null : JsonSerializer.Serialize(effective.Details);
+        if (
+            (previous?.recording_type ?? "unknown") == effective.Type
+            && (
+                previous?.RecordingDetails is { } details ? JsonSerializer.Serialize(details) : null
+            ) == json
+        )
+        {
+            return;
+        }
+        await c.ExecuteAsync(
             """
-            SELECT EXISTS (SELECT FROM source_tracks t JOIN norm.track_songs ts ON ts.track_uuid=t.uuid
-            WHERE t.source_id=@id AND ts.author_type IN (@userType,@moderator))
+            UPDATE sources SET recording_type=@type, recording_details=@json::jsonb WHERE id=@id
             """,
             new
             {
-                id,
-                userType = AuthorTypes.User,
-                moderator = AuthorTypes.Moderator,
+                source.id,
+                effective.Type,
+                json,
             }
         );
+        source.recording_type = effective.Type;
+        source.recording_details = json;
+    }
 
-    private static async Task<bool> WriteCreditsAsync(
-        IDbConnection c,
-        Source source,
-        RecordingFields next
-    )
-    {
-        if (RecordingFields.For(source) == next)
-        {
-            return false;
-        }
-        return await c.ExecuteAsync(
+    private static async Task<HashSet<int>> CuratedAsync(IDbConnection c, int id, string[] urls) =>
+        (
+            await c.QueryAsync<int>(
                 """
-                UPDATE sources SET taper=@Taper,transferrer=@Transfer,source=@Source,lineage=@Lineage
-                WHERE id=@id AND (taper,transferrer,source,lineage) IS DISTINCT FROM (@Taper,@Transfer,@Source,@Lineage)
+                SELECT DISTINCT array_position(@urls,t.mp3_url::text) FROM source_tracks t JOIN norm.track_songs ts ON ts.track_uuid=t.uuid
+                WHERE t.source_id=@id AND t.mp3_url=ANY(@urls) AND ts.author_type IN (@userType,@moderator)
                 """,
                 new
                 {
-                    source.id,
-                    Taper = next.Taper,
-                    Transfer = next.Transfer,
-                    Source = next.Source,
-                    Lineage = next.Lineage,
+                    id,
+                    urls,
+                    userType = AuthorTypes.User,
+                    moderator = AuthorTypes.Moderator,
                 }
-            ) != 0;
-    }
+            )
+        ).ToHashSet();
 
     private static async Task SaveReceiptAsync(
         IDbConnection c,
         Guid uuid,
         PreparedRecording? prepared,
         string? stored,
-        PublishedRecording? receipt
+        RecordingReceipt? receipt
     )
     {
         var applied = receipt == null ? null : JsonSerializer.Serialize(receipt);
         if (
             prepared == null
+            || prepared.Waiting
             || prepared.Failure == null
                 && prepared.Proposal is { RetryModel: true } or { Complete: false }
         )
@@ -307,7 +284,9 @@ internal static class RecordingStore
               CASE WHEN @failure IS NULL THEN 0 ELSE 1 END,
               CASE WHEN @failure IS NOT NULL THEN now()+interval '15 minutes' END)
             ON CONFLICT(source_uuid) DO UPDATE SET
-              fingerprint=excluded.fingerprint,result=excluded.result,applied=excluded.applied,
+              fingerprint=excluded.fingerprint,
+              result=excluded.result,
+              applied=excluded.applied,
               request_key=coalesce(excluded.request_key,m.request_key),reply=coalesce(excluded.reply,m.reply),
               failure=excluded.failure,
               attempts=CASE WHEN excluded.failure IS NULL THEN 0

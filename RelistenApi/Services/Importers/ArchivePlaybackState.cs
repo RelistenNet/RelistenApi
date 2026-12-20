@@ -46,7 +46,10 @@ internal sealed class ArchivePlaybackState
         track.Position <= rows.Length
         && rows[track.Position - 1] is { } row
         && row.Position == track.Position
-        && row.Seconds == track.Seconds
+        && SameAudio(track, row);
+
+    private static bool SameAudio(ArchivePlayback track, Row row) =>
+        row.Seconds == track.Seconds
         && row.Url.EndsWith("/" + track.Mp3.name, StringComparison.Ordinal)
         && row.Md5 == track.Mp3.md5
         && (
@@ -56,29 +59,40 @@ internal sealed class ArchivePlaybackState
                     && row.FlacMd5 == track.Flac.md5
         );
 
-    public Dictionary<int, string> ResolveTitles(ArchivePlayback[] playback, ArchiveEdits edits)
+    public Dictionary<int, string> ResolveTitles(
+        string identifier,
+        ArchivePlayback[] playback,
+        ArchiveEdits edits
+    )
     {
         var titles = edits.Titles.ToDictionary(t => t.Position, t => t.Title!);
-        foreach (var track in playback.Where(SameAudio))
+        // A file can move when archive.org adds an earlier track. The upsert
+        // preserves its identity by MP3 URL, so edits must follow that URL too.
+        var byUrl = rows.ToDictionary(r => r.Url);
+        foreach (var track in playback)
         {
-            var current = rows[track.Position - 1].Title;
-            if (edits.PreserveExisting)
+            if (!byUrl.TryGetValue(track.Url(identifier), out var row))
+            {
+                continue;
+            }
+            var current = row.Title;
+            if (edits.PreserveExisting || edits.Curated?.Contains(track.Position) == true)
             {
                 titles[track.Position] = current;
                 continue;
             }
-            var prior = edits.Previous?.Titles.FirstOrDefault(t =>
-                t.Position == track.Position && t.File == track.Mp3.name
-            );
-            // Only undo a title we still own. A new upstream title wins over
-            // a stale fill, and a subsequent manual correction survives rollback.
+            if (!SameAudio(track, row))
+            {
+                continue;
+            }
+            var prior = edits.PreviousTitles?.GetValueOrDefault(row.Position);
+            // A manual correction after publication survives an ordinary reimport.
             if (
                 current != track.Title
-                && current != prior?.Title
+                && (prior == null || prior != RecordingIngestor.Stamp(current))
                 && (
                     prior != null
                     || titles.ContainsKey(track.Position)
-                    || edits.PreserveExisting
                     || track.Title == track.Mp3.name
                 )
             )
@@ -100,7 +114,7 @@ internal sealed class ArchivePlaybackState
         {
             return false;
         }
-        if (edits.PreserveExisting && !edits.WithdrawSets)
+        if (edits.PreserveExisting)
         {
             return true;
         }

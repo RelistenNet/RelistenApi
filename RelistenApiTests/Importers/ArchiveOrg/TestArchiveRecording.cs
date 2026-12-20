@@ -182,7 +182,7 @@ public class TestArchiveRecording
     }
 
     [Test]
-    public void AContradictoryDateStaysVisibleAndDisqualifiesTheTapeAsADonor()
+    public void AContradictoryDateStaysVisible()
     {
         var item = new ArchiveRecording(
             "phish1997-02-22",
@@ -198,7 +198,6 @@ public class TestArchiveRecording
 
         result.Date.Should().Be("1997-02-21");
         result.Review.Should().Contain(c => c.Field == "date" && c.Proposed == "1997-02-22");
-        ShowEnricher.ComparisonIssue(result).Should().NotBeNull();
     }
 
     [TestCase("[]")]

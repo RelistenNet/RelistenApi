@@ -296,6 +296,26 @@ public sealed partial class ArchiveRecording
 {
     private readonly RootObject item;
     private readonly RecordingFile[] tracks;
+
+    internal static ArchiveTextFile[] TextFiles(RootObject item) =>
+        item.files!.Where(f =>
+                f?.source == "original"
+                && !string.IsNullOrWhiteSpace(f.name)
+                // Some early uploads include a *_meta.txt HTTP header
+                // dump per audio file. These are never recording notes.
+                && !f.name.EndsWith("_meta.txt", StringComparison.OrdinalIgnoreCase)
+                && TextExtension().IsMatch(f.name)
+                && !Checksum().IsMatch(f.name)
+            )
+            .Select(f => new ArchiveTextFile(
+                f.name,
+                f.md5,
+                long.TryParse(f.size, out var size) ? size : null
+            ))
+            .Where(f => f.Size is null or > 0 and <= ArchiveTextFile.MaxBytes)
+            .DistinctBy(f => f.Name)
+            .ToArray();
+
     public IReadOnlyList<ArchiveTextFile> Attachments { get; }
     public string[]? Collections => item.metadata.CollectionNames();
 
@@ -335,24 +355,7 @@ public sealed partial class ArchiveRecording
             throw new InvalidDataException("archive.org item has no playable VBR MP3 files.");
         }
 
-        Attachments = item
-            .files.Where(f =>
-                f?.source == "original"
-                && !string.IsNullOrWhiteSpace(f.name)
-                // Some early uploads include a *_meta.txt HTTP header
-                // dump per audio file. These are never recording notes.
-                && !f.name.EndsWith("_meta.txt", StringComparison.OrdinalIgnoreCase)
-                && TextExtension().IsMatch(f.name)
-                && !Checksum().IsMatch(f.name)
-            )
-            .Select(f => new ArchiveTextFile(
-                f.name,
-                f.md5,
-                long.TryParse(f.size, out var size) ? size : null
-            ))
-            .Where(f => f.Size is null or > 0 and <= ArchiveTextFile.MaxBytes)
-            .DistinctBy(f => f.Name)
-            .ToArray();
+        Attachments = TextFiles(item);
     }
 
     private static OriginalAudio? OriginalAudioFor(ArchivePlayback track)
@@ -421,11 +424,12 @@ public sealed partial class ArchiveRecording
                 ? string.Join(", ", names.Where(v => v.Type == JTokenType.String))
             : metadata.creator?.Type == JTokenType.String ? metadata.creator.ToString()
             : null;
+        var place = new ArchivePlace(metadata.venue, metadata.coverage);
         return new RecordingInput(
             metadata.identifier,
             Field(creators),
             date,
-            Field(metadata.venue),
+            place.MissingName ? null : Field(metadata.venue),
             Field(metadata.coverage),
             Field(metadata.source),
             Field(metadata.lineage),

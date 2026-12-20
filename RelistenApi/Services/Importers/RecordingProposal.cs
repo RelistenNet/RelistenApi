@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Relisten.Normalization.Recordings;
@@ -92,15 +93,6 @@ internal sealed record RecordingProposal(
         };
     }
 
-    [System.Text.Json.Serialization.JsonIgnore]
-    public string? SupportedType =>
-        Complete
-        && !RetryModel
-        && Recording.Kind is "SBD" or "AUD" or "Matrix" or "FM"
-        && Recording.Evidence.ContainsKey("kind")
-            ? Recording.Kind
-            : null;
-
     public RecordingFields Fields()
     {
         string? Credit(string role)
@@ -187,10 +179,9 @@ internal sealed record RecordingProposal(
 internal sealed record ArchiveEdits(
     PlayableTrack[] Titles,
     SetStart[] Sets,
-    bool FieldsChanged = false,
-    PublishedRecording? Previous = null,
+    Dictionary<int, string>? PreviousTitles = null,
     bool PreserveExisting = false,
-    bool WithdrawSets = false
+    HashSet<int>? Curated = null
 )
 {
     public static readonly ArchiveEdits None = new([], []);

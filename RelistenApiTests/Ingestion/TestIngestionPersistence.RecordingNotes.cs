@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json.Linq;
 using Relisten.Normalization.Songs;
+using Relisten.Normalization.Venues;
 
 namespace RelistenApiTests.Ingestion;
 
@@ -14,7 +15,11 @@ public partial class TestIngestionPersistence
 
     private sealed class ModelStub : ICatalogueModel
     {
-        public string ModelId => "test-recordings";
+        public bool Unavailable;
+        public string ModelId =>
+            Unavailable
+                ? throw new InvalidOperationException("No configured model")
+                : "test-recordings";
         public int Calls;
         public bool Reject;
 
@@ -47,6 +52,7 @@ public partial class TestIngestionPersistence
     {
         recordingModel.Calls = 0;
         recordingModel.Reject = false;
+        recordingModel.Unavailable = false;
         var config = RecordingConfig;
         var values = new Dictionary<string, string?>
         {
@@ -60,7 +66,6 @@ public partial class TestIngestionPersistence
             ["RecordingMetadata:PublishLocation"] = "true",
             ["RecordingMetadata:PublishTitles"] = "true",
             ["RecordingMetadata:PublishSets"] = "true",
-            ["RecordingMetadata:Rollback"] = "false",
         };
         var previous = values.Keys.ToDictionary(k => k, k => config[k]);
         foreach (var (key, value) in values)
@@ -111,17 +116,109 @@ public partial class TestIngestionPersistence
         first.Quote.Should().Contain("Schoeps MK41");
         RecordingConfig["RecordingMetadata:PublishEquipment"] = "false";
         await RunProviderJob(null);
-        (await Read()).Should().Be(first);
-        try
+        (await Read()).Should().Be(("AUD", (string?)null));
+    }
+
+    [Test]
+    public async Task ShowVenueVotesPreferKnownLocationsAndKeepCurrentTies()
+    {
+        ServeRecording();
+        await Import(item: RecordingId);
+        await db.WithWriteConnection(async c =>
         {
-            RecordingConfig["RecordingMetadata:RollbackEquipment"] = "true";
-            await RunProviderJob(null);
-            (await Read()).Should().Be(("AUD", (string?)null));
-        }
-        finally
-        {
-            RecordingConfig["RecordingMetadata:RollbackEquipment"] = null;
-        }
+            async Task<int> Tape(string name, string location)
+            {
+                return await c.QuerySingleAsync<int>(
+                    """
+                    WITH place AS (
+                        INSERT INTO venues(artist_id,name,location,upstream_identifier,slug,updated_at,uuid)
+                        VALUES (@artistId,@name,@location,gen_random_uuid()::text,gen_random_uuid()::text,now(),gen_random_uuid())
+                        RETURNING id
+                    )
+                    INSERT INTO sources (artist_id,display_date,venue_id,upstream_identifier,uuid,
+                        updated_at,description,avg_rating,num_reviews,is_soundboard,is_remaster,has_jamcharts)
+                    SELECT @artistId,'2000-01-01',id,gen_random_uuid()::text,gen_random_uuid(),
+                        now(),'',0,0,false,false,false FROM place RETURNING venue_id
+                    """,
+                    new
+                    {
+                        artistId,
+                        name,
+                        location,
+                    }
+                );
+            }
+
+            Task<int> Pick() =>
+                c.QuerySingleAsync<int>(
+                    $"SELECT venue_id FROM ({ShowVenueSelection.Sql}) AS selection",
+                    new { venueArtists = new[] { artistId } }
+                );
+            await c.ExecuteAsync(
+                "UPDATE sources SET venue_id=null WHERE artist_id=@artistId",
+                new { artistId }
+            );
+            var hall = await Tape("Palace Theatre", "Unknown Location");
+            await Tape("Unknown Venue", "Albany, NY");
+            (await Pick()).Should().Be(hall);
+            var other = await Tape("The Egg", "Albany, NY");
+            (await Pick()).Should().Be(other);
+            var palace = await Tape("Palace Theatre", "Albany, NY");
+            await c.ExecuteAsync(
+                "UPDATE shows SET venue_id=@palace WHERE artist_id=@artistId",
+                new { artistId, palace }
+            );
+            (await Pick()).Should().Be(palace);
+            await Tape("THE EGG", "Albany, NY");
+            await Tape("Newer Venue", "Albany, NY");
+            (await Pick()).Should().Be(other);
+
+            await c.ExecuteAsync(
+                """
+                INSERT INTO upstream_sources(id,name) VALUES (2,'phish.in') ON CONFLICT DO NOTHING;
+                UPDATE sources SET venue_id=@hall WHERE artist_id=@artistId AND venue_id IS NULL;
+                UPDATE links l SET upstream_source_id=u.id FROM sources s,upstream_sources u
+                WHERE s.id=l.source_id AND s.artist_id=@artistId AND u.name='phish.in';
+                """,
+                new { artistId, hall }
+            );
+            (await Pick()).Should().Be(hall);
+        });
+    }
+
+    [Test]
+    public async Task RecordingNotesUseOrdinaryVenueCreationAndReimportRestoresCoverage()
+    {
+        using var settings = EnableNotes();
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                "UPDATE features SET per_source_venues=true WHERE artist_id=@artistId",
+                new { artistId }
+            )
+        );
+        var data = JObject.Parse(Metadata("Native song"));
+        var meta = data["metadata"]!;
+        meta["venue"] = "Albany, NY";
+        meta["coverage"] = "Albany, NY";
+        meta["description"] = "Venue: Palace Theatre\nLocation: Albany, NY";
+        upstream.Respond = uri =>
+            uri.AbsolutePath.StartsWith("/metadata/") ? data.ToString() : Listing;
+        Task<(string Name, string Town)> Read() =>
+            db.WithWriteConnection(c =>
+                c.QuerySingleAsync<(string, string)>(
+                    "SELECT v.name,v.location FROM venues v JOIN sources s ON s.venue_id=v.id WHERE s.artist_id=@artistId",
+                    new { artistId }
+                )
+            );
+        await Import(item: RecordingId);
+        (await Read()).Should().Be(("Palace Theatre", "Albany, NY"));
+        RecordingConfig["RecordingMetadata:PublishVenue"] = "false";
+        await Import(item: RecordingId);
+        (await Read()).Should().Be(("Albany, NY", "Albany, NY"));
+        RecordingConfig["RecordingMetadata:PublishVenue"] = "true";
+        meta["venue"] = "The Egg";
+        await Import(item: RecordingId);
+        (await Read()).Should().Be(("The Egg", "Albany, NY"));
     }
 
     [Test]
@@ -138,10 +235,26 @@ public partial class TestIngestionPersistence
         await Import();
         var before = await PhishInTracksForShow(1);
         (await RecordingNotesRow()).Taper.Should().Be("Jane Smith");
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                "UPDATE sources SET description='Phish.net notes' WHERE artist_id=@artistId",
+                new { artistId }
+            )
+        );
         RecordingConfig["RecordingMetadata:PublishCredits"] = "false";
         await RunProviderJob(null);
-        (await RecordingNotesRow()).Transfer.Should().Be("Bob Jones");
+        (await RecordingNotesRow()).Transfer.Should().BeNullOrEmpty();
 
+        (
+            await db.WithWriteConnection(c =>
+                c.ExecuteScalarAsync<string>(
+                    "SELECT description FROM sources WHERE artist_id=@artistId LIMIT 1",
+                    new { artistId }
+                )
+            )
+        )
+            .Should()
+            .Be("Phish.net notes");
         name = "Pat Jones";
         RecordingConfig["RecordingMetadata:PublishCredits"] = "true";
         await Import();
@@ -152,7 +265,8 @@ public partial class TestIngestionPersistence
                 new { artistId }
             )
         );
-        RecordingConfig["RecordingMetadata:Rollback"] = "true";
+        RecordingConfig["RecordingMetadata:Mode"] = null;
+        await RunProviderJob(null);
         await RunProviderJob(null);
         var reverted = await RecordingNotesRow();
         reverted.Taper.Should().Be("Manual edit");
@@ -337,12 +451,42 @@ public partial class TestIngestionPersistence
         response = Sheet;
         config["RecordingMetadata:Mode"] = null;
         await RunProviderJob(RecordingId);
-        (await RecordingTracks()).Last().Should().Be(("Morning Dew", 1));
-        config["RecordingMetadata:Rollback"] = "true";
-        await Import(item: RecordingId);
+        (await RecordingNotesRow()).Transfer.Should().BeNullOrEmpty();
         (await RecordingTracks())
             .Should()
             .Equal(("t01.mp3", 0), ("t02.mp3", 0), ("t03.mp3", 0), ("t04.mp3", 0));
+    }
+
+    [Test]
+    public async Task RecordingNotesKeepTheLastReadingOnlyWhileProviderInputMatches()
+    {
+        using var settings = EnableNotes("Combined");
+        var data = SheetMetadata();
+        upstream.Respond = uri =>
+            uri.AbsolutePath.StartsWith("/metadata/") ? data.ToString()
+            : uri.AbsolutePath.StartsWith("/download/") ? Sheet
+            : Listing;
+        await Import(item: RecordingId);
+        recordingModel.Unavailable = true;
+        await Import(item: RecordingId);
+        (await RecordingTracks()).Last().Should().Be(("Morning Dew", 1));
+        (
+            await db.WithWriteConnection(c =>
+                c.ExecuteScalarAsync<int>(
+                    "SELECT attempts FROM source_recording_metadata m JOIN sources s ON m.source_uuid=s.uuid WHERE s.artist_id=@artistId",
+                    new { artistId }
+                )
+            )
+        )
+            .Should()
+            .Be(1);
+
+        data["metadata"]!["description"] = "Different recording";
+        await Import(item: RecordingId);
+        (await RecordingTracks()).Last().Should().Be(("t04.mp3", 0));
+        recordingModel.Unavailable = false;
+        await Import(item: RecordingId);
+        (await RecordingTracks()).Last().Should().Be(("Morning Dew", 1));
     }
 
     [Test]
@@ -378,15 +522,42 @@ public partial class TestIngestionPersistence
                 new { artistId, run = Guid.NewGuid() }
             )
         );
-        config["RecordingMetadata:Rollback"] = "true";
+        config["RecordingMetadata:Mode"] = null;
         await Import(item: RecordingId);
-        await Import(item: RecordingId);
-        (await RecordingTracks()).Last().Title.Should().Be("Manual title");
-        config["RecordingMetadata:Rollback"] = "false";
         await Import(item: RecordingId);
         (await RecordingTracks())
             .Should()
             .Equal(("Native opening", 0), ("t02.mp3", 0), ("t03.mp3", 0), ("Manual title", 0));
+        config["RecordingMetadata:Mode"] = "Parser";
+        await Import(item: RecordingId);
+        (await RecordingTracks())
+            .Should()
+            .Equal(
+                ("Native opening", 0),
+                ("Cassidy", 0),
+                ("Eyes of the World", 1),
+                ("Manual title", 1)
+            );
+
+        ((JArray)metadata["files"]!).Insert(
+            0,
+            JObject.FromObject(
+                new
+                {
+                    name = "t00.mp3",
+                    format = "VBR MP3",
+                    title = "Intro",
+                    length = "0:18",
+                    md5 = "intro",
+                }
+            )
+        );
+        await Import(item: RecordingId);
+        (await RecordingTracks())
+            .Select(r => r.Title)
+            .Should()
+            .HaveCount(5)
+            .And.EndWith("Manual title");
     }
 
     [Test]
