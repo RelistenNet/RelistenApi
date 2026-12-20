@@ -2060,8 +2060,10 @@ public class TestRecordingExtraction
         result
             .Tracks.Select(t => t.Title)
             .Should()
-            .Equal("Crowd", "Help on the Way", "Help on the Way", "Slipknot");
-        result.Review.Should().Contain(c => c.Track == 2 && c.Proposed == "Smokestack Lightning");
+            .Equal("Crowd", "Smokestack Lightning", "Help on the Way", "Slipknot");
+        result.Tracks[1].OriginalTitle.Should().Be("Help on the Way");
+        result.Tracks[1].Action.Should().Be(TitleAction.CorrectShift);
+        result.Tracks[1].Placement.Should().Be(HeadingMatch.Duration);
     }
 
     [Test]

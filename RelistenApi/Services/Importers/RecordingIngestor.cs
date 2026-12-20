@@ -249,7 +249,7 @@ public sealed class RecordingIngestor(
         var parser = RecordingExtractor.Parse(input, titles);
         return prepared with
         {
-            Proposal = RecordingProposal.From(parser, null, material.Complete) with
+            Proposal = RecordingProposal.From(parser, null, material.Complete, input, titles) with
             {
                 RetryModel = combined && material.Complete,
             },
@@ -282,7 +282,7 @@ public sealed class RecordingIngestor(
         );
         return prepared with
         {
-            Proposal = RecordingProposal.From(comparison.Combined, model, true),
+            Proposal = RecordingProposal.From(comparison.Combined, model, true, input, titles),
             RequestKey = request.Key,
             Reply = request.Answer,
         };

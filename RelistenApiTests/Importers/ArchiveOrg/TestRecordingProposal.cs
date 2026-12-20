@@ -24,21 +24,20 @@ internal class TestRecordingProposal
         var files = new[] { "Reba", "Cavern", "Halley's Comet" }
             .Select((song, i) => new RecordingFile(i + 1, $"t0{i + 1}.mp3", 300, song))
             .ToArray();
-        var result = RecordingExtractor.Parse(
-            new RecordingInput(
-                "item",
-                "Phish",
-                "2010-06-18",
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                files,
-                []
-            )
+        var input = new RecordingInput(
+            "item",
+            "Phish",
+            "2010-06-18",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            files,
+            []
         );
+        var result = RecordingExtractor.Parse(input);
         var sheet = new Support(
             Confidence.Exact,
             "Set 2 before Cavern",
@@ -83,7 +82,9 @@ internal class TestRecordingProposal
                 Review = review,
             },
             null,
-            true
+            true,
+            input,
+            RecordingTitles.TextOnly
         );
         var playback = files
             .Select(f => new ArchivePlayback(
@@ -104,5 +105,41 @@ internal class TestRecordingProposal
             .Sets.Select(s => s.StartTrack)
             .Should()
             .Equal(expected is int position ? [1, position] : []);
+    }
+
+    [Test]
+    public void PublishATimedCorrectionWhenTheDisplacedSongIsOnAnotherFile()
+    {
+        var input = RecordingInput.PhishIn("item", "1995-12-02", "") with
+        {
+            Files =
+            [
+                new RecordingFile(1, "d1t01.mp3", 92, "Crowd"),
+                new RecordingFile(2, "d1t04.mp3", 292, "Help on the Way"),
+                new RecordingFile(3, "d1t02.mp3", 224, "Track 3"),
+                new RecordingFile(4, "d1t03.mp3", 324, "Track 4"),
+            ],
+            Documents =
+            [
+                new RecordingText(
+                    "sheet.txt",
+                    "CD 1\nCrowd   1.32\nHelp on the Way   3.44\nSlipknot   5.24\nSmokestack Lightning   4.52"
+                ),
+            ],
+        };
+        var playback = input
+            .Files.Select(f => new ArchivePlayback(
+                f.Position,
+                new File { name = f.Name },
+                null,
+                f.Title,
+                f.Seconds
+            ))
+            .ToArray();
+        var result = RecordingExtractor.Parse(input);
+        var edits = RecordingProposal
+            .From(result, null, true, input, RecordingTitles.TextOnly)
+            .Edits(playback);
+        edits.Titles.Should().Contain(t => t.Position == 2 && t.Title == "Smokestack Lightning");
     }
 }

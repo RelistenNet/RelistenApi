@@ -13,7 +13,7 @@ namespace Relisten.Normalization.Recordings;
 /// and uses that same response for both the model and combined results.
 public static partial class RecordingExtractor
 {
-    public const string Version = "recording/3";
+    public const string Version = "recording/4";
 
     public static RecordingResult Parse(RecordingInput input, RecordingTitles? titles = null)
     {
@@ -94,9 +94,10 @@ public static partial class RecordingExtractor
             );
         }
 
+        var list = primary.Setlist.Count == 0 && extra != null ? extra.Setlist : primary.Setlist;
         var names = NameCandidates(primary, extra).ToLookup(c => c.Track);
         var tracks = material
-            .Playback.Select(t => ResolveTitle(material, t, names[t.Position], review))
+            .Playback.Select(t => ResolveTitle(material, t, names[t.Position], list, review))
             .ToArray();
         FillRepeatedAudio(tracks, material.Titles, review);
 
@@ -104,7 +105,6 @@ public static partial class RecordingExtractor
             .Starts.Concat(extra?.Starts ?? [])
             .Select(s => LocateHeading(s, primary.Names, material.Titles));
         var sets = new SetPlacement(tracks, review).Resolve(starts);
-        var list = primary.Setlist.Count == 0 && extra != null ? extra.Setlist : primary.Setlist;
         var (venue, location, details) = RecordingFacts.Resolve(
             material,
             [.. primary.Details, .. extra?.Details ?? []],
@@ -186,6 +186,7 @@ public static partial class RecordingExtractor
             {
                 Action = TitleAction.FillGap,
                 Title = copy.Title,
+                CopiedFrom = copy.Position,
                 Parts = copy.Parts,
                 Support = new Support(
                     Confidence.Likely,
@@ -354,6 +355,7 @@ public static partial class RecordingExtractor
         RecordingMaterial material,
         RecordingTrack track,
         IEnumerable<NameClaim> proposals,
+        IReadOnlyList<PrintedSong> printed,
         List<Conflict> review
     )
     {
@@ -375,6 +377,7 @@ public static partial class RecordingExtractor
                     new(file.Name, 0, file.Title)
                 )
                 : null;
+        HeadingMatch? placement = null;
         var candidates = proposals
             .Where(c => !track.IsSeriesCaption || titles.Key(c.Parsed) != track.Identity)
             .Where(c => !track.RepeatsFilename(c.Title))
@@ -394,14 +397,33 @@ public static partial class RecordingExtractor
                     track.Identity == titles.Key(best.Parsed) || track.FileAbbreviation(best.Parsed)
                 );
 
-            if (!disputed && (title == null || expansion || fromName))
+            var shifted =
+                !disputed
+                && title != null
+                && !fromName
+                && !expansion
+                && choices.Count == 1
+                && track.Identity != titles.Key(best.Parsed)
+                && best.Basis is LinkBasis.Timing or LinkBasis.FileCode
+                && RecordingTitlePolicy.IsShift(
+                    track.Parsed,
+                    track.Position,
+                    material.Playback.Length,
+                    best.Basis.OpeningFileMatch(),
+                    printed,
+                    titles
+                );
+
+            if (!disputed && (title == null || expansion || fromName || shifted))
             {
                 action =
-                    expansion ? TitleAction.ExpandMedley
+                    shifted ? TitleAction.CorrectShift
+                    : expansion ? TitleAction.ExpandMedley
                     : fromName ? TitleAction.ReadFilename
                     : TitleAction.FillGap;
                 title = best.Title;
                 support = best.Support;
+                placement = best.Basis.OpeningFileMatch();
             }
 
             var selected =
@@ -449,7 +471,10 @@ public static partial class RecordingExtractor
                 : TitleParser.Parse(title)
             ),
             support
-        );
+        )
+        {
+            Placement = placement,
+        };
     }
 
     // A summary can identify the opening song but find its name on

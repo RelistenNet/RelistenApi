@@ -68,6 +68,7 @@ public enum TitleAction
     ReadFilename,
     FillGap,
     ExpandMedley,
+    CorrectShift,
 }
 
 public sealed record PlayableTrack(
@@ -81,6 +82,12 @@ public sealed record PlayableTrack(
     Support? Support
 )
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public HeadingMatch? Placement { get; init; }
+
+    [JsonIgnore]
+    public int? CopiedFrom { get; init; }
+
     [JsonIgnore]
     public bool IsLeadIn =>
         Title != null

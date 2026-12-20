@@ -19,8 +19,14 @@ internal sealed record RecordingProposal(
     bool RetryModel = false
 )
 {
-    public static RecordingProposal From(RecordingResult result, string? model, bool complete) =>
-        new(
+    public static RecordingProposal From(
+        RecordingResult result,
+        string? model,
+        bool complete,
+        RecordingInput input,
+        RecordingTitles titles
+    ) =>
+        new RecordingProposal(
             result.Recording,
             result.Venue,
             result.Location,
@@ -29,6 +35,7 @@ internal sealed record RecordingProposal(
                     t.Action
                         is TitleAction.FillGap
                             or TitleAction.ReadFilename
+                            or TitleAction.CorrectShift
                             or TitleAction.ExpandMedley
                 )
                 .ToArray(),
@@ -37,7 +44,53 @@ internal sealed record RecordingProposal(
             result.Review.ToArray(),
             model,
             complete
-        );
+        ).ProtectTitles(input, titles);
+
+    // Save refused edits with the evidence so a cache hit cannot publish one
+    // that was rejected during extraction.
+    private RecordingProposal ProtectTitles(RecordingInput input, RecordingTitles titles)
+    {
+        if (Titles.Length == 0)
+        {
+            return this;
+        }
+
+        var policy = new RecordingTitlePolicy(input, titles);
+        var blocked = Titles
+            .Where(t =>
+                t.Title != null
+                && policy.Decide(t.Position, t.Title, t.Placement, Setlist) == TitleDecision.Review
+            )
+            .Select(t => t.Position)
+            .ToHashSet();
+        if (blocked.Count == 0)
+        {
+            return this;
+        }
+
+        // A repeated encoding must not inherit a rejected name through the copy.
+        var refused = Titles
+            .Where(t =>
+                blocked.Contains(t.Position)
+                || t.CopiedFrom is int origin && blocked.Contains(origin)
+            )
+            .ToArray();
+        var conflicts = refused
+            .Where(t => t.Support != null)
+            .Select(t => new Conflict(
+                "title",
+                t.Position,
+                t.OriginalTitle,
+                t.Title!,
+                "The existing name or the source of this copied title needs review.",
+                t.Support!.Evidence
+            ));
+        return this with
+        {
+            Titles = Titles.Except(refused).ToArray(),
+            Review = [.. Review, .. conflicts],
+        };
+    }
 
     public RecordingFields Fields()
     {
