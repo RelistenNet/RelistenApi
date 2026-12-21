@@ -18,10 +18,15 @@ internal sealed record ProviderRecording(
     ArchivePlace? Place = null,
     ArchivePlayback[]? Playback = null,
     string? InputKey = null,
-    string? Identifier = null
+    string? Identifier = null,
+    string? Description = null,
+    string? Notes = null
 )
 {
     public string[] PlaybackUrls => Playback?.Select(t => t.Url(Identifier!)).ToArray() ?? [];
+
+    public string VisibleNotes =>
+        ArchiveRecording.PlainText(Description) + "\n" + ArchiveRecording.PlainText(Notes);
 
     private static bool ProviderSoundboard(Metadata meta) =>
         meta.identifier.EmptyIfNull().ContainsInsensitive("sbd")
@@ -65,7 +70,9 @@ internal sealed record ProviderRecording(
             usePlace ? new(meta.venue, meta.coverage) : null,
             playback,
             key,
-            meta.identifier
+            meta.identifier,
+            meta.description,
+            meta.notes
         );
     }
 }
@@ -140,7 +147,6 @@ internal static class RecordingEnrichment
         RecordingPolicy policy,
         Source? current = null,
         RecordingReceipt? prior = null,
-        HashSet<int>? protectedTitles = null,
         SongVocabulary? vocabulary = null
     )
     {
@@ -178,7 +184,12 @@ internal static class RecordingEnrichment
         var publishTitles = policy.Publishes("Titles");
         var edits =
             input.Playback != null && facts != null
-                ? facts.Edits(input.Playback, publishTitles ? vocabulary : null)
+                ? facts.Edits(
+                    input.Playback,
+                    vocabulary,
+                    publishTitles ? input.VisibleNotes : "",
+                    publishTitles
+                )
                 : ArchiveEdits.None;
         var (type, board) = facts == null ? (null, null) : RecordingEvidence.Audio(facts.Recording);
         return new(
@@ -187,16 +198,11 @@ internal static class RecordingEnrichment
             place,
             policy.Publishes("RecordingType") ? type ?? "unknown" : "unknown",
             facts == null ? null : RecordingDetailsProjection.Read(policy, facts.Recording),
-            new(
-                publishTitles
-                    ? edits
-                        .Titles.Where(t => protectedTitles?.Contains(t.Position) != true)
-                        .ToArray()
-                    : [],
-                policy.Publishes("Sets") ? edits.Sets : [],
-                prior?.TitleStamps,
-                ProtectedTitles: protectedTitles
-            ),
+            edits with
+            {
+                Sets = policy.Publishes("Sets") ? edits.Sets : [],
+                PreviousTitles = prior?.TitleStamps,
+            },
             baseline
         );
     }

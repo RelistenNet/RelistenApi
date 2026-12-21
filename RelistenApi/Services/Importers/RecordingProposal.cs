@@ -138,34 +138,16 @@ internal sealed record RecordingProposal(
         );
     }
 
-    public ArchiveEdits Edits(ArchivePlayback[] playback, SongVocabulary? vocabulary = null)
+    public ArchiveEdits Edits(
+        ArchivePlayback[] playback,
+        SongVocabulary? vocabulary = null,
+        string notes = "",
+        bool publishTitles = true
+    )
     {
         if (!Complete)
         {
             return ArchiveEdits.None;
-        }
-
-        var reviews = Review.ToLookup(c => c.Track);
-        var index = vocabulary is { Songs.Count: > 0 } ? vocabulary.Index() : null;
-        var titles = Titles
-            .Where(t =>
-                t.Position >= 1
-                && t.Position <= playback.Length
-                && t.Support is { OtherIdentifier: null }
-                && !string.IsNullOrWhiteSpace(t.Title)
-                && !reviews.Contains(t.Position)
-                && Matches(t, playback[t.Position - 1])
-            )
-            .Concat(ConfirmedSpellings(playback, reviews, index))
-            .Select(t => new PublishedTitle(t.Position, t.Title!));
-        if (index != null)
-        {
-            // A supported sheet correction takes precedence over removing
-            // decoration from the upstream tag. Neither changes cached evidence.
-            var labels = RecordingLabels.Clean(playback.Select(t => (t.Position, t.Title)), index);
-            titles = titles.Concat(
-                labels.Select(t => new PublishedTitle(t.Position, t.Title, Cleanup: true))
-            );
         }
 
         // SetPlacement removes unresolved ties. A review entry can describe
@@ -186,7 +168,55 @@ internal sealed record RecordingProposal(
                             or HeadingMatch.Model
                     && s.Support is { OtherIdentifier: null }
                 );
-        return new(titles.DistinctBy(t => t.Position).ToArray(), valid ? Sets : []);
+        return new(
+            publishTitles ? PublishTitles(playback, vocabulary, notes).ToArray() : [],
+            valid ? Sets : []
+        );
+    }
+
+    private IEnumerable<PublishedTitle> PublishTitles(
+        ArchivePlayback[] playback,
+        SongVocabulary? vocabulary,
+        string notes
+    )
+    {
+        var reviews = Review.ToLookup(c => c.Track);
+        var index = vocabulary is { Songs.Count: > 0 } ? vocabulary.Index() : null;
+        var confirmed = Titles
+            .Where(t =>
+                t.Position >= 1
+                && t.Position <= playback.Length
+                && t.Support is { OtherIdentifier: null }
+                && !string.IsNullOrWhiteSpace(t.Title)
+                && !reviews.Contains(t.Position)
+                && Matches(t, playback[t.Position - 1])
+            )
+            .Concat(ConfirmedSpellings(playback, reviews, index))
+            .DistinctBy(t => t.Position)
+            .ToDictionary(t => t.Position, t => t.Title!);
+        var labels =
+            index == null
+                ? []
+                : RecordingLabels
+                    .Clean(playback.Select(t => (t.Position, t.Title)), index)
+                    .ToDictionary(t => t.Position, t => t.Title);
+        var presentation = new RecordingPresentation(index, Setlist, notes);
+
+        foreach (var file in playback)
+        {
+            // A supported correction resolves its own review entry. With a
+            // competing title we can still remove verified file numbering.
+            var position = file.Position;
+            var correction = confirmed.GetValueOrDefault(position);
+            var label = correction ?? labels.GetValueOrDefault(position, file.Title);
+            var disputed = correction == null && reviews[position].Any(c => c.Field == "title");
+            var display = disputed ? label : presentation.Display(position, label);
+
+            if (correction != null || display != file.Title)
+            {
+                yield return new PublishedTitle(position, display, Cleanup: correction == null);
+            }
+        }
     }
 
     // Cached proposals can contain either a refused edit or a filename with

@@ -15,6 +15,38 @@ namespace RelistenApiTests.Importers.ArchiveOrg;
 [TestFixture]
 internal class TestRecordingProposal
 {
+    [Test]
+    public void RestoreTheCitedSegueWhenExpandingACachedSheetTitle()
+    {
+        var song = SongId.New();
+        var vocabulary = new SongVocabulary(
+            1,
+            "Phish",
+            "phish",
+            [new(song, "The Oh Kee Pa Ceremony", null)],
+            new Dictionary<string, SongId> { ["oh kee pa"] = song }
+        );
+        var input = RecordingInput.PhishIn("item", "2016-06-28", "");
+        var proposal = RecordingProposal.From(
+            RecordingExtractor.Parse(input),
+            null,
+            true,
+            input,
+            RecordingTitles.TextOnly
+        ) with
+        {
+            Setlist = [new("OH KEE PA", 1, null, new Evidence("sheet.txt", 12, "OH KEE PA >"))],
+        };
+        var playback = new ArchivePlayback(1, new File { name = "t01.mp3" }, null, "OH KEE PA", 92);
+
+        proposal
+            .Edits([playback], vocabulary)
+            .Titles.Single()
+            .Title.Should()
+            .Be("The Oh Kee Pa Ceremony >");
+        proposal.Edits([playback]).Titles.Single().Title.Should().Be("OH KEE PA >");
+    }
+
     [TestCase("Rise > Rise", true)]
     [TestCase("Drums with Oteil", true)]
     [TestCase("Rise > Drums", false)]

@@ -604,6 +604,11 @@ public partial class TestIngestionPersistence
             .Equal("Tuning", "Mike's Song", "Crosseyed and Painless >", tags[3]);
         recordingModel.Calls.Should().Be(1);
 
+        // A change confined to the notes must not turn the existing local
+        // correction into an importer-owned title on the next refresh.
+        data["metadata"]!["notes"] = "Recorded from the balcony.";
+        await Import(item: RecordingId);
+
         // A vocabulary edit invalidates the extraction cache, but the upstream
         // recording still has the same tags when we withdraw the cleanup.
         await db.WithWriteConnection(c =>
@@ -655,7 +660,7 @@ public partial class TestIngestionPersistence
         RecordingConfig["RecordingMetadata:PublishTitles"] = "true";
         await QueueRecordings();
         await Import();
-        string[] expected = ["Crowd", "Mike's Song", "Crosseyed And Painless", "Shade"];
+        string[] expected = ["Crowd", "Mike's Song >", "Crosseyed And Painless", "Shade"];
         (await RecordingTracks()).Select(t => t.Title).Should().Equal(expected);
         recordingModel.Calls.Should().Be(1);
 

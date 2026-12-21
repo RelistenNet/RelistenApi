@@ -20,18 +20,42 @@ internal static class PublishedSongs
         int PreviousPosition,
         string Title,
         bool Curated
+    );
+
+    // Never claim a local correction simply because we would publish the
+    // same spelling. Even a notes-only edit can change the provider key.
+    public static ArchiveEdits KeepLocalTitles(
+        ArchiveEdits edits,
+        CurrentTrack[] tracks,
+        ArchivePlayback[] playback,
+        bool unchanged
     )
     {
-        // With unchanged provider input a title we didn't write is a local edit.
-        // Even if it equals our proposal, claiming it would undo it on rollback.
-        public bool IsProtected(ArchivePlayback file, RecordingReceipt? prior, bool unchanged) =>
-            Curated
-            || (
-                unchanged
-                && Title != file.Title
-                && prior?.TitleStamps.GetValueOrDefault(PreviousPosition)
-                    != RecordingIngestor.Stamp(Title)
-            );
+        var titles = edits.Titles.ToDictionary(t => t.Position);
+        var keep = new HashSet<int>();
+        foreach (var track in tracks)
+        {
+            var position = track.Position;
+            var agrees = titles.GetValueOrDefault(position)?.Title == track.Title;
+            if (
+                track.Curated
+                || (
+                    (unchanged || agrees)
+                    && track.Title != playback[position - 1].Title
+                    && edits.PreviousTitles?.GetValueOrDefault(track.PreviousPosition)
+                        != RecordingIngestor.Stamp(track.Title)
+                )
+            )
+            {
+                keep.Add(position);
+            }
+        }
+
+        return edits with
+        {
+            Titles = edits.Titles.Where(t => !keep.Contains(t.Position)).ToArray(),
+            ProtectedTitles = keep,
+        };
     }
 
     // Follow the same MP3 URL as the playback upsert when a file moves.

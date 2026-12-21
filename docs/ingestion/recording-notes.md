@@ -57,7 +57,7 @@ Each switch defaults to off. Prefix a field below with `RecordingMetadata__Publi
 | --- | --- |
 | Taper, Transfer, Source, Lineage | Fill blank credits and signal paths with cited values. Credits enables all four unless an individual switch overrides it. |
 | Venue, Location | For archive.org artists with per-source venues, fill blanks and Unknown values. A venue identical to coverage also counts as missing. The importer looks up or creates the ordinary artist venue. |
-| Titles | On archive.org, publish supported song placements and clean up numbered tags as described below. Keep curator rulings and existing song links. |
+| Titles | On archive.org, publish supported song placements, clean up file labels and restore the taper’s notation as described below. Keep curator rulings and existing song links. |
 | Sets | On archive.org, publish divisions supported by the recording. The printed setlist stays in the proposal. |
 | RecordingType | Expose SBD, AUD, FM, Matrix or unknown. |
 | Soundboard | SBD and FM set the flag. FM keeps its broadcast type. AUD clears the flag. A Matrix with a board feed sets it, an audience-only mix clears it and an unspecified mix retains the provider flag. |
@@ -71,9 +71,15 @@ The importer can recognize a song without changing its title. For example, the o
 
 A supported title from the notes takes precedence. For a numbered filename, the importer can recover a spelling from a single review entry when the file and notes agree on position and the printed title resolves exactly to the song suggested by the filename.
 
-For remaining tags, the importer checks the artist’s song names and aliases. It can drop an audio extension alone. Removing a prefix requires at least three tracks with the same numbering pattern and offset from playback position. That sequence can also identify a numbered tuning or crowd tag. The remaining words, qualifiers and segues stay as printed. A cleanup must preserve existing song IDs in order.
+For remaining tags, the importer can remove an audio extension when the artist’s vocabulary confirms the song. Removing a prefix requires at least three tracks with the same numbering pattern and offset from playback position. That sequence can also identify a numbered tuning or crowd tag.
 
-The importer runs these checks on cached proposals too. To update existing sources, mark only the affected recordings due with `retry_at`. The refresh still fetches archive.org item metadata. Unchanged inputs reuse the stored extraction.
+The artist’s song catalog supplies spelling. An exact match can restore the case of an all-caps name or expand an abbreviation like `BOAF` to `Birds of a Feather`. The importer edits the song words in place and checks that the ordered songs, notes, qualifiers and transitions survive. An alias can identify a song without being safe to display. For example, `Axilla II` keeps its version number even when it links to `Axilla`.
+
+The recording supplies the notation, including for artists without a song catalog. A single printed entry linked to this track must agree with the title and cite the transition. If the taper wrote `OH KEE PA >`, the [reviewed Phish aliases](../../tools/ImportSongAliases/README.md) let listeners see `The Oh Kee Pa Ceremony >`. A missing footnote marker also needs a single recognizable explanation in the visible description or notes. Existing markers stay in place.
+
+The importer runs these checks on cached proposals. After changing an artist’s aliases, rematch that artist first. A display cleanup cannot change the ordered IDs of an already linked track. Mark affected recordings due with `retry_at`. A refresh fetches archive.org metadata. Changes to the vocabulary can invalidate a cached proposal even when the files are unchanged.
+
+When a title already matches the proposed spelling and Relisten has no receipt for writing it, the importer leaves it alone. This protects local edits across a notes refresh. It also means that if archive.org replaces a full title with an abbreviation, the previous full title can survive withdrawal.
 
 ## Withdraw one field
 

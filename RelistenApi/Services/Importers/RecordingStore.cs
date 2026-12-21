@@ -149,21 +149,27 @@ internal static class RecordingStore
             prior?.InputKey != null
                 ? prior.InputKey == input.InputKey
                 : cached.Fingerprint != null && cached.Fingerprint == prepared?.Fingerprint;
-        var protectedTitles = tracks
-            .Where(track =>
-                track.IsProtected(input.Playback![track.Position - 1], prior, unchanged)
-            )
-            .Select(track => track.Position)
-            .ToHashSet();
         var next = RecordingEnrichment.Resolve(
             input,
             prepared?.Proposal,
             policy,
             previous,
             prior,
-            protectedTitles,
             vocabulary
         );
+        if (tracks.Length > 0)
+        {
+            next = next with
+            {
+                Edits = PublishedSongs.KeepLocalTitles(
+                    next.Edits,
+                    tracks,
+                    input.Playback!,
+                    unchanged
+                ),
+            };
+        }
+
         if (previous != null && vocabulary != null && next.Edits.Titles.Length > 0)
         {
             next = next with
