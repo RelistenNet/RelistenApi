@@ -41,6 +41,35 @@ public class TestRecordingExtraction
         ) => Task.FromResult(new ModelReply(json, 0, 0));
     }
 
+    [TestCase(305, true)]
+    [TestCase(420, false)]
+    public void ThePrintedSpellingBreaksATieOnlyBetweenCopiesOfTheSameCut(int duration, bool placed)
+    {
+        var song = SongId.New();
+        var titles = new SongVocabulary(
+            1,
+            "Phish",
+            "phish",
+            [new(song, "When the Circus Comes", null)],
+            new Dictionary<string, SongId> { ["when the circus comes to town"] = song }
+        ).Index();
+        var tape = Tape(
+            "Set 1\n01. Reba\n02. Slave\nEncore\n03. When the Circus Comes\n04. Antelope",
+            ("t01 Reba.mp3", 400, null),
+            ("t02 Slave.mp3", 500, null),
+            ("t03 When The Circus Comes To Town.mp3", 304, "When the Circus Comes"),
+            ("t03 When the Circus Comes.mp3", duration, "When the Circus Comes"),
+            ("t04 Antelope.mp3", 604, null)
+        );
+
+        var result = RecordingExtractor.Parse(tape, titles);
+        result
+            .Sets.Where(s => s.Label == "Encore")
+            .Select(s => s.StartTrack)
+            .Should()
+            .Equal(placed ? [4] : Array.Empty<int>());
+    }
+
     [Test]
     public void ALinkedOriginalCanRepairAnEmptyTagOnlyForTheSameCut()
     {

@@ -465,20 +465,16 @@ internal sealed partial class SheetAlignment
 
     private void MatchTitles()
     {
+        static string? FilenameSong(RecordingTrack track) =>
+            RecordingFileNames.FileTitle(System.IO.Path.GetFileName(track.File.Name), track.Code);
+
         var byName = tracks.Where(t => !t.NeedsTitle).ToLookup(t => t.Identity);
         var printed = entries.ToLookup(e => e.Key);
         var byFilename = tracks
-            .Select(t =>
-                (
-                    Track: t,
-                    Song: RecordingFileNames.FileTitle(
-                        System.IO.Path.GetFileName(t.File.Name),
-                        t.Code
-                    )
-                )
-            )
+            .Select(t => (Track: t, Song: FilenameSong(t)))
             .Where(x => x.Song != null)
             .ToLookup(x => material.Titles.Key(TitleParser.Parse(x.Song!)), x => x.Track);
+
         for (var i = 0; i < entries.Count; i++)
         {
             var row = entries[i];
@@ -492,6 +488,21 @@ internal sealed partial class SheetAlignment
             {
                 matches = byName[row.Key].ToArray();
             }
+            else if (matches is [var first, var second] && SameCut(first, second))
+            {
+                // An alias can make two encodings match. Prefer the taper's
+                // literal filename spelling when it identifies exactly one copy.
+                matches = matches
+                    .Where(t =>
+                        string.Equals(
+                            FilenameSong(t),
+                            row.Title,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                    .ToArray();
+            }
+
             if (matches.Length == 0 && row.Key.Contains('|') && row.Title != null)
             {
                 matches = tracks.Where(t => t.FilenameSpells(row.Title)).ToArray();
@@ -503,4 +514,12 @@ internal sealed partial class SheetAlignment
             }
         }
     }
+
+    private static bool SameCut(RecordingTrack first, RecordingTrack second) =>
+        first.Position + 1 == second.Position
+        && first.Code != null
+        && first.Code == second.Code
+        && first.File.Seconds > 0
+        && second.File.Seconds > 0
+        && RecordingTiming.SameAudio(first.File.Seconds, second.File.Seconds);
 }

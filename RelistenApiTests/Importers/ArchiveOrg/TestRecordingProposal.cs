@@ -16,6 +16,43 @@ namespace RelistenApiTests.Importers.ArchiveOrg;
 internal class TestRecordingProposal
 {
     [Test]
+    public void ASectionDisputeDoesNotVetoTheTitleFromTheFile()
+    {
+        const string file = "10 Second Set Intro.mp3";
+        var input = RecordingInput.PhishIn("item", "2017-09-01", "") with
+        {
+            Files = [new RecordingFile(1, file, 85, file)],
+        };
+        var dispute = new Conflict(
+            "section",
+            1,
+            "Set 2",
+            "Set 2",
+            "Different start",
+            new Evidence("notes", 21, "SET TWO")
+        );
+        var proposal = RecordingProposal.From(
+            RecordingExtractor.Parse(input),
+            null,
+            true,
+            input,
+            RecordingTitles.TextOnly
+        ) with
+        {
+            Review = [dispute],
+        };
+        var playback = new ArchivePlayback(1, new File { name = file }, null, file, 85);
+
+        proposal.Edits([playback]).Titles.Single().Title.Should().Be("Second Set Intro");
+
+        var competing = proposal with
+        {
+            Review = [dispute, dispute with { Field = "title", Proposed = "Reba" }],
+        };
+        competing.Edits([playback]).Titles.Should().BeEmpty();
+    }
+
+    [Test]
     public void RestoreTheCitedSegueWhenExpandingACachedSheetTitle()
     {
         var song = SongId.New();
