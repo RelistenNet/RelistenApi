@@ -1,8 +1,9 @@
 # Sharing a Relisten track
 
-A plain song link follows the best available recording. A link with a track ID
-pins one file, even if the title, set, track number or source ranking changes.
-Web and mobile should read both ID formats before either starts sharing them.
+A plain song link follows the best matching recording. Its destination can
+drift as recordings or song matches change. Mobile shares an exact link with
+the six-character track ID. Web can use either format. Both clients should
+read both ID spellings before either starts sharing them.
 
 | Listener intent | Example path |
 | --- | --- |
@@ -38,11 +39,20 @@ camel case. This example uses an illustrative short ID.
 | `upstream_slug` | Alias for the provider title before enrichment. Older archive.org recordings can fall back to the MP3 filename or existing slug. Some earlier spellings are unrecoverable. |
 | `normalized_slug` | Preferred readable name. Uses canonical song names in order when all parts match, otherwise the recording title. |
 
-Within a source, each new slug identifies just one track across all sets.
-Existing slugs take priority, followed by upstream names, then normalized names.
-If two other files already use `tweezer` and `tweezer-2`, a third file gets
-`tweezer-3`. Even a duplicated legacy slug stays reserved. Another source can
-use the same spelling for a different take. Use the ID to pin the exact file.
+## Counting repeats within a source
+
+Each column counts repeats separately in playback order across all sets.
+These two files have different provider titles and the same song match.
+
+| File | `slug` | `upstream_slug` | `normalized_slug` |
+| --- | --- | --- | --- |
+| 1 | `01-tweezermp3` | `01-tweezermp3` | `tweezer` |
+| 2 | `tweezer` | `tweezer` | `tweezer-2` |
+
+On this tape, plain `/tweezer` opens file 1. An older `/tweezer?source=…`
+link opens file 2. An ID always picks its own file, regardless of the text.
+Both new columns are unique within each source. Old `slug` values stay intact,
+including any historical duplicates.
 
 ## Resolving links on web and mobile
 
@@ -56,17 +66,19 @@ and compact song previews can omit the new fields.
    An invalid, conflicting or missing target must never select another song by
    text. If an explicit source contradicts the ID, stop at the requested source.
 2. **Without an ID, honor an explicit source.** Accept a full v4 ID, its
-   26-character suffix, a UUID or a legacy integer. Match the requested slug
-   against `slug`, `upstream_slug` and `normalized_slug` on that source. Count
-   distinct matching tracks, since one file can have three identical names.
-3. **With neither ID nor source**, use the highest-ranked source containing
-   a unique match. Use the same ordering as the recording picker.
+   26-character suffix, a UUID or a legacy integer. On that source only,
+   check `slug` first, then `upstream_slug`, then `normalized_slug`.
+3. **With neither ID nor source**, try tapes in recording picker order.
+   On each tape check `normalized_slug`, then `slug`, then `upstream_slug`.
+   For either text lookup, search the whole tape one column at a time.
+   Take the first match in playback order in the first matching column.
 4. **If the track stays unresolved**, open the requested source if known,
    otherwise the show. Do not autoplay the first file or seek to `?t=`.
    A missing show can still return 404. Apply timestamps only to a resolved track.
 
-Use the same resolution for the page, audio, embed and share preview. To share
-a chosen tape, write `normalized_slug~short_id` even if the tape ranks first.
-If the ID is unavailable, keep the old `slug?source=…` format.
+Use the same resolution for the page, audio, embed and share preview.
+Write `normalized_slug~short_id` for an exact link. If the ID is missing,
+refresh the show once when online. A legacy `slug?source=…` link can still
+identify the recording, but it cannot guarantee the exact file.
 
 [Handling previously cached shows on mobile](mobile-sync.md#opening-track-links-from-an-older-cache)

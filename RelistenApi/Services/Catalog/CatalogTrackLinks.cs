@@ -11,31 +11,25 @@ internal static class CatalogTrackLinks
     {
         foreach (var source in tracks.GroupBy(t => t.source_uuid))
         {
-            AssignSource(source.OrderBy(t => t.track_position).ThenBy(t => t.uuid).ToArray());
+            // URLs with an ID pin the file. Readable names count repeats separately
+            // so a provider spelling never consumes a normalized song's suffix.
+            var upstream = new TrackSlugs();
+            var normalized = new TrackSlugs();
+            foreach (var track in source.OrderBy(t => t.track_position).ThenBy(t => t.uuid))
+            {
+                var original =
+                    track.upstream_title == null
+                        ? track.slug
+                        : SlugUtils.Slugify(track.upstream_title);
+                track.UpstreamSlug = upstream.Next(NonEmpty(original));
+                track.NormalizedSlug = normalized.Next(
+                    NonEmpty(SlugUtils.Slugify(LinkTitle(track)))
+                );
+            }
         }
     }
 
-    private static void AssignSource(CatalogTrack[] ordered)
-    {
-        var slugs = new TrackSlugs();
-        foreach (var track in ordered)
-        {
-            slugs.Reserve(track.slug, track.uuid);
-        }
-
-        foreach (var track in ordered)
-        {
-            track.UpstreamSlug =
-                track.upstream_title == null && slugs.Owns(track.slug, track.uuid)
-                    ? track.slug
-                    : slugs.Next(track.upstream_title ?? track.title, track.uuid);
-        }
-
-        foreach (var track in ordered)
-        {
-            track.NormalizedSlug = slugs.Next(LinkTitle(track), track.uuid);
-        }
-    }
+    private static string NonEmpty(string slug) => slug.Length == 0 ? "track" : slug;
 
     // Do not turn a partial match into a link that drops the rest of a medley.
     private static string LinkTitle(CatalogTrack track)

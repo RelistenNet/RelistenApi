@@ -297,7 +297,7 @@ namespace Relisten.Import
             return SlugUtils.Slugify(full);
         }
 
-        public string SlugifyTrack(string full) => trackSlugs.Next(full);
+        public string SlugifyTrack(string full) => trackSlugs.Next(Slugify(full));
 
         public async Task<ImportStats> RebuildYears(Artist artist)
         {

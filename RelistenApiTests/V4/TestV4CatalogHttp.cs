@@ -139,7 +139,7 @@ public sealed partial class TestV4CatalogHttp
     }
 
     [Test]
-    public async Task Track_aliases_reserve_other_files_legacy_slugs_and_count_repeats_on_direct_reads()
+    public async Task Track_aliases_count_repeats_independently_on_show_and_direct_reads()
     {
         await using var connection = await MigratedTestDatabase.OpenAsync();
         try
@@ -161,15 +161,16 @@ public sealed partial class TestV4CatalogHttp
                 .GetValue<string>()
                 .Should()
                 .Be("scarlet-begonias-fire-on-the-mountain");
-            first["upstream_slug"]!.GetValue<string>().Should().Be("tweezer-reprise-3");
+            first["upstream_slug"]!.GetValue<string>().Should().Be("tweezer-reprise");
             tracks[1]!["upstream_slug"]!.GetValue<string>().Should().Be("02-mike-s-songmp3");
-            tracks[1]!["normalized_slug"]!.GetValue<string>().Should().Be("tweezer-reprise-2");
-            tracks[2]!["normalized_slug"]!.GetValue<string>().Should().Be("tweezer-reprise");
+            tracks[1]!["normalized_slug"]!.GetValue<string>().Should().Be("tweezer-reprise");
+            tracks[2]!["upstream_slug"]!.GetValue<string>().Should().Be("tweezer-reprise-2");
+            tracks[2]!["normalized_slug"]!.GetValue<string>().Should().Be("tweezer-reprise-2");
 
             var direct = await GetJson(
-                "/api/v4/source-tracks/" + tracks[1]!["id"]!.GetValue<string>()
+                "/api/v4/source-tracks/" + tracks[2]!["id"]!.GetValue<string>()
             );
-            JsonNode.DeepEquals(direct, tracks[1]).Should().BeTrue();
+            JsonNode.DeepEquals(direct, tracks[2]).Should().BeTrue();
         }
         finally
         {

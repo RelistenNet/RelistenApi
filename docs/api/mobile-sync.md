@@ -69,8 +69,11 @@ listener to that show, including offline.
   before choosing a tape. The current loop skips every tape without `?source=`.
   Compare an unprefixed v4 source value after restoring `source_`. Retain
   integer lookup and UUID support. Re-resolve when only the slug or query changes.
-- Try the cached show first. If an ID or alias is missing or ambiguous, fetch
-  one complete show when online. For a known UUID, use
+- Try the cached show first. Follow the [column priority](track-links.md#resolving-links-on-web-and-mobile)
+  even when two columns match different files. If an ID, alias or higher-priority
+  column is missing, fetch one complete show when online before autoplay.
+  Offline, a plain link can use the best cached spelling. An explicit ID
+  always requires an exact match. For a known UUID, use
   `showWithSources(showUuid, { force: true })` through the show repository.
   A 304 cannot populate missing Realm fields. For a cold link use
   `showWithSourcesOnDate`. Apply the response and resolve once more. Ignore a
@@ -79,7 +82,11 @@ listener to that show, including offline.
   only for listeners who enabled autoplay, otherwise use `focusTrackUuid`.
   If still unresolved offline or after a failed refresh, keep a known source
   or open the cached show with neither track option. If the show is unavailable offline,
-  offer retry. Keep existing URL generation until web and mobile readers ship.
+  offer retry.
+- Once both readers ship, share `normalized_slug~short_id` for every track.
+  If the cached track lacks an ID, refresh once when online. If the ID is
+  still unavailable, offer to share the recording without a track segment,
+  for example `/phish/2026/10/12?source=0hn2d0n6bfed8jcymzpp3j5x2x`.
 
 Check an old Realm file with downloads before release. An online link with a
 new ID should refresh just that show and find the requested track even after
