@@ -29,6 +29,30 @@ public class TestRecordingPresentation
             .Be("Birds of a Feather -> AXILLA II (w/ Trey) >");
     }
 
+    [Test]
+    public void InsertingSpacesMustNotChangeAKnownSongOnFirstImport()
+    {
+        var songs = new SongVocabulary(
+            1,
+            "Artist",
+            "artist",
+            [new(SongId.New(), "Thunderhead", null), new(SongId.New(), "Thunder Head", null)],
+            new Dictionary<string, SongId>()
+        ).Index();
+        const string name = "Set1T01Thunderhead.mp3";
+        var entry = new PrintedSong(
+            "Thunder Head",
+            1,
+            null,
+            new Evidence("sheet.txt", 1, "01. Thunder Head")
+        );
+        var display = new RecordingPresentation(songs, [entry], "");
+        display
+            .DisplayJoinedFilename(new RecordingFile(1, name, 250, name), entry.Title)
+            .Should()
+            .BeNull();
+    }
+
     [TestCase("01. Bertha* -> [03:00]", "* with guests", "Bertha* ->")]
     [TestCase("01. Bertha* ->", "* Cover art by Bob", "Bertha ->")]
     [TestCase("Bertha[1] >", "[1] Bertha\n[2] Jack Straw", "Bertha >")]
