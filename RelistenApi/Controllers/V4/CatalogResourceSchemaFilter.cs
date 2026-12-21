@@ -15,15 +15,14 @@ namespace Relisten.Controllers.V4;
 /// <summary>Documents always-present response fields and nullable v4 values accurately.</summary>
 internal sealed class CatalogResourceSchemaFilter : ISchemaFilter
 {
-    private static readonly DefaultContractResolver Resolver = new();
-
     public void Apply(IOpenApiSchema schema, SchemaFilterContext context)
     {
         if (
             schema is not OpenApiSchema model
             || schema.Properties is null
             || !UsesCatalogContract(context.Type)
-            || Resolver.ResolveContract(context.Type) is not JsonObjectContract contract
+            || CatalogJsonResult.Resolver.ResolveContract(context.Type)
+                is not JsonObjectContract contract
         )
         {
             return;

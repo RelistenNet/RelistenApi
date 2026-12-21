@@ -158,6 +158,7 @@ public static class V4CatalogRegistration
         options.MapType<Relisten.Normalization.ArtistVenueId>(() =>
             ShortId(PublicIdPrefixes.ArtistVenue)
         );
+        options.SchemaFilter<CatalogPropertyNames>();
         options.SchemaFilter<CatalogResourceSchemaFilter>();
         options.ParameterFilter<CatalogQueryParameterSchema>();
         options.SchemaFilter<CatalogResolveRequestSchema>();

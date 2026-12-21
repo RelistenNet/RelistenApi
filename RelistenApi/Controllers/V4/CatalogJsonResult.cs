@@ -16,12 +16,14 @@ namespace Relisten.Controllers.V4;
 /// <summary>Publishes exactly the JSON used for cache validation, after snapshot disposal.</summary>
 internal sealed class CatalogJsonResult(object resource, bool cacheable = true) : IActionResult
 {
+    internal static readonly DefaultContractResolver Resolver = new()
+    {
+        NamingStrategy = new SnakeCaseNamingStrategy(),
+    };
+
     private static readonly JsonSerializerSettings Settings = new()
     {
-        ContractResolver = new DefaultContractResolver
-        {
-            NamingStrategy = new SnakeCaseNamingStrategy(),
-        },
+        ContractResolver = Resolver,
         Converters = { new PublicIdConverter(), new NormalizationEnumConverter() },
         DateTimeZoneHandling = DateTimeZoneHandling.Utc,
     };

@@ -946,9 +946,7 @@ public sealed partial class TestV4CatalogHttp
     [Test]
     public async Task Openapi_property_names_are_snake_case_like_every_v4_body()
     {
-        // Every v4 body is written in snake_case, but the document takes its names from
-        // Newtonsoft contracts. A record without a snake-case JsonObject attribute would
-        // be documented in camelCase, and generated clients would read undefined.
+        // Generated clients read the documented names, including on unannotated records.
         var document = await GetJson("/api-docs/v4/swagger.json");
         var camel = document["components"]!["schemas"]!
             .AsObject()

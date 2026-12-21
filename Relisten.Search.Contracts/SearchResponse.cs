@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Newtonsoft.Json.Serialization;
 
 namespace Relisten.Search;
 
@@ -26,10 +25,8 @@ public sealed record SearchReadings(
 
 public sealed record SearchAvailability(string Catalog, string Playlists);
 
-[Newtonsoft.Json.JsonObject(NamingStrategyType = typeof(SnakeCaseNamingStrategy))]
 public sealed record SearchCollection(string Id, string Name, int ShowCount, int ArtistCount);
 
-[Newtonsoft.Json.JsonObject(NamingStrategyType = typeof(SnakeCaseNamingStrategy))]
 public record SearchPage(
     string Q,
     string? RequestId,
@@ -53,7 +50,6 @@ public record SearchPage(
         new Dictionary<string, int>();
 }
 
-[Newtonsoft.Json.JsonObject(NamingStrategyType = typeof(SnakeCaseNamingStrategy))]
 public sealed record SearchResponse : SearchPage
 {
     public SearchResponse(
