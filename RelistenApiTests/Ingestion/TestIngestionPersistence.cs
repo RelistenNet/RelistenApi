@@ -462,13 +462,26 @@ public partial class TestIngestionPersistence
                 : listing.ToString();
         await RunArchive(temporal);
         logs.Entries.Clear();
-        upstream.Respond = _ => EmptyListing;
+        upstream.Respond = uri =>
+            uri.AbsolutePath.StartsWith("/metadata/") ? """{"errcode":104}""" : EmptyListing;
 
         await RunArchive(temporal);
 
         (await Catalog()).Should().HaveCount(6);
         var guard = logs.Entries.Single(entry => entry.Event == ImportEvents.ArchiveDeletionGuard);
         guard.Fields["SourceDeletionCount"].Should().Be(6);
+        notifications.Messages.Should().ContainSingle();
+
+        // The same empty search is now missing five live tapes and one deleted tape.
+        upstream.Respond = uri =>
+            uri.AbsolutePath.StartsWith("/metadata/")
+                ? uri.Segments.Last() == "fixture-0"
+                    ? """{"errcode":104}"""
+                    : Metadata("Present").Replace("fixture-2000-01-01", uri.Segments.Last())
+                : EmptyListing;
+        await RunArchive(temporal);
+
+        (await Catalog()).Should().HaveCount(5);
         notifications.Messages.Should().ContainSingle();
     }
 
@@ -561,11 +574,23 @@ public partial class TestIngestionPersistence
         }
     }
 
-    private async Task<ArtistImportResult?> RunArchive(bool temporal)
+    [Test]
+    public async Task TargetedHangfireImportLeavesUnrelatedSourcesAlone()
+    {
+        await RunArchive(false);
+        upstream.Respond = uri =>
+            uri.AbsolutePath.StartsWith("/metadata/") ? """{"errcode":104}""" : EmptyListing;
+
+        await RunArchive(false, "other-recording");
+
+        (await Catalog()).Should().ContainSingle();
+    }
+
+    private async Task<ArtistImportResult?> RunArchive(bool temporal, string? identifier = null)
     {
         if (temporal)
         {
-            var result = await Import();
+            var result = await Import(identifier);
             result.FailedItems.Should().Be(0);
             return result;
         }
@@ -579,7 +604,7 @@ public partial class TestIngestionPersistence
         importer.UseIngestionHttpClient(
             new HttpClient(new FixtureRedirectHandler(upstream.Address))
         );
-        await importer.ImportDataForArtist(artist, source, null);
+        await importer.ImportSpecificShowDataForArtist(artist, source, identifier, null);
         return null;
     }
 

@@ -38,7 +38,7 @@ public readonly record struct CatalogSetlistId(long Value);
 [JsonDerivedType(typeof(RefreshFilteredArtist), "filtered-artist")]
 public abstract record ArtistRefreshCommand(ArtistId Artist);
 
-/// <param name="ArchiveDeletionLimit">Per-run candidate allowance; null retains the default guard.</param>
+/// <param name="ArchiveDeletionLimit">Maximum verified removals for this refresh. Defaults to five.</param>
 public sealed record RefreshArtist(ArtistId Artist, int? ArchiveDeletionLimit = null)
     : ArtistRefreshCommand(Artist);
 

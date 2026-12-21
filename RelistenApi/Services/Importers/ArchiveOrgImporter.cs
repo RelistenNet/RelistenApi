@@ -214,30 +214,15 @@ namespace Relisten.Import
                 await docs.AsyncForEachWithProgress(prog, ProcessDocument);
             }
 
-            if (!CurrentImportOptions.IsThinScrape)
+            if (showIdentifier == null && !CurrentImportOptions.IsThinScrape)
             {
-                // we want to keep all the shows from this import--aside from ones that no longer have MP3s
-                var sourcesToKeep = docs.Select(d => d.identifier).Except(identifiersWithoutMP3s);
-                var deletedSourceUpstreamIdentifiers = existingSources
-                    .Select(kvp => kvp.Key)
-                    .Except(sourcesToKeep)
-                    .ToList();
-
-                var verification = await VerifyDeletionCandidatesAsync(
-                    deletedSourceUpstreamIdentifiers,
+                var verification = await CheckRemovalsAsync(
+                    artist,
+                    docs.Select(d => d.identifier),
                     identifiersWithoutMP3s,
-                    http,
-                    message =>
-                    {
-                        ImportProgress.WriteLine(log, ctx, message);
-                    }
+                    ctx
                 );
-
-                if (verification.Guarded)
-                {
-                    await ReportDeletionGuard(artist, deletedSourceUpstreamIdentifiers, ctx);
-                }
-                else if (verification.Identifiers.Count > 0)
+                if (verification.Identifiers.Count > 0)
                 {
                     ImportProgress.WriteLine(
                         log,
@@ -246,7 +231,7 @@ namespace Relisten.Import
                             + $"confirmed deleted upstream or without VBR MP3 files: "
                             + string.Join(',', verification.Identifiers)
                     );
-                    stats.Removed += await _sourceService.RemoveSourcesWithUpstreamIdentifiers(
+                    stats.Removed += await _sourceService.RemoveArchiveSources(
                         artist.id,
                         verification.Identifiers
                     );
@@ -279,6 +264,51 @@ namespace Relisten.Import
             return stats;
         }
 
+        private async Task<ArchiveDeletionVerification> CheckRemovalsAsync(
+            Artist artist,
+            IEnumerable<string> observed,
+            ISet<string> noMp3,
+            PerformContext? ctx,
+            int deletionLimit = MaxSourcesDeletedPerSync
+        )
+        {
+            var existing = await _sourceService.ArchiveIdentifiers(artist.id);
+            var keep = observed.Except(noMp3);
+            var candidates = existing.Except(keep).ToArray();
+            var result = await VerifyDeletionCandidatesAsync(
+                candidates,
+                noMp3,
+                http,
+                message => ImportProgress.WriteLine(log, ctx, message),
+                deletionLimit
+            );
+
+            if (result.SkippedChecks > 0)
+            {
+                log.LogWarning(
+                    "Skipping archive.org cleanup for {ArtistSlug}. Search omitted {MissingCount} recordings",
+                    artist.slug,
+                    result.SkippedChecks
+                );
+                await SendGuardAlert(
+                    $"archive.org search omitted {result.SkippedChecks} recordings for {artist.name} ({artist.slug}). "
+                        + $"Skipped all verification and cleanup because the check limit is {MaxMissingItemChecks}. No sources were deleted.",
+                    ctx
+                );
+            }
+            else if (result.Guarded)
+            {
+                await ReportDeletionGuard(artist, result.VerifiedRemovals, ctx, deletionLimit);
+            }
+
+            return result;
+        }
+
+        // A broken listing can omit thousands of live recordings. Bound the work separately
+        // from the deletion limit. Ten batches at the 20s timeout fit a five-minute activity.
+        private const int MaxMissingItemChecks = 50;
+        private const int ChecksPerBatch = 5;
+
         internal static async Task<ArchiveDeletionVerification> VerifyDeletionCandidatesAsync(
             IReadOnlyCollection<string> candidates,
             ISet<string> identifiersWithoutMP3s,
@@ -287,52 +317,68 @@ namespace Relisten.Import
             int deletionLimit = MaxSourcesDeletedPerSync
         )
         {
-            if (ExceedsDeletionLimit(candidates.Count, deletionLimit))
+            var missing = candidates.Count(id => !identifiersWithoutMP3s.Contains(id));
+            if (missing > MaxMissingItemChecks)
             {
-                return new ArchiveDeletionVerification(true, []);
+                return new([], deletionLimit, missing);
             }
 
-            var decisions = new List<DeletionDecision>();
             var metadataClient = new ArchiveOrgMetadataClient(httpClient);
-            foreach (var identifier in candidates)
+            async Task<DeletionDecision> CheckAsync(string identifier)
             {
-                DeletionDecision decision;
                 if (identifiersWithoutMP3s.Contains(identifier))
                 {
-                    decision = new DeletionDecision(
+                    return new(
                         identifier,
                         "Ineligible",
                         "Metadata contains no VBR MP3 files",
                         true
                     );
                 }
-                else
-                {
-                    var result = await metadataClient.CheckAsync(identifier);
-                    decision = new DeletionDecision(
-                        identifier,
-                        result.Status.ToString(),
-                        result.Reason,
-                        result.Status is ArchiveOrgItemStatus.Deleted or ArchiveOrgItemStatus.Dark
-                    );
-                }
 
-                decisions.Add(decision);
-                log(
-                    $"Archive.org deletion check {identifier}: {decision.Status} ({decision.Reason})"
+                var result = await metadataClient.CheckAsync(identifier);
+                return new(
+                    identifier,
+                    result.Status.ToString(),
+                    result.Reason,
+                    result.Status is ArchiveOrgItemStatus.Deleted or ArchiveOrgItemStatus.Dark
                 );
             }
 
-            return new ArchiveDeletionVerification(false, decisions.ToArray());
+            var decisions = new List<DeletionDecision>();
+            foreach (
+                var batch in candidates
+                    .OrderBy(identifiersWithoutMP3s.Contains)
+                    .Chunk(ChecksPerBatch)
+            )
+            {
+                foreach (var decision in await Task.WhenAll(batch.Select(CheckAsync)))
+                {
+                    decisions.Add(decision);
+                    log(
+                        $"Archive.org deletion check {decision.Identifier}: {decision.Status} ({decision.Reason})"
+                    );
+                }
+            }
+
+            return new(decisions.ToArray(), deletionLimit);
         }
 
-        internal record ArchiveDeletionVerification(bool Guarded, DeletionDecision[] Decisions)
+        internal record ArchiveDeletionVerification(
+            DeletionDecision[] Decisions,
+            int DeletionLimit,
+            int SkippedChecks = 0
+        )
         {
-            internal List<string> Identifiers =>
+            internal List<string> VerifiedRemovals { get; } =
                 Decisions
                     .Where(decision => decision.Delete)
                     .Select(decision => decision.Identifier)
                     .ToList();
+
+            internal bool Guarded =>
+                SkippedChecks > 0 || ExceedsDeletionLimit(VerifiedRemovals.Count, DeletionLimit);
+            internal List<string> Identifiers => Guarded ? [] : VerifiedRemovals;
         }
 
         internal static bool HasNoVbrMp3Files(RootObject details)

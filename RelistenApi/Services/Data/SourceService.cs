@@ -359,43 +359,44 @@ namespace Relisten.Data
             );
         }
 
+        // Recheck ownership when applying a saved plan. Another provider can have
+        // a recording on this artist, even under the same upstream identifier.
+        private const string ArchiveSources = """
+            FROM sources s
+            WHERE s.artist_id = @artistId AND EXISTS (
+                SELECT FROM links l JOIN upstream_sources u ON u.id = l.upstream_source_id
+                WHERE l.source_id = s.id AND l.for_source AND u.name = 'archive.org'
+            )
+            """;
+
+        internal Task<IEnumerable<string>> ArchiveIdentifiers(int artistId) =>
+            db.WithWriteConnection(con =>
+                con.QueryAsync<string>(
+                    $"SELECT s.upstream_identifier {ArchiveSources}",
+                    new { artistId }
+                )
+            );
+
         // Catalog cleanup deliberately retains source_tracks and source_track_plays.
         // Foreign keys detach tracks from deleted sources/sets; a restored upstream
         // item can reattach those same track identities on import.
-        public async Task<int> RemoveSourcesWithUpstreamIdentifiers(
-            int artistId,
-            IEnumerable<string> upstreamIdentifiers,
-            string? providerName = null
-        )
-        {
-            return await db.WithWriteConnection(con =>
+        internal Task<int> RemoveArchiveSources(int artistId, List<string> identifiers) =>
+            db.WithWriteConnection(con =>
                 con.ExecuteAsync(
-                    @"
-                WITH source_ids AS MATERIALIZED (
-                    SELECT id
-                    FROM sources s
-                    WHERE upstream_identifier = ANY(@upstreamIdentifiers)
-                        AND artist_id = @artistId
-                        AND (@providerName::text IS NULL OR EXISTS (
-                            SELECT 1 FROM links l JOIN upstream_sources u ON u.id = l.upstream_source_id
-                            WHERE l.source_id = s.id AND u.name = @providerName
-                        ))
-                ), deleted_review_counts AS (
-                    DELETE FROM source_review_counts
-                    WHERE source_id IN (SELECT id FROM source_ids)
-                )
-                DELETE FROM sources
-                WHERE id IN (SELECT id FROM source_ids)
-            ",
-                    new
-                    {
-                        artistId,
-                        upstreamIdentifiers = upstreamIdentifiers.ToList(),
-                        providerName,
-                    }
+                    $"""
+                    WITH source_ids AS MATERIALIZED (
+                        SELECT s.id {ArchiveSources}
+                        AND s.upstream_identifier = ANY(@identifiers)
+                    ), deleted_review_counts AS (
+                        DELETE FROM source_review_counts
+                        WHERE source_id IN (SELECT id FROM source_ids)
+                    )
+                    DELETE FROM sources
+                    WHERE id IN (SELECT id FROM source_ids)
+                    """,
+                    new { artistId, identifiers }
                 )
             );
-        }
 
         public async Task<Source> Save(Source source)
         {

@@ -1,10 +1,12 @@
 using System;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using Relisten.Ingestion;
 
 namespace Relisten.Vendor.ArchiveOrg;
 
@@ -18,16 +20,34 @@ public enum ArchiveOrgItemStatus
 
 public sealed class ArchiveOrgMetadataClient(HttpClient httpClient)
 {
+    // One client per verification pass. Finish the in-flight batch on throttling,
+    // then defer remaining checks to a later refresh.
+    private volatile bool throttled;
+
     public async Task<(ArchiveOrgItemStatus Status, string Reason)> CheckAsync(string identifier)
     {
+        if (throttled)
+        {
+            return (ArchiveOrgItemStatus.Unknown, "verification deferred after throttling");
+        }
+
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         try
         {
             var url =
                 $"https://archive.org/metadata/{Uri.EscapeDataString(identifier)}?extended_err=1";
-            using var response = await httpClient.GetAsync(url, timeout.Token);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Options.Set(IngestionHttpHandler.HandleErrorsLocally, true);
+            using var response = await httpClient.SendAsync(request, timeout.Token);
             if (!response.IsSuccessStatusCode)
             {
+                if (
+                    response.StatusCode == HttpStatusCode.TooManyRequests
+                    || response.Headers.RetryAfter != null
+                )
+                {
+                    throttled = true;
+                }
                 return (ArchiveOrgItemStatus.Unknown, $"HTTP {(int)response.StatusCode}");
             }
 
