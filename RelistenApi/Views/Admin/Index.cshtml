@@ -129,13 +129,13 @@
                 </select>
             </p>
             <div class="form-group">
-                <label for="archive_deletion_limit">Archive deletion candidate limit</label>
+                <label for="archive_deletion_limit">archive.org removal limit</label>
                 <input type="number" class="form-control" style="max-width: 12em" id="archive_deletion_limit"
                        min="0" max="2147483647" step="1" placeholder="5" aria-describedby="archive_deletion_help"
                        v-model="selected.archive_deletion_limit" v-bind:disabled="selected.upstream_identifier.trim().length > 0"/>
                 <small id="archive_deletion_help" class="help-block">
-                    Optional, for this refresh only. Default: 5. More than this many candidates blocks all cleanup.
-                    Each candidate still requires upstream verification. Single-recording imports never reconcile deletions.
+                    This refresh can remove up to five verified recordings by default. Enter zero to keep them all.
+                    If verified removals exceed the limit or search omits more than 50 recordings, cleanup skips the whole artist.
                 </small>
             </div>
             <p v-if="selected.artist != -1">

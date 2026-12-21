@@ -9,11 +9,11 @@ namespace RelistenApiTests.Importers.ArchiveOrg;
 public class TestArchiveOrgDeletionVerification
 {
     [Test]
-    public async Task BulkGuardRunsBeforeAnyMetadataRequestIncludingNoMp3Candidates()
+    public async Task SearchOutageSkipsAllCleanupWithoutThousandsOfMetadataChecks()
     {
         using var handler = new MetadataHandler();
         using var http = new HttpClient(handler);
-        var candidates = Enumerable.Range(0, 6).Select(i => $"recording-{i}").ToArray();
+        var candidates = Enumerable.Range(0, 5000).Select(i => $"recording-{i}").ToArray();
 
         var result = await ArchiveOrgImporter.VerifyDeletionCandidatesAsync(
             candidates,
@@ -47,7 +47,7 @@ public class TestArchiveOrgDeletionVerification
         );
 
         result.Guarded.Should().BeFalse();
-        result.Identifiers.Should().Equal("deleted", "no-mp3", "dark");
+        result.Identifiers.Should().BeEquivalentTo("deleted", "no-mp3", "dark");
         handler.Requests.Should().HaveCount(4);
         log.Should().HaveCount(5);
         log.Should().Contain(message => message.Contains("unknown: Unknown"));
@@ -73,11 +73,9 @@ public class TestArchiveOrgDeletionVerification
     }
 
     [TestCase(10, false)]
-    [TestCase(11, true)]
-    public async Task OverrideStillRequiresEvidenceAndBlocksAllCandidatesAboveItsLimit(
-        int candidateCount,
-        bool guarded
-    )
+    [TestCase(11, false)]
+    [TestCase(12, true)]
+    public async Task OnlyVerifiedRemovalsCountTowardTheRunLimit(int candidateCount, bool guarded)
     {
         var candidates = Enumerable
             .Range(0, candidateCount)
@@ -99,7 +97,29 @@ public class TestArchiveOrgDeletionVerification
 
         result.Guarded.Should().Be(guarded);
         result.Identifiers.Should().BeEquivalentTo(guarded ? [] : candidates.Skip(1));
-        handler.Requests.Should().HaveCount(guarded ? 0 : candidateCount - 1);
+        handler.Requests.Should().HaveCount(candidateCount - 1);
+    }
+
+    [Test]
+    public async Task ZeroLimitDoesNotAlertForLiveOrUncertainItemsMissingFromSearch()
+    {
+        using var handler = new MetadataHandler(
+            """{"metadata":{"identifier":"other-collection"}}""",
+            "{}"
+        );
+        using var http = new HttpClient(handler);
+
+        var result = await ArchiveOrgImporter.VerifyDeletionCandidatesAsync(
+            ["other-collection", "unknown"],
+            new HashSet<string>(),
+            http,
+            _ => { },
+            deletionLimit: 0
+        );
+
+        result.Guarded.Should().BeFalse();
+        result.Identifiers.Should().BeEmpty();
+        handler.Requests.Should().HaveCount(2);
     }
 
     [Test]

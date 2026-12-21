@@ -4,6 +4,7 @@ using System.Linq;
 using FluentAssertions;
 using NUnit.Framework;
 using Relisten.Import;
+using Relisten.Import.Archive;
 using Relisten.Normalization;
 using Relisten.Normalization.Recordings;
 using Relisten.Normalization.Songs;
@@ -82,6 +83,94 @@ internal class TestRecordingProposal
             .Title.Should()
             .Be("The Oh Kee Pa Ceremony >");
         proposal.Edits([playback]).Titles.Single().Title.Should().Be("OH KEE PA >");
+    }
+
+    [TestCase("Set2T04GoldenAge>.mp3", "Golden Age", "04. Golden Age> [2]", "Golden Age> [2]")]
+    [TestCase("Set2T04DarkStar>.mp3", "Dark Star", "04. Dark Star →", "Dark Star →")]
+    [TestCase(
+        "02Wolfman'sBrother.mp3",
+        "Wolfman's Brother",
+        "02. Wolfman's Brother",
+        "Wolfman's Brother"
+    )]
+    [TestCase("Set1T02TheMomaDance.mp3", "The Moms Dance", "02. The Moms Dance", null)]
+    [TestCase("Set1T02DarkStar(acoustic).mp3", "Dark Star", "02. Dark Star", null)]
+    [TestCase("Set1T027Below.mp3", "Below", "02. Below", null)]
+    [TestCase("Set1T02.Verse2Jam.mp3", "Jam", "02. Jam", null)]
+    [TestCase("Set1T02DarkStar>Space.mp3", "Space", "02. Space", null)]
+    public void ReadJoinedFilenameOnlyWhenTheLinkedNotesAccountForTheWholeName(
+        string file,
+        string printed,
+        string quote,
+        string? expected
+    )
+    {
+        var evidence = new Evidence("metadata.description", 26, quote);
+        var input = RecordingInput.PhishIn("item", "2023-08-26", "");
+        var proposal = RecordingProposal.From(
+            RecordingExtractor.Parse(input),
+            null,
+            true,
+            input,
+            RecordingTitles.TextOnly
+        ) with
+        {
+            Setlist = [new(printed, 2, "Set 2", evidence)],
+            Review = [new("title", 2, file, printed, "Different names", evidence)],
+        };
+        ArchivePlayback[] playback =
+        [
+            new(1, new File { name = "t01.mp3" }, null, "Intro", 60),
+            new(2, new File { name = file }, null, file, 332),
+        ];
+
+        proposal
+            .Edits(playback, notes: "[2] Derek Trucks on guitar")
+            .Titles.Select(t => t.Title)
+            .SingleOrDefault()
+            .Should()
+            .Be(expected);
+    }
+
+    [Test]
+    public void ADirectSheetFillKeepsTheSegueFromTheFilename()
+    {
+        var input = new ArchiveRecording(
+            "test",
+            """
+            {
+                "metadata": {"identifier":"test","date":"2023-08-26","description":"01. Dark Star<br>02. Samson<br>03. Fire"},
+                "files":[
+                    {"name":"show.d1t01DarkStar>.mp3","format":"VBR MP3","length":"230"},
+                    {"name":"show.d1t02Samson.mp3","format":"VBR MP3","length":"152"},
+                    {"name":"show.d1t03Fire.mp3","format":"VBR MP3","length":"284"}
+                ]
+            }
+            """
+        ).Read(new Dictionary<string, string>());
+
+        var proposal = RecordingProposal.From(
+            RecordingExtractor.Parse(input),
+            null,
+            true,
+            input,
+            RecordingTitles.TextOnly
+        );
+        var playback = input
+            .Files.Select(t => new ArchivePlayback(
+                t.Position,
+                new File { name = t.Name },
+                null,
+                t.Title,
+                t.Seconds
+            ))
+            .ToArray();
+
+        proposal
+            .Edits(playback)
+            .Titles.Single(t => t.Position == 1)
+            .Title.Should()
+            .Be("Dark Star >");
     }
 
     [TestCase("Rise > Rise", true)]

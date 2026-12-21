@@ -27,6 +27,36 @@ public readonly partial record struct TrackCode(int? Disc, int? Set, int Number)
         return match.Success ? Read(match) : null;
     }
 
+    // When the sheet supplies the complete song suffix, the remaining stem
+    // must end at a track number. A set or disc can restart its numbering.
+    internal static bool EndsInTrackNumber(string stem, int position, TrackCode? printed)
+    {
+        var track = TrackSuffix().Match(stem);
+        if (track.Success)
+        {
+            // Do not consume a leading digit of the song ("T027Below")
+            // or an extension after the number ("T02.Verse2").
+            var number = track.Groups["n"];
+            if (
+                number.Length > 2
+                || number.Index + number.Length != stem.Length
+                || track.Index > 0 && char.IsLetter(stem[track.Index - 1])
+            )
+            {
+                return false;
+            }
+
+            var code = Read(track);
+            // An unpadded pair could be track 2 followed by "7 Below".
+            return !code.Contradicts(printed)
+                && (code.Number < 10 || code.Number == position || code.Number == printed?.Number);
+        }
+
+        return stem.Length is 1 or 2
+            && int.TryParse(stem, NumberStyles.None, CultureInfo.InvariantCulture, out var bare)
+            && bare == position;
+    }
+
     /// Accept a joined prefix such as "101tuning" only in a consecutive
     /// series. Keep the number as printed. 201 can mean disc 2 or set 2.
     public static TrackCode?[] FromFiles(IReadOnlyList<RecordingFile> files)

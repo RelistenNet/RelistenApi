@@ -13,6 +13,7 @@ internal sealed class ArchivePlaybackState
     private sealed record Row(
         int Position,
         string Title,
+        string? UpstreamTitle,
         int? Seconds,
         string Url,
         string? Md5,
@@ -32,7 +33,8 @@ internal sealed class ArchivePlaybackState
             (
                 await c.QueryAsync<Row>(
                     """
-                    SELECT t.track_position AS Position,t.title,t.duration AS Seconds,t.mp3_url AS Url,t.mp3_md5 AS Md5,
+                    SELECT t.track_position AS Position,t.title,t.upstream_title AS UpstreamTitle,
+                           t.duration AS Seconds,t.mp3_url AS Url,t.mp3_md5 AS Md5,
                            t.flac_url AS Flac,t.flac_md5 AS FlacMd5,s.index AS SetIndex,s.name AS SetName,s.is_encore AS Encore
                     FROM source_tracks t LEFT JOIN source_sets s ON s.id=t.source_set_id
                     WHERE t.source_id=@id AND NOT t.is_orphaned ORDER BY t.track_position
@@ -125,7 +127,9 @@ internal sealed class ArchivePlaybackState
                 0,
                 Array.FindLastIndex(edits.Sets, s => s.StartTrack <= track.Position)
             );
-            return row.Title == titles.GetValueOrDefault(track.Position, track.Title)
+            var display = titles.GetValueOrDefault(track.Position, track.Title);
+            return row.Title == display
+                && (row.UpstreamTitle ?? row.Title) == track.Title
                 && row.SetIndex == index
                 && row.SetName == sets[index].name
                 && row.Encore == sets[index].is_encore;

@@ -261,7 +261,7 @@ namespace Relisten.Import
 
         public abstract UpstreamProvider Provider { get; }
 
-        private IDictionary<string, int> trackSlugCounts { get; } = new Dictionary<string, int>();
+        private TrackSlugs trackSlugs = new();
 
         public void Dispose()
         {
@@ -289,7 +289,7 @@ namespace Relisten.Import
         /// </summary>
         public void ResetTrackSlugCounts()
         {
-            trackSlugCounts.Clear();
+            trackSlugs = new();
         }
 
         public string Slugify(string full)
@@ -297,34 +297,7 @@ namespace Relisten.Import
             return SlugUtils.Slugify(full);
         }
 
-        public string SlugifyTrack(string full)
-        {
-            var slug = Slugify(full);
-
-            if (trackSlugCounts.ContainsKey(slug))
-            {
-                var count = 0;
-                do
-                {
-                    count = trackSlugCounts[slug];
-
-                    count++;
-                    trackSlugCounts[slug] = count;
-
-                    // keep incrementing until we find a slug that isn't taken
-                } while (trackSlugCounts.ContainsKey(slug + $"-{count}"));
-
-                slug += $"-{count}";
-
-                trackSlugCounts[slug] = 1;
-            }
-            else
-            {
-                trackSlugCounts[slug] = 1;
-            }
-
-            return slug;
-        }
+        public string SlugifyTrack(string full) => trackSlugs.Next(Slugify(full));
 
         public async Task<ImportStats> RebuildYears(Artist artist)
         {

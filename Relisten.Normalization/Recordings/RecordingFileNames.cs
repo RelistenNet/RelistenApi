@@ -94,6 +94,39 @@ internal sealed partial class RecordingFileNames(IReadOnlyList<RecordingFile> fi
     )]
     private static partial Regex NumberedSuffix();
 
+    // The sheet supplies word boundaries in "Set2T04GoldenAge>". Require
+    // every character other than spaces, including punctuation and numbers.
+    internal static bool JoinsTrackAndSong(string stem, PrintedSong entry, int position)
+    {
+        var title = entry.Title;
+        if (title.Length < 2 || !char.IsLetter(title[0]))
+        {
+            return false;
+        }
+
+        if (stem.EndsWith('>'))
+        {
+            stem = stem[..^1];
+        }
+
+        if (!stem.EndsWith(title, StringComparison.OrdinalIgnoreCase))
+        {
+            title = title.Replace(" ", "");
+            if (!stem.EndsWith(title, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+
+        var prefix = stem[..^title.Length];
+        return prefix.IndexOfAny(['>', '→', '»', '(', '[']) < 0
+            && TrackCode.EndsInTrackNumber(
+                prefix,
+                position,
+                SheetNotation.ExplicitLocator(entry.Evidence.Quote)
+            );
+    }
+
     internal static string Compact(string value) =>
         TitleNormalizer.Normalize(value, tokens: false).Replace(" ", "");
 

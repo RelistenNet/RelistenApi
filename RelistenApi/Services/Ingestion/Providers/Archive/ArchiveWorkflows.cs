@@ -180,7 +180,7 @@ public sealed class ArchiveWorkflow
     private Task<ArchiveDeletionPlan> VerifyDeletionCandidatesAsync()
     {
         // Existing histories have no override. Keep their activity name, three
-        // arguments, and five-candidate policy unchanged, including pending retries.
+        // arguments and default limit, including pending retries.
         // Only an explicit limit in the durable request selects the new contract.
         if (_input.Request.ArchiveDeletionLimit == null)
         {

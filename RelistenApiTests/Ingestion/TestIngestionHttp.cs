@@ -231,6 +231,35 @@ public class TestIngestionHttp
         server.Requests.Should().Be(3);
     }
 
+    [TestCase(HttpStatusCode.TooManyRequests, 1)]
+    [TestCase(HttpStatusCode.BadGateway, 2)]
+    public async Task DeletionChecksKeepUncertainItemsWithoutRetryingTheWholeActivity(
+        HttpStatusCode failure,
+        int requests
+    )
+    {
+        using var server = new FixtureHttpServer { Status = failure };
+        using var http = new HttpClient(
+            new IngestionHttpHandler(CancellationToken.None)
+            {
+                InnerHandler = new FixtureRedirectHandler(server.Address),
+            }
+        );
+        var client = new ArchiveOrgMetadataClient(http);
+        (await client.CheckAsync("unavailable")).Status.Should().Be(ArchiveOrgItemStatus.Unknown);
+
+        server.Status = HttpStatusCode.OK;
+        server.Respond = _ => """{"errcode":104}""";
+        var next = await client.CheckAsync("removed");
+        server.Requests.Should().Be(requests);
+        next.Status.Should()
+            .Be(
+                failure == HttpStatusCode.TooManyRequests
+                    ? ArchiveOrgItemStatus.Unknown
+                    : ArchiveOrgItemStatus.Deleted
+            );
+    }
+
     [Test]
     public async Task UpstreamRetryAfterControlsTheNextTemporalAttempt()
     {

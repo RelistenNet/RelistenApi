@@ -159,7 +159,8 @@ public sealed class CatalogEntityReader(
         await ApplyTrackNormalization(
             session,
             sources.SelectMany(s => s.Sets).SelectMany(s => s.Tracks).ToArray(),
-            cancellationToken
+            cancellationToken,
+            completeSources: true
         );
         return sources;
     }
@@ -167,7 +168,8 @@ public sealed class CatalogEntityReader(
     internal async Task ApplyTrackNormalization(
         CatalogReadSession session,
         CatalogTrack[] tracks,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        bool completeSources = false
     )
     {
         if (tracks.Length == 0)
@@ -191,7 +193,24 @@ public sealed class CatalogEntityReader(
         ).ToHashSet();
         foreach (var group in tracks.GroupBy(track => approved.Contains(track.artist_uuid)))
         {
-            await trackNormalization.Apply(session, group.ToArray(), group.Key, cancellationToken);
+            if (completeSources)
+            {
+                await trackNormalization.ApplyRecordings(
+                    session,
+                    group.ToArray(),
+                    group.Key,
+                    cancellationToken
+                );
+            }
+            else
+            {
+                await trackNormalization.Apply(
+                    session,
+                    group.ToArray(),
+                    group.Key,
+                    cancellationToken
+                );
+            }
         }
     }
 

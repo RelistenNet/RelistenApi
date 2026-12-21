@@ -189,29 +189,17 @@ public partial class ArchiveOrgImporter
             return new(ArchiveDeletionDisposition.NotApplicable, []);
         }
 
-        var existing = await SourcesForDeletionAsync(context);
-        var observed = selection.ObservedIdentifiers.Select(id => id.Value);
-        var ineligible = noMp3.Select(id => id.Value).ToHashSet();
-        var candidates = existing
-            .Select(source => source.upstream_identifier)
-            .Except(observed.Except(ineligible))
-            .ToArray();
-
-        // The guard limits stored recordings at risk, not skipped upstream items.
-        // Candidates already include existing recordings that lost their MP3s.
-        if (ExceedsDeletionLimit(candidates.Length, deletionLimit))
-        {
-            await ReportDeletionGuard(context.Artist, candidates, null, deletionLimit);
-            return new(ArchiveDeletionDisposition.Guarded, []);
-        }
-
-        var verification = await VerifyDeletionCandidatesAsync(
-            candidates,
-            ineligible,
-            http,
-            message => ImportProgress.WriteLine(log, null, message),
+        var verification = await CheckRemovalsAsync(
+            context.Artist,
+            selection.ObservedIdentifiers.Select(id => id.Value),
+            noMp3.Select(id => id.Value).ToHashSet(),
+            null,
             deletionLimit
         );
+        if (verification.Guarded)
+        {
+            return new(ArchiveDeletionDisposition.Guarded, []);
+        }
 
         return new(
             ArchiveDeletionDisposition.Allowed,
@@ -248,16 +236,10 @@ public partial class ArchiveOrgImporter
                 .ToList();
             if (approved.Count > 0)
             {
-                await _sourceService.RemoveSourcesWithUpstreamIdentifiers(
-                    context.Artist.id,
-                    approved,
-                    IsIntake(context) ? "archive.org" : null
-                );
+                await _sourceService.RemoveArchiveSources(context.Artist.id, approved);
             }
 
-            var current = (await SourcesForDeletionAsync(context))
-                .Select(s => s.upstream_identifier)
-                .ToHashSet();
+            var current = (await _sourceService.ArchiveIdentifiers(context.Artist.id)).ToHashSet();
 
             return new ArchiveDeletionResult(
                 plan.Decisions,
@@ -331,13 +313,6 @@ public partial class ArchiveOrgImporter
 
     private static bool IsIntake(ProviderContext context) =>
         context.Source.upstream_identifier == ArchiveItemScrapeClient.TapersSection;
-
-    private Task<IEnumerable<Relisten.Api.Models.Source>> SourcesForDeletionAsync(
-        ProviderContext context
-    ) =>
-        IsIntake(context)
-            ? _sourceService.AllForArtistWithLinkFromPrimary(context.Artist, "archive.org")
-            : _sourceService.AllForArtistFromPrimary(context.Artist);
 
     private Task<string[]> ReadCreatorsAsync(int artistId) =>
         db.WithWriteConnection(async connection =>

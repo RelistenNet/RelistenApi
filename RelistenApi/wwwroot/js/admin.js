@@ -172,7 +172,7 @@ var refresh = new Vue({
       var limit = this.selected.archive_deletion_limit;
       if (!identifier && limit !== "") {
         if (!Number.isSafeInteger(Number(limit)) || Number(limit) < 0 || Number(limit) > 2147483647) {
-          this.result = "Error: Enter a whole deletion candidate limit of zero or greater.";
+          this.result = "Error: Enter a whole removal limit of zero or greater.";
           this.executionUrl = null;
           return;
         }

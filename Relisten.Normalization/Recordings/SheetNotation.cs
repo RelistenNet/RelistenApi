@@ -551,7 +551,13 @@ internal static partial class SheetNotation
     }
 
     [GeneratedRegex(
-        @"^[ \t]*(?:(?<marker>" + Footnote + @")[ \t]*)??(?<arrow>~?>+|-+>|→|»)?\z",
+        @"^[ \t]*(?:"
+            + Arrow
+            + @"[ \t]+(?<marker>\[\d{1,2}\])|(?:(?<marker>"
+            + Footnote
+            + @")[ \t]*)??"
+            + Arrow
+            + @"?)\z",
         RegexOptions.None,
         RecordingText.MatchTimeoutMs
     )]
@@ -575,12 +581,13 @@ internal static partial class SheetNotation
     // Numbered lists and bullets can look like definitions. Only restore a
     // missing reference for an explicit performance note or credit.
     [GeneratedRegex(
-        @"^(?:w/|(?:with|feat(?:uring)?|guest|first time|1st time|debut|unfinished|teases?|acoustic|dedicated to|includes)\b)|\bcover[.!]?[ \t]*$",
+        @"^(?:w/|(?:with|feat(?:uring)?|guest|first time|1st time|debut|unfinished|teases?|acoustic|dedicated to|includes)\b)|\bon (?:guitar|bass|keys|drums|vocals)[.!]?[ \t]*$|\bcover[.!]?[ \t]*$",
         IgnoreCase,
         RecordingText.MatchTimeoutMs
     )]
     private static partial Regex Explanation();
 
+    private const string Arrow = @"(?<arrow>~?>+|-+>|→|»)";
     private const string Footnote = @"(?:\[\d{1,2}\]|[*#%~†‡^@+&=]+)";
 
     [GeneratedRegex(

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using Relisten.Normalization.Titles;
@@ -16,6 +17,46 @@ public sealed class RecordingPresentation(
 {
     private readonly ILookup<int?, PrintedSong> printed = setlist.ToLookup(s => s.Track);
     private readonly HashSet<string> definitions = SheetNotation.DefinedMarkers(notes);
+
+    // A cached proposal may record the sheet as a correction or as a
+    // competing reading. Only the linked song can supply the missing spaces.
+    public string? DisplayJoinedFilename(RecordingFile file, string candidate)
+    {
+        var stem = Path.GetFileNameWithoutExtension(file.Name);
+        if (
+            file.Title != file.Name
+            || printed[file.Position].Take(2).ToArray() is not [var entry]
+            || entry.Title != candidate
+            || entry.Evidence.Line <= 0
+            || !RecordingFileNames.JoinsTrackAndSong(stem, entry, file.Position)
+        )
+        {
+            return null;
+        }
+
+        // On first import there is no persisted song link for the importer
+        // to protect. A known name must still resolve after inserting spaces.
+        if (songs != null)
+        {
+            var original = TitleParser.Parse(file.Name, file.Position);
+            if (
+                songs.AllPartsKnown(original)
+                && !songs.SameSongs(original, TitleParser.Parse(candidate))
+            )
+            {
+                return null;
+            }
+        }
+
+        var display = Display(file.Position, candidate);
+
+        // A filename can carry a transition even if the printed list omits it.
+        return
+            stem.EndsWith('>')
+            && TitleParser.Parse(display).Parts.LastOrDefault()?.SegueAfter != true
+            ? display + " >"
+            : display;
+    }
 
     public string Display(int position, string title)
     {

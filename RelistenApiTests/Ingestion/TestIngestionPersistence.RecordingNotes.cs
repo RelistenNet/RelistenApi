@@ -514,6 +514,15 @@ public partial class TestIngestionPersistence
         var config = host.Services.GetRequiredService<IConfiguration>();
         using var settings = EnableNotes();
         (await Import(item: RecordingId)).FailedItems.Should().Be(0);
+        Task<(int Id, string? Original)> FirstTrack() =>
+            db.WithWriteConnection(c =>
+                c.QuerySingleAsync<(int, string?)>(
+                    "SELECT short_id,upstream_title FROM source_tracks WHERE artist_id=@artistId AND track_position=1 AND NOT is_orphaned",
+                    new { artistId }
+                )
+            );
+        var originalId = (await FirstTrack()).Id;
+        originalId.Should().BePositive();
         var partial = await RecordingNotesRow();
         JObject.Parse(partial.Proposal)["Complete"]!.Value<bool>().Should().BeFalse();
         partial.Transfer.Should().BeNullOrEmpty();
@@ -523,6 +532,7 @@ public partial class TestIngestionPersistence
         var row = await RecordingNotesRow();
         row.Taper.Should().Be("Native credit");
         row.Transfer.Should().Be("Bob Jones");
+        (await FirstTrack()).Should().Be((originalId, "t01.mp3"));
         (await RecordingTracks())
             .Should()
             .Equal(("Bertha", 0), ("Cassidy", 0), ("Eyes of the World", 1), ("Morning Dew", 1));
@@ -537,6 +547,7 @@ public partial class TestIngestionPersistence
         (await RecordingTracks())
             .Should()
             .Equal(("t01.mp3", 0), ("t02.mp3", 0), ("t03.mp3", 0), ("t04.mp3", 0));
+        (await FirstTrack()).Should().Be((originalId, (string?)null));
     }
 
     private Task SeedRecordingSongs()

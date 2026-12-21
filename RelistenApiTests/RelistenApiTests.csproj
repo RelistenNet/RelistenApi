@@ -49,6 +49,11 @@
       LogicalName="Relisten.GraphQL.Operations.Live.%(Filename)%(Extension)"
     />
     <None
+      Include="../RelistenApi/Migrations/Manual/038_backfill_track_links.sql"
+      Link="Fixtures/backfill-track-links.sql"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None
       Include="../docs/ingestion/queue-recordings.sql"
       Link="Fixtures/queue-recordings.sql"
       CopyToOutputDirectory="PreserveNewest"

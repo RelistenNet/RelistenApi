@@ -14,6 +14,12 @@ internal sealed class IngestionHttpHandler(
     ILogger<IngestionHttpHandler>? log = null
 ) : DelegatingHandler
 {
+    // A batch of independent checks can handle an unavailable item locally.
+    // Retrying the entire Temporal activity would repeat all the successful requests.
+    internal static readonly HttpRequestOptionsKey<bool> HandleErrorsLocally = new(
+        "HandleErrorsLocally"
+    );
+
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
         CancellationToken cancellationToken
@@ -33,10 +39,11 @@ internal sealed class IngestionHttpHandler(
             (int)response.StatusCode,
             url
         );
-        if (
+        request.Options.TryGetValue(HandleErrorsLocally, out var handledByCaller);
+        var retryable =
             response.StatusCode == HttpStatusCode.TooManyRequests
-            || (int)response.StatusCode >= 500
-        )
+            || (int)response.StatusCode >= 500;
+        if (retryable && !handledByCaller)
         {
             var retry = response.Headers.RetryAfter;
             var delay = retry?.Delta ?? (retry?.Date - DateTimeOffset.UtcNow);

@@ -77,7 +77,7 @@ Recordings without usable tracks are skipped.
 
 An intake artist with neither approved labels nor assigned items skips listing
 and deletion checks. Otherwise a full refresh checks only Archive-linked sources
-for that intake artist and keeps the five-candidate deletion limit.
+for that intake artist. The default limit is five verified removals.
 
 ## Catalog search
 
@@ -349,11 +349,15 @@ Archive verification results include fixed deletion evidence in Temporal history
 errcode 104 proves upstream deletion. Boolean `is_dark: true` establishes public
 unavailability and permits catalog cleanup without deleting track rows or playback
 events. A successful metadata parse showing no VBR MP3s provides separate removal
-evidence. The admin's **Archive deletion candidate limit**
-applies only to the requested full refresh. Leaving it blank uses five; zero blocks
-cleanup when any candidate exists. If the candidate count exceeds the limit, none
-are deleted. Candidates within the allowance still require verification. Single-item
-and year-filtered Archive imports do not reconcile deletions.
+evidence. The admin’s **archive.org removal limit** applies to verified
+removals on one full refresh. Blank allows five and zero prevents any removal.
+If search misses six recordings but archive.org confirms only one deletion,
+the default removes just that recording. Six confirmed deletions block all six.
+
+A separate alert means search omitted more than 50 recordings. The importer
+skips verification and cleanup for that artist. Retry after the listing recovers.
+Raising the removal limit cannot bypass this check. Single-item and year-filtered
+imports skip cleanup entirely.
 
 The authenticated full-artist endpoint accepts, for example,
 `POST /api/v2/import/max-creek?archiveDeletionLimit=10`. It preserves the existing
@@ -371,7 +375,7 @@ admin login. Infrastructure and the Switz cross-tailnet grant are documented in
 `relisten-flux/clusters/relisten3-k3s/tailscale/README.md`.
 
 This deletion-limit change supports deployment while imports are running. Existing
-requests omit `ArchiveDeletionLimit`, retain the five-candidate policy, and continue
+requests omit `ArchiveDeletionLimit`, default to five verified removals, and continue
 to schedule the original three-argument `Archive.VerifyDeletionCandidates` activity.
 An explicit override selects `Archive.VerifyDeletionCandidatesWithLimit`. Both
 handlers are registered in new workers. Saved verification plans remain fixed.

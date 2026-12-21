@@ -283,7 +283,6 @@ public partial class ArchiveOrgImporter
             deletionLimit
         );
 
-        ImportProgress.WriteLine(log, ctx, message);
         log.LogWarning(
             ImportEvents.ArchiveDeletionGuard,
             "Archive.org deletion guard blocked {SourceDeletionCount} source deletions for "
@@ -293,6 +292,12 @@ public partial class ArchiveOrgImporter
             artist.slug,
             deletionLimit
         );
+        await SendGuardAlert(message, ctx);
+    }
+
+    private async Task SendGuardAlert(string message, PerformContext? ctx)
+    {
+        ImportProgress.WriteLine(log, ctx, message);
         try
         {
             await discordWebhookNotifier.SendAsync(message);

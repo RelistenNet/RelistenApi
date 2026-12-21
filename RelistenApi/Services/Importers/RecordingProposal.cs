@@ -209,14 +209,45 @@ internal sealed record RecordingProposal(
             var position = file.Position;
             var correction = confirmed.GetValueOrDefault(position);
             var label = correction ?? labels.GetValueOrDefault(position, file.Title);
-            var disputed = correction == null && reviews[position].Any(c => c.Field == "title");
-            var display = disputed ? label : presentation.Display(position, label);
+            var display = DisplayTitle(file, label, correction, reviews[position], presentation);
 
             if (correction != null || display != file.Title)
             {
                 yield return new PublishedTitle(position, display, Cleanup: correction == null);
             }
         }
+    }
+
+    private static string DisplayTitle(
+        ArchivePlayback file,
+        string label,
+        string? correction,
+        IEnumerable<Conflict> reviews,
+        RecordingPresentation presentation
+    )
+    {
+        var disputed = correction == null && reviews.Any(c => c.Field == "title");
+        var candidate = correction;
+        if (
+            disputed
+            && reviews.ToArray() is [{ Field: "title", OtherIdentifier: null } claim]
+            && claim.Current == file.Title
+        )
+        {
+            candidate = claim.Proposed;
+        }
+
+        if (
+            candidate != null
+            && file.Title == file.Mp3.name
+            && presentation.DisplayJoinedFilename(Archive.ArchiveRecording.FileFor(file), candidate)
+                is { } joined
+        )
+        {
+            return joined;
+        }
+
+        return disputed ? label : presentation.Display(file.Position, label);
     }
 
     // A disputed jump can put a sheet title on the wrong file. It cannot

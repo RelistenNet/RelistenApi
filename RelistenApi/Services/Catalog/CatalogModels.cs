@@ -84,6 +84,10 @@ public sealed class CatalogSet : CatalogTimestamps
 
 public sealed class CatalogTrack : CatalogTimestamps
 {
+    public int? short_id { get; set; }
+    public string? upstream_title { get; set; }
+    public string? UpstreamSlug { get; set; }
+    public string? NormalizedSlug { get; set; }
     public long id { get; set; }
     public Guid uuid { get; set; }
     public long source_set_id { get; set; }

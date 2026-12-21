@@ -46,24 +46,26 @@ date, and no VBR MP3 files. Dark items are upstream recordings unavailable to
 listeners. An explicit boolean `is_dark: true` from direct metadata verification
 authorizes catalog cleanup, while preserving track rows and playback events.
 
-A full refresh verifies deletion candidates after item processing. An apparently
-complete listing can still omit recordings, so absence alone never authorizes
-deletion. Preserve all of these checks:
+A full refresh reconciles only recordings with an archive.org source link.
+Search can omit a playable tape, including one imported from a different
+collection. The same rules apply to Temporal and Hangfire.
 
-- Load current catalog candidates and apply the candidate-count guard. The default
-  limit is five. An explicit full-artist or Archive refresh can supply a nonnegative
-  `ArchiveDeletionLimit` for that execution only; scheduled imports keep the default.
-  More than the allowed number of candidates prevents all deletion, before upstream
-  verification. The allowance is not a request to delete the first N candidates.
-- For recordings absent from the listing, check upstream metadata directly.
-  Archive error code 104 establishes upstream deletion; boolean `is_dark: true`
-  establishes public unavailability. Either allows catalog cleanup unless item
-  metadata is present or conflicting. HTTP 404 and empty responses remain unknown.
-- A successfully parsed item with no VBR MP3 can provide separate removal
-  evidence, but only if that recording already exists in the catalog. New
-  unplayable items do not consume the guard allowance. The workflow retains at
-  most one more than the run's candidate allowance, enough to trigger the guard.
-- Exhausted item failures cannot supply missing-MP3 or deletion evidence.
+- If search omits more than 50 stored recordings for an artist, skip cleanup
+  for that artist and alert operators. Make no verification requests. A higher
+  removal limit cannot override this protection against incomplete listings.
+- Otherwise check each missing identifier at archive.org, five at a time.
+  Error code 104 confirms deletion. Boolean `is_dark: true` confirms public
+  unavailability. Matching or conflicting metadata, HTTP 404, timeouts and
+  empty responses all keep the recording. A server error also keeps the recording
+  without retrying the batch. On HTTP 429 or an error with `Retry-After`,
+  defer further requests until a later refresh.
+- A successfully parsed item with no VBR MP3s also qualifies for removal.
+  Reuse that result without another request. New unplayable items, missing
+  file lists and failed imports supply no removal evidence.
+- Count only verified removals against `ArchiveDeletionLimit`. If the count
+  exceeds the limit, keep everything and alert operators. Temporal retains at
+  most one more no-MP3 identifier than the limit, enough to block cleanup.
+  The default is five. An explicit override applies only to that full refresh.
 
 Verification returns an allowed, guarded, or not-applicable plan. The deletion
 activity applies only the plan's fixed decisions in a transaction. A retry must
@@ -80,12 +82,6 @@ guard result even if the alert fails.
 Targeted imports use the same item activity, verify membership in the artist's
 Archive collection, and never reconcile unrelated recordings. An item outside
 that collection fails explicitly. Exact-year imports also omit reconciliation.
-
-For artists connected through `taperssection`, only sources linked to Archive
-can become deletion candidates. Phish.in recordings stay out of that comparison.
-For artists with their own Archive collection the query still considers every
-source for the artist. Check the candidate list before allowing cleanup on
-those artists.
 
 Archive collection discovery creates artists and their upstream mappings in one
 transaction per fetched page. Unlike recording writes, page application takes a

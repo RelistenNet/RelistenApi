@@ -89,8 +89,13 @@ namespace Relisten.Data
 
             // The insert value only applies to new rows. Neither conflict path rewrites UUIDs.
             var uuidForNewTrack = matchUpstreamIdentifier
-                ? "md5(@sourceUuid::text || '::upstream-track::' || upstream_identifier)::uuid"
-                : "md5(artist_id || '::track::' || mp3_url)::uuid";
+                ? "md5(@sourceUuid::text || '::upstream-track::' || t.upstream_identifier)::uuid"
+                : "md5(t.artist_id || '::track::' || t.mp3_url)::uuid";
+            // Defaults are evaluated before ON CONFLICT. Reuse the existing reservation
+            // so routine reimports don't consume another six-character link per file.
+            var existingTrack = matchUpstreamIdentifier
+                ? "old.source_id=t.source_id AND old.upstream_identifier=t.upstream_identifier AND old.upstream_identifier IS NOT NULL"
+                : $"old.uuid={uuidForNewTrack}";
             var conflictTarget = matchUpstreamIdentifier
                 ? "(source_id, upstream_identifier) WHERE upstream_identifier IS NOT NULL"
                 : "ON CONSTRAINT source_tracks_uuid_key";
@@ -129,6 +134,7 @@ namespace Relisten.Data
                             track_position,
                             duration,
                             title,
+                            upstream_title,
                             slug,
                             mp3_url,
                             mp3_md5,
@@ -137,6 +143,7 @@ namespace Relisten.Data
                             updated_at,
                             artist_id,
                             upstream_identifier,
+                            short_id,
                             uuid
                         )
                     SELECT
@@ -145,6 +152,7 @@ namespace Relisten.Data
                         track_position,
                         duration,
                         title,
+                        upstream_title,
                         slug,
                         mp3_url,
                         mp3_md5,
@@ -153,6 +161,10 @@ namespace Relisten.Data
                         updated_at,
                         artist_id,
                         upstream_identifier,
+                        COALESCE(
+                            (SELECT old.short_id FROM source_tracks old WHERE {existingTrack}),
+                            nextval('public.track_short_id_seq')
+                        ),
                         {uuidForNewTrack}
                     FROM UNNEST(
                         @source_ids::int[],
@@ -160,6 +172,7 @@ namespace Relisten.Data
                         @track_positions::int[],
                         @durations::int[],
                         @titles::text[],
+                        @upstream_titles::text[],
                         @slugs::text[],
                         @mp3_urls::text[],
                         @mp3_md5s::text[],
@@ -168,7 +181,7 @@ namespace Relisten.Data
                         @updated_ats::timestamp with time zone[],
                         @artist_ids::int[],
                         @upstream_identifiers::text[]
-                    ) AS t(source_id, source_set_id, track_position, duration, title, slug, mp3_url, mp3_md5, flac_url, flac_md5, updated_at, artist_id, upstream_identifier)
+                    ) AS t(source_id, source_set_id, track_position, duration, title, upstream_title, slug, mp3_url, mp3_md5, flac_url, flac_md5, updated_at, artist_id, upstream_identifier)
                     ON CONFLICT {conflictTarget}
                     DO
                         UPDATE SET
@@ -178,6 +191,8 @@ namespace Relisten.Data
                             track_position = EXCLUDED.track_position,
                             duration = EXCLUDED.duration,
                             title = EXCLUDED.title,
+                            upstream_title = EXCLUDED.upstream_title,
+                            short_id = COALESCE(source_tracks.short_id, EXCLUDED.short_id),
                             slug = EXCLUDED.slug,
                             mp3_url = EXCLUDED.mp3_url,
                             mp3_md5 = EXCLUDED.mp3_md5,
@@ -195,6 +210,7 @@ namespace Relisten.Data
                             track_positions = trackList.Select(t => t.track_position).ToArray(),
                             durations = trackList.Select(t => t.duration).ToArray(),
                             titles = trackList.Select(t => t.title).ToArray(),
+                            upstream_titles = trackList.Select(t => t.upstream_title).ToArray(),
                             slugs = trackList.Select(t => t.slug).ToArray(),
                             mp3_urls = trackList.Select(t => t.mp3_url).ToArray(),
                             mp3_md5s = trackList.Select(t => t.mp3_md5).ToArray(),
