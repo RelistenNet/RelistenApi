@@ -339,16 +339,7 @@ public sealed partial class ArchiveRecording
         // describes a playable tape. A later fetch can repair a bad item.
         tracks = ArchivePlayback
             .InOrder(item.files.Where(f => f?.name != null))
-            .Select(track => new RecordingFile(
-                track.Position,
-                Clean(track.Mp3.name),
-                track.Seconds,
-                Clean(track.Title),
-                ArchiveOrgImporterUtils.DateInFileName(track.Mp3.name),
-                ReadTrackNumber(track.Mp3.track),
-                track.Mp3.md5,
-                OriginalAudioFor(track)
-            ))
+            .Select(FileFor)
             .ToArray();
         if (tracks.Length == 0)
         {
@@ -357,6 +348,18 @@ public sealed partial class ArchiveRecording
 
         Attachments = TextFiles(item);
     }
+
+    internal static RecordingFile FileFor(ArchivePlayback track) =>
+        new(
+            track.Position,
+            Clean(track.Mp3.name),
+            track.Seconds,
+            Clean(track.Title),
+            ArchiveOrgImporterUtils.DateInFileName(track.Mp3.name),
+            ReadTrackNumber(track.Mp3.track),
+            track.Mp3.md5,
+            OriginalAudioFor(track)
+        );
 
     private static OriginalAudio? OriginalAudioFor(ArchivePlayback track)
     {

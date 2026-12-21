@@ -115,13 +115,17 @@ internal static class RecordingStore
                     new { previous.uuid }
                 );
         var prior = stored == null ? null : JsonSerializer.Deserialize<RecordingReceipt>(stored);
+
+        // Preparation can fail before stamping the vocabulary. A reused
+        // archive.org proposal still needs today's song lookup and link checks.
         var vocabulary =
-            prepared?.VocabularyStamp == null
+            prepared == null || input.Playback == null
                 ? null
                 : await SongVocabulary.LoadAsync(c, null, prepared.ArtistUuid);
         if (
             vocabulary != null
-            && RecordingIngestor.VocabularyStamp(vocabulary) != prepared!.VocabularyStamp
+            && prepared?.VocabularyStamp is { } stamp
+            && RecordingIngestor.VocabularyStamp(vocabulary) != stamp
         )
         {
             prepared = prepared with
@@ -145,7 +149,8 @@ internal static class RecordingStore
             policy,
             previous,
             prior,
-            curated
+            curated,
+            vocabulary
         );
         if (previous != null && vocabulary != null && next.Edits.Titles.Length > 0)
         {

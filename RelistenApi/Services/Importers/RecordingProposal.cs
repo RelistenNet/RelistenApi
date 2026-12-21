@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Relisten.Normalization.Recordings;
+using Relisten.Normalization.Songs;
 
 namespace Relisten.Import;
 
@@ -137,22 +138,26 @@ internal sealed record RecordingProposal(
         );
     }
 
-    public ArchiveEdits Edits(ArchivePlayback[] playback)
+    public ArchiveEdits Edits(ArchivePlayback[] playback, SongVocabulary? vocabulary = null)
     {
         if (!Complete)
         {
             return ArchiveEdits.None;
         }
+
+        var reviews = Review.ToLookup(c => c.Track);
         var titles = Titles
             .Where(t =>
                 t.Position >= 1
                 && t.Position <= playback.Length
                 && t.Support is { OtherIdentifier: null }
                 && !string.IsNullOrWhiteSpace(t.Title)
-                && !Review.Any(c => c.Track == t.Position)
+                && !reviews.Contains(t.Position)
                 && Matches(t, playback[t.Position - 1])
             )
+            .Concat(ConfirmedSpellings(playback, reviews, vocabulary))
             .ToArray();
+
         // SetPlacement removes unresolved ties. A review entry can describe
         // the losing reading of a heading that still has a supported placement.
         var valid =
@@ -172,6 +177,41 @@ internal sealed record RecordingProposal(
                     && s.Support is { OtherIdentifier: null }
                 );
         return new(titles, valid ? Sets : []);
+    }
+
+    // Cached proposals can contain either a refused edit or a filename with
+    // a competing sheet title. Recheck the evidence without rewriting the cache.
+    private static IEnumerable<PlayableTrack> ConfirmedSpellings(
+        ArchivePlayback[] playback,
+        ILookup<int?, Conflict> reviews,
+        SongVocabulary? vocabulary
+    )
+    {
+        if (vocabulary == null || vocabulary.Songs.Count == 0)
+        {
+            yield break;
+        }
+
+        RecordingTitles? titles = null;
+        foreach (var group in reviews)
+        {
+            if (
+                group.Key is not int position
+                || position < 1
+                || position > playback.Length
+                || group.ToArray() is not [var claim]
+            )
+            {
+                continue;
+            }
+
+            var input = Archive.ArchiveRecording.FileFor(playback[position - 1]);
+            titles ??= vocabulary.Index();
+            if (RecordingTitlePolicy.ConfirmSpelling(input, claim, titles) is { } correction)
+            {
+                yield return correction;
+            }
+        }
     }
 
     private static bool Matches(PlayableTrack track, ArchivePlayback file) =>

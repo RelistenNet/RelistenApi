@@ -5,6 +5,7 @@ using System.Text.Json;
 using Relisten.Api.Models;
 using Relisten.Import.Archive;
 using Relisten.Normalization.Recordings;
+using Relisten.Normalization.Songs;
 using Relisten.Vendor;
 using Relisten.Vendor.ArchiveOrg.Metadata;
 
@@ -139,7 +140,8 @@ internal static class RecordingEnrichment
         RecordingPolicy policy,
         Source? current = null,
         RecordingReceipt? prior = null,
-        HashSet<int>? curated = null
+        HashSet<int>? curated = null,
+        SongVocabulary? vocabulary = null
     )
     {
         var fields = input.Credits;
@@ -173,9 +175,10 @@ internal static class RecordingEnrichment
             place = place.Fill(policy, facts);
         }
 
+        var publishTitles = policy.Publishes("Titles");
         var edits =
             input.Playback != null && facts != null
-                ? facts.Edits(input.Playback)
+                ? facts.Edits(input.Playback, publishTitles ? vocabulary : null)
                 : ArchiveEdits.None;
         var (type, board) = facts == null ? (null, null) : RecordingEvidence.Audio(facts.Recording);
         return new(
@@ -185,7 +188,7 @@ internal static class RecordingEnrichment
             policy.Publishes("RecordingType") ? type ?? "unknown" : "unknown",
             facts == null ? null : RecordingDetailsProjection.Read(policy, facts.Recording),
             new(
-                policy.Publishes("Titles")
+                publishTitles
                     ? edits.Titles.Where(t => curated?.Contains(t.Position) != true).ToArray()
                     : [],
                 policy.Publishes("Sets") ? edits.Sets : [],

@@ -25,6 +25,39 @@ public class TestRecordingTitlePolicy
         return new RecordingTitlePolicy(input, titles ?? RecordingTitles.TextOnly);
     }
 
+    [TestCase("Mike_s Song", "Mikes Songg", "02 - Mikes Songg")]
+    [TestCase("Tube", "Sand", "02 - Sand")]
+    [TestCase("Mike_s Song", "Mike's Song", "03 - Mike's Song")]
+    [TestCase("Mike_s Song", "Mike's Song", "02 - Shade")]
+    [TestCase("Mike_s Song", "Mike's Song", "Mike's Song")]
+    [TestCase("Mike_s Song > Shade", "Mike's Song", "02 - Mike's Song")]
+    [TestCase("Mike_s Song (acoustic)", "Mike's Song", "02 - Mike's Song")]
+    public void HoldUnconfirmedOrLossyChanges(string spelling, string proposed, string line)
+    {
+        var filename = $"02 {spelling}.mp3";
+        var vocabulary = new SongVocabulary(
+            1,
+            "Artist",
+            "artist",
+            [
+                new(SongId.New(), "Mike's Song", null),
+                new(SongId.New(), "Tube", null),
+                new(SongId.New(), "Sand", null),
+            ],
+            new Dictionary<string, SongId>()
+        );
+        var claim = new Conflict(
+            "title",
+            2,
+            filename,
+            proposed,
+            "Conflict",
+            new Evidence("sheet.txt", 2, line)
+        );
+        var file = new RecordingFile(2, filename, 591, filename);
+        RecordingTitlePolicy.ConfirmSpelling(file, claim, vocabulary.Index()).Should().BeNull();
+    }
+
     [Test]
     public void APlaceholderTagCannotHideTheSongInTheFilename()
     {

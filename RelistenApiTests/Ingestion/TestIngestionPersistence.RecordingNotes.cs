@@ -539,6 +539,61 @@ public partial class TestIngestionPersistence
     }
 
     [Test]
+    public async Task RecordingNotesCorrectCachedFilenamesAndKeepThemThroughAnOutage()
+    {
+        using var settings = EnableNotes("Combined");
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                """
+                INSERT INTO norm.runs(uuid,author_type,author_ref) VALUES (@run,'importer','fixture');
+                INSERT INTO norm.songs(id,artist_uuid,name,slug,kind,author_type,author_ref,run_uuid)
+                VALUES ('song_0000f1a1',@artistUuid,'Mike''s Song','mikes-song','song','importer','fixture',@run),
+                       ('song_0000f1a2',@artistUuid,'Crosseyed and Painless','crosseyed','song','importer','fixture',@run)
+                """,
+                new { artistUuid, run = Guid.NewGuid() }
+            )
+        );
+        var data = SheetMetadata();
+        var files = (JArray)data["files"]!;
+        files.Last!.Remove();
+        string[] names =
+        [
+            "01 Crowd.mp3",
+            "02 Mike_s Song.mp3",
+            "03 Croseyed And Painless.mp3",
+            "04 Shade.mp3",
+        ];
+        for (var i = 0; i < files.Count; i++)
+        {
+            files[i]["name"] = names[i];
+        }
+        data["metadata"]!["description"] =
+            "Set 1\n01 - Crowd\n02 - Mike's Song >\n03 - Crosseyed And Painless\n04 - Shade";
+        upstream.Respond = uri =>
+            uri.AbsolutePath.StartsWith("/metadata/") ? data.ToString() : Listing;
+
+        RecordingConfig["RecordingMetadata:PublishTitles"] = "false";
+        await Import(item: RecordingId);
+        (await RecordingTracks()).Select(t => t.Title).Should().Equal(names);
+
+        RecordingConfig["RecordingMetadata:PublishTitles"] = "true";
+        await QueueRecordings();
+        await Import();
+        string[] expected = ["Crowd", "Mike's Song", "Crosseyed And Painless", "Shade"];
+        (await RecordingTracks()).Select(t => t.Title).Should().Equal(expected);
+        recordingModel.Calls.Should().Be(1);
+
+        recordingModel.Unavailable = true;
+        await Import(item: RecordingId);
+        (await RecordingTracks()).Select(t => t.Title).Should().Equal(expected);
+
+        recordingModel.Unavailable = false;
+        RecordingConfig["RecordingMetadata:PublishTitles"] = "false";
+        await Import(item: RecordingId);
+        (await RecordingTracks()).Select(t => t.Title).Should().Equal(names);
+    }
+
+    [Test]
     public async Task RecordingNotesKeepTheLastReadingOnlyWhileProviderInputMatches()
     {
         using var settings = EnableNotes("Combined");
