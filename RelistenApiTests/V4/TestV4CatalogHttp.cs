@@ -944,6 +944,26 @@ public sealed partial class TestV4CatalogHttp
     }
 
     [Test]
+    public async Task Openapi_property_names_are_snake_case_like_every_v4_body()
+    {
+        // Every v4 body is written in snake_case, but the document takes its names from
+        // Newtonsoft contracts. A record without a snake-case JsonObject attribute would
+        // be documented in camelCase, and generated clients would read undefined.
+        var document = await GetJson("/api-docs/v4/swagger.json");
+        var camel = document["components"]!["schemas"]!
+            .AsObject()
+            // A framework type that the search document's raw fields reference.
+            .Where(schema => schema.Key != "JsonElement")
+            .SelectMany(schema =>
+                (schema.Value!["properties"]?.AsObject() ?? [])
+                    .Select(property => property.Key)
+                    .Where(name => name.Any(char.IsUpper))
+                    .Select(name => $"{schema.Key}.{name}")
+            );
+        camel.Should().BeEmpty();
+    }
+
+    [Test]
     public async Task Openapi_nullable_object_references_match_raw_and_partial_responses()
     {
         var document = await GetJson("/api-docs/v4/swagger.json");
