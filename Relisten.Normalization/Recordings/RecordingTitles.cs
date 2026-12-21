@@ -229,5 +229,13 @@ public sealed class RecordingTitles(SongLookup? catalogue = null, bool phishArch
         return parts.ToArray();
     }
 
+    internal bool StartsWithSong(string title) => catalogue?.StartsWithSong(title) == true;
+
+    internal bool AllPartsKnown(ParsedTitle title) =>
+        title.HasText
+        && title.Parts.All(p =>
+            Resolve(p) is { Songs.Count: > 0, Confidence: >= TrackMatcher.Exact }
+        );
+
     private PartDecision? Resolve(TitlePart part) => catalogue?.Resolve(part, phishArchive);
 }

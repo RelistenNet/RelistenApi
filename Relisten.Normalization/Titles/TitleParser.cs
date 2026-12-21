@@ -315,7 +315,7 @@ public static partial class TitleParser
     )]
     private static partial Regex LegacyPrefix();
 
-    private static string StripIdentifier(string text)
+    internal static string StripIdentifier(string text)
     {
         var code = DatedTrack().Match(text);
         if (code.Success)
@@ -350,7 +350,12 @@ public static partial class TitleParser
         // a file name ("08 Sugaree.mp3"); otherwise it may be the name ("75 and Sunny").
         if (
             bare.Success
-            && (fromFileName || trackPosition is { } p && int.Parse(bare.Groups[1].Value) == p)
+            && (
+                fromFileName
+                || trackPosition is { } p
+                    && int.TryParse(bare.Groups[1].Value, out var number)
+                    && number == p
+            )
         )
         {
             return text[bare.Length..];
@@ -510,7 +515,7 @@ public static partial class TitleParser
         RegexOptions.IgnoreCase,
         NormalizationRegex.MatchTimeoutMs
     )]
-    private static partial Regex FileExtension();
+    internal static partial Regex FileExtension();
 
     [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}", RegexOptions.None, NormalizationRegex.MatchTimeoutMs)]
     private static partial Regex LeadingDate();
