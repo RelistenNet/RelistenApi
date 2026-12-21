@@ -45,6 +45,10 @@ namespace Relisten.Api.Models
         [System.Text.Json.Serialization.JsonIgnore]
         public string? upstream_identifier { get; set; }
 
+        [Newtonsoft.Json.JsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string? upstream_title { get; set; }
+
         public string? mp3_url { get; set; }
         public string? mp3_md5 { get; set; }
 

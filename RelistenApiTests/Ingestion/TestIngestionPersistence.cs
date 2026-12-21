@@ -1427,7 +1427,7 @@ public partial class TestIngestionPersistence
             (
                 await connection.QueryAsync<PhishInTrackRow>(
                     """
-                    SELECT track.id, track.uuid, track.upstream_identifier AS UpstreamIdentifier,
+                    SELECT track.id, track.uuid, track.short_id AS ShortId, track.upstream_identifier AS UpstreamIdentifier,
                            track.mp3_url AS Mp3Url, track.is_orphaned AS IsOrphaned
                     FROM source_tracks track JOIN sources source ON source.id = track.source_id
                     WHERE source.artist_id = @artistId AND source.upstream_identifier = @showId::text
@@ -1441,6 +1441,7 @@ public partial class TestIngestionPersistence
     private sealed record PhishInTrackRow(
         long Id,
         Guid Uuid,
+        int ShortId,
         string? UpstreamIdentifier,
         string Mp3Url,
         bool IsOrphaned

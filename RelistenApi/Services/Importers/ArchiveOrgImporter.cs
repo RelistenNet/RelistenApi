@@ -615,11 +615,19 @@ namespace Relisten.Import
                     Array.FindLastIndex(edits.Sets, s => s.StartTrack <= track.Position)
                 );
 
-                if (titles.TryGetValue(track.Position, out var edit))
-                {
-                    track = track with { Title = edit };
-                }
-                return CreateSourceTrackForFile(artist, dbSource, meta, track, saved[index]);
+                var display = titles.GetValueOrDefault(track.Position, track.Title);
+                var row = CreateSourceTrackForFile(
+                    artist,
+                    dbSource,
+                    meta,
+                    track with
+                    {
+                        Title = display,
+                    },
+                    saved[index]
+                );
+                row.upstream_title = display == track.Title ? null : track.Title;
+                return row;
             });
 
             var inserted = await _sourceTrackService.InsertAll(dbSource, dbTracks);
