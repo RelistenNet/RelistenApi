@@ -4,11 +4,14 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Dapper;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Serialization;
 using Relisten.Identifiers;
 using Relisten.Search;
 
 namespace Relisten.Catalog;
 
+[JsonObject(NamingStrategyType = typeof(SnakeCaseNamingStrategy))]
 public sealed record CuratedCollectionSummary(
     CuratedCollectionId Id,
     string Slug,
@@ -19,10 +22,13 @@ public sealed record CuratedCollectionSummary(
     int ArtistCount
 );
 
+[JsonObject(NamingStrategyType = typeof(SnakeCaseNamingStrategy))]
 public sealed record CollectionLink(string Label, string Url);
 
+[JsonObject(NamingStrategyType = typeof(SnakeCaseNamingStrategy))]
 public sealed record CollectionArtist(ArtistId ArtistId, string Name, int ShowCount);
 
+[JsonObject(NamingStrategyType = typeof(SnakeCaseNamingStrategy))]
 public sealed record CollectionYear(int Year, int ShowCount, int ArtistCount);
 
 /// <summary>Membership selects shows. Every recording remains available on the ordinary show.</summary>
