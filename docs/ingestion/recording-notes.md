@@ -57,7 +57,7 @@ Each switch defaults to off. Prefix a field below with `RecordingMetadata__Publi
 | --- | --- |
 | Taper, Transfer, Source, Lineage | Fill blank credits and signal paths with cited values. Credits enables all four unless an individual switch overrides it. |
 | Venue, Location | For archive.org artists with per-source venues, fill blanks and Unknown values. A venue identical to coverage also counts as missing. The importer looks up or creates the ordinary artist venue. |
-| Titles, Sets | For archive.org only, use supported file placements and divisions from the recording. Keep moderator and user song rulings, and protect existing song matches. The printed setlist stays in the proposal. |
+| Titles, Sets | For archive.org only, use supported file placements and divisions from the recording. Keep moderator and user song rulings, and protect existing song matches. For a numbered filename, the importer can recover a spelling from a single review entry when the file and notes agree on position and the printed title resolves exactly to the same song the filename suggests. The printed setlist stays in the proposal. |
 | RecordingType | Expose SBD, AUD, FM, Matrix or unknown. |
 | Soundboard | SBD and FM set the flag. FM keeps its broadcast type. AUD clears the flag. A Matrix with a board feed sets it, an audience-only mix clears it and an unspecified mix retains the provider flag. |
 | Equipment, MicPosition, Mix, Issues | Store each detail with its citation. The API returns plain values and issue descriptions from the notes without list markers. |

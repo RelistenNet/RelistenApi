@@ -83,6 +83,74 @@ public sealed class RecordingTitlePolicy
         return IsPlaceholder(track) ? null : file.Title;
     }
 
+    // A typo suggestion can corroborate a printed spelling, never place a
+    // song. Both numbers must independently identify this playback position.
+    public static PlayableTrack? ConfirmSpelling(
+        RecordingFile file,
+        Conflict claim,
+        RecordingTitles titles
+    )
+    {
+        if (
+            file.Title != file.Name
+            || claim.Track != file.Position
+            || claim is not { Field: "title", OtherIdentifier: null, Evidence.Line: > 0 }
+            || !NumberedSpelling(file, claim)
+        )
+        {
+            return null;
+        }
+
+        var original = TitleParser.Parse(file.Name, file.Position);
+        var proposed = TitleParser.Parse(claim.Proposed);
+        // A refused edit records the original filename. A competing reading
+        // records the song text that the extractor read from that filename.
+        if (
+            original.Parts is not [{ Notes.Count: 0, Qualifiers.Count: 0, SegueAfter: false } part]
+            || (claim.Current != file.Name && claim.Current != part.Text)
+            || proposed.Parts.Count != 1
+            || titles.Parts(proposed)
+                is not [
+                    { SongId: not null, Notes: null, Qualifiers.Count: 0, SegueAfter: false },
+                ] parts
+            || !titles.PossibleSpelling(original, proposed)
+        )
+        {
+            return null;
+        }
+
+        return new(
+            file.Position,
+            file.Name,
+            file.Seconds,
+            claim.Proposed,
+            file.Title,
+            TitleAction.ReadFilename,
+            parts,
+            new Support(
+                Confidence.Likely,
+                "The numbered notes name the song matched by the filename.",
+                claim.Evidence
+            )
+        )
+        {
+            Placement = HeadingMatch.NumberedSequence,
+        };
+    }
+
+    private static bool NumberedSpelling(RecordingFile file, Conflict claim)
+    {
+        var position = new TrackCode(null, null, file.Position);
+        var quote = claim.Evidence.Quote;
+        var marker = SheetNotation.Numbered().Match(quote);
+        return marker.Success
+            && TrackCode.Read(marker) == position
+            && SheetNotation.ExplicitLocator(file.Name) == position
+            && quote[marker.Length..]
+                .TrimEnd(' ', '>')
+                .Equals(claim.Proposed, StringComparison.OrdinalIgnoreCase);
+    }
+
     internal static bool IsShift(
         ParsedTitle current,
         int position,
