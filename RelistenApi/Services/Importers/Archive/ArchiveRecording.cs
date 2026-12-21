@@ -482,7 +482,7 @@ public sealed partial class ArchiveRecording
     private static string? Field(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : Clean(PlainText(value)).Trim();
 
-    private static string PlainText(string? text) =>
+    internal static string PlainText(string? text) =>
         WebUtility.HtmlDecode(InlineHtml().Replace(BlockHtml().Replace(text ?? "", "\n"), ""));
 
     /// Remove common contact details from material sent to the model or shown in review.

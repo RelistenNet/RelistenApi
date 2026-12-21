@@ -107,13 +107,14 @@ internal static class RecordingStore
         RecordingPolicy policy
     )
     {
-        var stored =
+        var cached =
             previous == null
-                ? null
-                : await c.QuerySingleOrDefaultAsync<string>(
-                    "SELECT applied::text FROM source_recording_metadata WHERE source_uuid=@uuid",
+                ? default
+                : await c.QuerySingleOrDefaultAsync<(string? Applied, string? Fingerprint)>(
+                    "SELECT applied::text, fingerprint FROM source_recording_metadata WHERE source_uuid=@uuid",
                     new { previous.uuid }
                 );
+        var stored = cached.Applied;
         var prior = stored == null ? null : JsonSerializer.Deserialize<RecordingReceipt>(stored);
 
         // Preparation can fail before stamping the vocabulary. A reused
@@ -138,31 +139,47 @@ internal static class RecordingStore
         }
 
         prepared = await ReuseOnFailureAsync(c, previous, input, prior, prepared);
-        var urls = input.PlaybackUrls;
-        var curated =
+        var tracks =
             input.Playback != null && previous != null
-                ? await CuratedAsync(c, previous.id, urls)
-                : null;
+                ? await PublishedSongs.ReadAsync(c, previous.id, input.PlaybackUrls)
+                : [];
+        // A vocabulary or model change can invalidate extraction while the
+        // provider tags remain identical. Store-only imports may lack a receipt.
+        var unchanged =
+            prior?.InputKey != null
+                ? prior.InputKey == input.InputKey
+                : cached.Fingerprint != null && cached.Fingerprint == prepared?.Fingerprint;
         var next = RecordingEnrichment.Resolve(
             input,
             prepared?.Proposal,
             policy,
             previous,
             prior,
-            curated,
             vocabulary
         );
+        if (tracks.Length > 0)
+        {
+            next = next with
+            {
+                Edits = PublishedSongs.KeepLocalTitles(
+                    next.Edits,
+                    tracks,
+                    input.Playback!,
+                    unchanged
+                ),
+            };
+        }
+
         if (previous != null && vocabulary != null && next.Edits.Titles.Length > 0)
         {
             next = next with
             {
                 Edits = await PublishedSongs.ProtectAsync(
                     c,
-                    previous.id,
                     prepared!.ArtistUuid,
                     vocabulary,
                     next.Edits,
-                    urls
+                    tracks
                 ),
             };
         }
@@ -241,23 +258,6 @@ internal static class RecordingStore
         source.recording_type = effective.Type;
         source.recording_details = json;
     }
-
-    private static async Task<HashSet<int>> CuratedAsync(IDbConnection c, int id, string[] urls) =>
-        (
-            await c.QueryAsync<int>(
-                """
-                SELECT DISTINCT array_position(@urls,t.mp3_url::text) FROM source_tracks t JOIN norm.track_songs ts ON ts.track_uuid=t.uuid
-                WHERE t.source_id=@id AND t.mp3_url=ANY(@urls) AND ts.author_type IN (@userType,@moderator)
-                """,
-                new
-                {
-                    id,
-                    urls,
-                    userType = AuthorTypes.User,
-                    moderator = AuthorTypes.Moderator,
-                }
-            )
-        ).ToHashSet();
 
     private static async Task SaveReceiptAsync(
         IDbConnection c,

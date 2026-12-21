@@ -65,7 +65,7 @@ internal sealed class ArchivePlaybackState
         ArchiveEdits edits
     )
     {
-        var titles = edits.Titles.ToDictionary(t => t.Position, t => t.Title!);
+        var titles = edits.Titles.ToDictionary(t => t.Position, t => t.Title);
         // A file can move when archive.org adds an earlier track. The upsert
         // preserves its identity by MP3 URL, so edits must follow that URL too.
         var byUrl = rows.ToDictionary(r => r.Url);
@@ -76,7 +76,7 @@ internal sealed class ArchivePlaybackState
                 continue;
             }
             var current = row.Title;
-            if (edits.PreserveExisting || edits.Curated?.Contains(track.Position) == true)
+            if (edits.PreserveExisting || edits.ProtectedTitles?.Contains(track.Position) == true)
             {
                 titles[track.Position] = current;
                 continue;

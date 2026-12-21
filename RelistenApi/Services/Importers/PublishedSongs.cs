@@ -14,30 +14,88 @@ namespace Relisten.Import;
 // Reparse against the locked source's current matches, even on a proposal cache hit.
 internal static class PublishedSongs
 {
-    public static async Task<ArchiveEdits> ProtectAsync(
-        NpgsqlConnection connection,
-        int sourceId,
-        Guid artistUuid,
-        SongVocabulary vocabulary,
+    internal sealed record CurrentTrack(
+        Guid Id,
+        int Position,
+        int PreviousPosition,
+        string Title,
+        bool Curated
+    );
+
+    // Never claim a local correction simply because we would publish the
+    // same spelling. Even a notes-only edit can change the provider key.
+    public static ArchiveEdits KeepLocalTitles(
         ArchiveEdits edits,
-        string[] urls
+        CurrentTrack[] tracks,
+        ArchivePlayback[] playback,
+        bool unchanged
     )
     {
         var titles = edits.Titles.ToDictionary(t => t.Position);
-        var rows = (
-            await connection.QueryAsync<(Guid Id, int Position, string Title)>(
+        var keep = new HashSet<int>();
+        foreach (var track in tracks)
+        {
+            var position = track.Position;
+            var agrees = titles.GetValueOrDefault(position)?.Title == track.Title;
+            if (
+                track.Curated
+                || (
+                    (unchanged || agrees)
+                    && track.Title != playback[position - 1].Title
+                    && edits.PreviousTitles?.GetValueOrDefault(track.PreviousPosition)
+                        != RecordingIngestor.Stamp(track.Title)
+                )
+            )
+            {
+                keep.Add(position);
+            }
+        }
+
+        return edits with
+        {
+            Titles = edits.Titles.Where(t => !keep.Contains(t.Position)).ToArray(),
+            ProtectedTitles = keep,
+        };
+    }
+
+    // Follow the same MP3 URL as the playback upsert when a file moves.
+    public static async Task<CurrentTrack[]> ReadAsync(
+        NpgsqlConnection connection,
+        int sourceId,
+        string[] urls
+    ) =>
+        (
+            await connection.QueryAsync<CurrentTrack>(
                 """
-                SELECT uuid,array_position(@urls,mp3_url::text),title FROM source_tracks
-                WHERE source_id=@sourceId AND mp3_url=ANY(@changed)
+                SELECT t.uuid AS Id, array_position(@urls,t.mp3_url::text) AS Position,
+                       t.track_position AS PreviousPosition, t.title,
+                       EXISTS (SELECT FROM norm.track_songs ts WHERE ts.track_uuid=t.uuid
+                               AND ts.author_type IN (@userType,@moderator)) AS Curated
+                FROM source_tracks t
+                WHERE t.source_id=@sourceId AND t.mp3_url=ANY(@urls)
                 """,
                 new
                 {
                     sourceId,
                     urls,
-                    changed = titles.Keys.Select(i => urls[i - 1]).ToArray(),
+                    userType = AuthorTypes.User,
+                    moderator = AuthorTypes.Moderator,
                 }
             )
-        ).Where(r => r.Title != titles[r.Position].Title).ToArray();
+        ).ToArray();
+
+    public static async Task<ArchiveEdits> ProtectAsync(
+        NpgsqlConnection connection,
+        Guid artistUuid,
+        SongVocabulary vocabulary,
+        ArchiveEdits edits,
+        CurrentTrack[] tracks
+    )
+    {
+        var titles = edits.Titles.ToDictionary(t => t.Position);
+        var rows = tracks
+            .Where(r => titles.TryGetValue(r.Position, out var edit) && r.Title != edit.Title)
+            .ToArray();
         if (rows.Length == 0)
         {
             return edits;
@@ -54,7 +112,7 @@ internal static class PublishedSongs
             .Select(r => new CatalogueTrack(
                 r.Id,
                 null,
-                TitleParser.Parse(titles[r.Position].Title!, r.Position)
+                TitleParser.Parse(titles[r.Position].Title, r.Position)
             )
             {
                 Existing = existing[r.Id].ToArray(),
@@ -66,7 +124,8 @@ internal static class PublishedSongs
             return edits;
         }
 
-        var blocked = UnsafeChanges(vocabulary, changes);
+        var cleanups = rows.Where(r => titles[r.Position].Cleanup).Select(r => r.Id).ToHashSet();
+        var blocked = UnsafeChanges(vocabulary, changes, cleanups);
         foreach (var row in rows.Where(r => blocked.Contains(r.Id)))
         {
             titles.Remove(row.Position);
@@ -74,7 +133,11 @@ internal static class PublishedSongs
         return edits with { Titles = titles.Values.OrderBy(t => t.Position).ToArray() };
     }
 
-    internal static HashSet<Guid> UnsafeChanges(SongVocabulary vocabulary, CatalogueTrack[] changes)
+    internal static HashSet<Guid> UnsafeChanges(
+        SongVocabulary vocabulary,
+        CatalogueTrack[] changes,
+        HashSet<Guid>? cleanups = null
+    )
     {
         var match = TrackMatcher.Match(
             new CatalogueState
@@ -94,11 +157,13 @@ internal static class PublishedSongs
         {
             var original = track.Existing.Select(e => e.SongId).OfType<SongId>().ToArray();
             // A medley may add a new song, but cannot drop, reorder or repeat an old one.
-            var kept = after[track.Uuid]
+            var songs = after[track.Uuid]
                 .OrderBy(r => r.Part)
                 .Select(r => r.SongId)
-                .OfType<SongId>()
-                .Where(original.Contains);
+                .OfType<SongId>();
+            // A cosmetic edit must preserve the entire ordered list, even for a partially linked medley.
+            var kept =
+                cleanups?.Contains(track.Uuid) == true ? songs : songs.Where(original.Contains);
             if (!original.SequenceEqual(kept))
             {
                 blocked.Add(track.Uuid);

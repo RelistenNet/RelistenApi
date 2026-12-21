@@ -1,6 +1,6 @@
 # Import reviewed song names for an artist
 
-Use [phish.json](phish.json) to teach Relisten that `PYITE` means “Punch You in the Eye” and `BTG` means “Bathtub Gin.” The file contains 64 spellings. It identifies songs by canonical name under the artist slug, so a different database can resolve its own IDs.
+Use [phish.json](phish.json) to teach Relisten that `PYITE` means “Punch You in the Eye” and `BTG` means “Bathtub Gin.” The file contains 65 spellings. It identifies songs by canonical name under the artist slug, so a different database can resolve its own IDs.
 
 This is a one-time data change. The matching job and [recording importer](../../docs/ingestion/recording-notes.md) read the same artist vocabulary.
 

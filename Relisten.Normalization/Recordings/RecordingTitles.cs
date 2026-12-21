@@ -12,7 +12,10 @@ public static class RecordingVocabulary
         new(
             new SongLookup(artist.Songs, artist.Aliases, artist.ExactOnlyAliases),
             artist.Slug == "phish"
-        );
+        )
+        {
+            SongNames = artist.Songs.ToDictionary(s => s.Id, s => s.Name),
+        };
 }
 
 /// The same artist vocabulary can be supplied for a whole batch. It contains no
@@ -228,6 +231,28 @@ public sealed class RecordingTitles(SongLookup? catalogue = null, bool phishArch
 
         return parts.ToArray();
     }
+
+    internal IReadOnlyDictionary<SongId, string>? SongNames { get; init; }
+
+    // Only a literal catalogue key can authorize replacing printed words.
+    // A typo suggestion, dropped qualifier or folded track number cannot.
+    internal string? CanonicalName(TitlePart part)
+    {
+        if (Resolve(part) is not { Songs: [var id], MatchedKey: var key } || key != part.Key)
+        {
+            return null;
+        }
+
+        return SongNames?.GetValueOrDefault(id);
+    }
+
+    internal bool StartsWithSong(string title) => catalogue?.StartsWithSong(title) == true;
+
+    internal bool AllPartsKnown(ParsedTitle title) =>
+        title.HasText
+        && title.Parts.All(p =>
+            Resolve(p) is { Songs.Count: > 0, Confidence: >= TrackMatcher.Exact }
+        );
 
     private PartDecision? Resolve(TitlePart part) => catalogue?.Resolve(part, phishArchive);
 }

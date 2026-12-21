@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json.Linq;
+using Relisten.Normalization;
 using Relisten.Normalization.Songs;
 using Relisten.Normalization.Venues;
 
@@ -538,21 +539,101 @@ public partial class TestIngestionPersistence
             .Equal(("t01.mp3", 0), ("t02.mp3", 0), ("t03.mp3", 0), ("t04.mp3", 0));
     }
 
-    [Test]
-    public async Task RecordingNotesCorrectCachedFilenamesAndKeepThemThroughAnOutage()
+    private Task SeedRecordingSongs()
     {
-        using var settings = EnableNotes("Combined");
-        await db.WithWriteConnection(c =>
+        return db.WithWriteConnection(c =>
             c.ExecuteAsync(
                 """
                 INSERT INTO norm.runs(uuid,author_type,author_ref) VALUES (@run,'importer','fixture');
                 INSERT INTO norm.songs(id,artist_uuid,name,slug,kind,author_type,author_ref,run_uuid)
-                VALUES ('song_0000f1a1',@artistUuid,'Mike''s Song','mikes-song','song','importer','fixture',@run),
-                       ('song_0000f1a2',@artistUuid,'Crosseyed and Painless','crosseyed','song','importer','fixture',@run)
+                VALUES (@mike,@artistUuid,'Mike''s Song','mikes-song','song','importer','fixture',@run),
+                       (@crosseyed,@artistUuid,'Crosseyed and Painless','crosseyed','song','importer','fixture',@run)
                 """,
-                new { artistUuid, run = Guid.NewGuid() }
+                new
+                {
+                    artistUuid,
+                    run = Guid.NewGuid(),
+                    mike = SongId.New().Value,
+                    crosseyed = SongId.New().Value,
+                }
             )
         );
+    }
+
+    [Test]
+    public async Task RecordingNotesCleanNumberedTagsEvenWhenTheSheetAgrees()
+    {
+        using var settings = EnableNotes("Combined");
+        await SeedRecordingSongs();
+        var data = SheetMetadata();
+        var files = (JArray)data["files"]!;
+        files.Last!.Remove();
+        string[] tags =
+        [
+            "01 Tuning",
+            "02 Mike's Song",
+            "03 Crosseyed and Painless >",
+            "04 Unknown Song",
+        ];
+        for (var i = 0; i < tags.Length; i++)
+        {
+            files[i]["title"] = tags[i];
+        }
+        data["metadata"]!["description"] = string.Join("\n", tags);
+        upstream.Respond = uri =>
+            uri.AbsolutePath.StartsWith("/metadata/") ? data.ToString() : Listing;
+
+        RecordingConfig["RecordingMetadata:PublishTitles"] = "false";
+        await Import(item: RecordingId);
+        (await RecordingTracks()).Select(t => t.Title).Should().Equal(tags);
+
+        // A local correction already matches what the importer will propose.
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                "UPDATE source_tracks SET title='Mike''s Song' WHERE artist_id=@artistId AND track_position=2",
+                new { artistId }
+            )
+        );
+
+        RecordingConfig["RecordingMetadata:PublishTitles"] = "true";
+        await QueueRecordings();
+        await Import();
+        (await RecordingTracks())
+            .Select(t => t.Title)
+            .Should()
+            .Equal("Tuning", "Mike's Song", "Crosseyed and Painless >", tags[3]);
+        recordingModel.Calls.Should().Be(1);
+
+        // A change confined to the notes must not turn the existing local
+        // correction into an importer-owned title on the next refresh.
+        data["metadata"]!["notes"] = "Recorded from the balcony.";
+        await Import(item: RecordingId);
+
+        // A vocabulary edit invalidates the extraction cache, but the upstream
+        // recording still has the same tags when we withdraw the cleanup.
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                """
+                INSERT INTO norm.songs(id,artist_uuid,name,slug,kind,author_type,author_ref,run_uuid)
+                SELECT @song,artist_uuid,'Reba','reba',kind,author_type,author_ref,run_uuid
+                FROM norm.songs WHERE artist_uuid=@artistUuid LIMIT 1
+                """,
+                new { artistUuid, song = SongId.New().Value }
+            )
+        );
+        RecordingConfig["RecordingMetadata:PublishTitles"] = "false";
+        await Import(item: RecordingId);
+        (await RecordingTracks())
+            .Select(t => t.Title)
+            .Should()
+            .Equal(tags[0], "Mike's Song", tags[2], tags[3]);
+    }
+
+    [Test]
+    public async Task RecordingNotesCorrectCachedFilenamesAndKeepThemThroughAnOutage()
+    {
+        using var settings = EnableNotes("Combined");
+        await SeedRecordingSongs();
         var data = SheetMetadata();
         var files = (JArray)data["files"]!;
         files.Last!.Remove();
@@ -579,7 +660,7 @@ public partial class TestIngestionPersistence
         RecordingConfig["RecordingMetadata:PublishTitles"] = "true";
         await QueueRecordings();
         await Import();
-        string[] expected = ["Crowd", "Mike's Song", "Crosseyed And Painless", "Shade"];
+        string[] expected = ["Crowd", "Mike's Song >", "Crosseyed And Painless", "Shade"];
         (await RecordingTracks()).Select(t => t.Title).Should().Equal(expected);
         recordingModel.Calls.Should().Be(1);
 

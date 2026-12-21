@@ -46,6 +46,22 @@ public sealed class SongLookup
             .Where(g => g.Key.Length > 0 && g.Count() == 1)
             .ToDictionary(g => g.Key, g => g.Single().Id);
 
+    // A leading number can belong to the song, even before a segue or a credit.
+    // Check the literal words before TrackNumberFold gets a chance to drop it.
+    internal bool StartsWithSong(string title)
+    {
+        var key = TitleNormalizer.Normalize(title);
+        for (var i = key.IndexOf(' '); i >= 0; i = key.IndexOf(' ', i + 1))
+        {
+            if (Known.ContainsKey(key[..i]))
+            {
+                return true;
+            }
+        }
+
+        return Known.ContainsKey(key);
+    }
+
     public PartDecision? Resolve(TitlePart part, bool phishArchive = false) =>
         Resolve(part, phishArchive, null);
 

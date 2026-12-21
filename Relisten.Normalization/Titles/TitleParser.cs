@@ -164,6 +164,28 @@ public static partial class TitleParser
         "tape",
     ];
 
+    // Share the original separator offsets with display formatting. A slash
+    // can join songs, but punctuation inside notes like "(aud -> sbd)" cannot.
+    internal static IEnumerable<Match> Separators(string text)
+    {
+        var depth = new int[text.Length + 1];
+        for (var i = 0; i < text.Length; i++)
+        {
+            depth[i + 1] =
+                depth[i]
+                + text[i] switch
+                {
+                    '(' or '[' => 1,
+                    ')' or ']' => depth[i] > 0 ? -1 : 0,
+                    _ => 0,
+                };
+        }
+
+        return SegueSplit()
+            .Matches(text)
+            .Where(m => depth[m.Index] == 0 && depth[m.Index + m.Length] == 0);
+    }
+
     public static ParsedTitle Parse(string raw, int? trackPosition = null)
     {
         var fromFileName = FileExtension().IsMatch(raw.Trim());
@@ -181,28 +203,9 @@ public static partial class TitleParser
         // "(>)" is a segue marker in brackets; any other arrow in brackets is a note.
         text = BracketedSegue().Replace(text, " > ");
 
-        // Pieces with the separator that follows each: an arrow is a segue, a slash only says
-        // two songs share the track. Separators inside brackets don't split: "(aud -> sbd)".
-        var depth = new int[text.Length + 1];
-        for (var i = 0; i < text.Length; i++)
-        {
-            depth[i + 1] =
-                depth[i]
-                + text[i] switch
-                {
-                    '(' or '[' => 1,
-                    ')' or ']' => depth[i] > 0 ? -1 : 0,
-                    _ => 0,
-                };
-        }
-
         var pieces = new List<(string Text, bool SegueAfter)>();
         var at = 0;
-        foreach (
-            Match separator in SegueSplit()
-                .Matches(text)
-                .Where(m => depth[m.Index] == 0 && depth[m.Index + m.Length] == 0)
-        )
+        foreach (var separator in Separators(text))
         {
             pieces.Add((text[at..separator.Index], !separator.Value.Contains('/')));
             at = separator.Index + separator.Length;
@@ -315,7 +318,7 @@ public static partial class TitleParser
     )]
     private static partial Regex LegacyPrefix();
 
-    private static string StripIdentifier(string text)
+    internal static string StripIdentifier(string text)
     {
         var code = DatedTrack().Match(text);
         if (code.Success)
@@ -350,7 +353,12 @@ public static partial class TitleParser
         // a file name ("08 Sugaree.mp3"); otherwise it may be the name ("75 and Sunny").
         if (
             bare.Success
-            && (fromFileName || trackPosition is { } p && int.Parse(bare.Groups[1].Value) == p)
+            && (
+                fromFileName
+                || trackPosition is { } p
+                    && int.TryParse(bare.Groups[1].Value, out var number)
+                    && number == p
+            )
         )
         {
             return text[bare.Length..];
@@ -510,7 +518,7 @@ public static partial class TitleParser
         RegexOptions.IgnoreCase,
         NormalizationRegex.MatchTimeoutMs
     )]
-    private static partial Regex FileExtension();
+    internal static partial Regex FileExtension();
 
     [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}", RegexOptions.None, NormalizationRegex.MatchTimeoutMs)]
     private static partial Regex LeadingDate();
