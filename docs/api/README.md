@@ -112,7 +112,8 @@ contains sets and playable tracks. A track identifies a file, so a medley can
 contain several songs without becoming several playable tracks. Normalized parts
 provide song matches, qualifiers and transitions; they do not provide seek offsets.
 Normalization adds metadata to a file while preserving its imported title,
-playback URL and ordering.
+playback URL and ordering. See [sharing a track](track-links.md) for the URL
+contract and how older links resolve.
 
 Start with artist → years → selected year → show. Fetch sources, song file matches
 and other collections when the listener opens them. Full show detail includes the

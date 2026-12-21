@@ -23,19 +23,70 @@ public sealed class CatalogTrackNormalizationReader(
         CancellationToken cancellationToken
     )
     {
-        if (!approved)
-        {
-            foreach (var track in tracks)
-            {
-                track.Normalization = new("unavailable", "disabled", []);
-            }
-            return;
-        }
         if (tracks.Count == 0)
         {
             return;
         }
 
+        // Direct track, live and resolution reads can start halfway through a
+        // repeated song. Load the rest of their recordings in one bounded query.
+        var siblings = await session.Connection.QueryAsync<CatalogTrack>(
+            session.Command(
+                """
+                SELECT t.uuid, t.title, t.slug, t.upstream_title, t.track_position,
+                       src.uuid AS source_uuid, a.uuid AS artist_uuid
+                FROM sources src JOIN source_tracks t ON t.source_id=src.id
+                JOIN source_sets sets ON sets.id=t.source_set_id AND sets.source_id=src.id
+                JOIN artists a ON a.id=src.artist_id
+                WHERE src.uuid=ANY(@sources) AND NOT t.is_orphaned AND NOT (t.uuid=ANY(@requested))
+                """,
+                new
+                {
+                    sources = tracks.Select(t => t.source_uuid).Distinct().ToArray(),
+                    requested = tracks.Select(t => t.uuid).ToArray(),
+                },
+                cancellationToken
+            )
+        );
+        await ApplyRecordings(
+            session,
+            tracks.Concat(siblings).ToArray(),
+            approved,
+            cancellationToken
+        );
+    }
+
+    public async Task ApplyRecordings(
+        CatalogReadSession session,
+        IReadOnlyList<CatalogTrack> tracks,
+        bool approved,
+        CancellationToken cancellationToken
+    )
+    {
+        if (tracks.Count == 0)
+        {
+            return;
+        }
+        if (approved)
+        {
+            await Interpret(session, tracks, cancellationToken);
+        }
+        else
+        {
+            foreach (var track in tracks)
+            {
+                track.Normalization = new("unavailable", "disabled", []);
+            }
+        }
+        CatalogTrackLinks.Assign(tracks);
+    }
+
+    private async Task Interpret(
+        CatalogReadSession session,
+        IReadOnlyList<CatalogTrack> tracks,
+        CancellationToken cancellationToken
+    )
+    {
         var uuids = tracks.Select(track => track.uuid).ToArray();
         var parts = (
             await session.Connection.QueryAsync<CatalogPart>(

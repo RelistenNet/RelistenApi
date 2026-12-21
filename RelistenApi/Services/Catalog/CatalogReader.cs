@@ -89,7 +89,7 @@ public sealed class CatalogReader(
             ).ToList();
         }
         await metadata.Apply(session, [show], cancellationToken);
-        await trackNormalization.Apply(
+        await trackNormalization.ApplyRecordings(
             session,
             show.Sources.SelectMany(x => x.Sets).SelectMany(x => x.Tracks).ToArray(),
             show.normalization_enabled,
@@ -124,7 +124,7 @@ public sealed class CatalogReader(
         }
 
         var approved = await NormalizationApproved(session, source.artist_uuid, cancellationToken);
-        await trackNormalization.Apply(
+        await trackNormalization.ApplyRecordings(
             session,
             source.Sets.SelectMany(set => set.Tracks).ToArray(),
             approved,

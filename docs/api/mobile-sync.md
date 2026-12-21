@@ -53,3 +53,36 @@ are still available locally; otherwise fetch a body. A stored empty membership i
 a valid result. This is a local usability check, not an audit of every related
 record. The mobile executor owns freshness and retries; repositories apply
 responses and validators atomically. Account membership uses its own revision/cursor protocol.
+
+## Opening track links from an older cache
+
+A previously visited show can have playable tracks but none of the new
+[track link fields](track-links.md). Opening a link should still take the
+listener to that show, including offline.
+
+- Add optional strings for `short_id`, `upstream_slug` and `normalized_slug`
+  to the v4 decoder and Realm `SourceTrack`. Map them in
+  `relisten/realm/catalog_apply.ts`. Preserve the track UUID, downloads and
+  playlist references. A summary or old payload that omits a field must leave
+  an existing value alone.
+- In `app/web/…/[trackSlug]/index.tsx`, parse the track and source parameters
+  before choosing a tape. The current loop skips every tape without `?source=`.
+  Compare an unprefixed v4 source value after restoring `source_`. Retain
+  integer lookup and UUID support. Re-resolve when only the slug or query changes.
+- Try the cached show first. If an ID or alias is missing or ambiguous, fetch
+  one complete show when online. For a known UUID, use
+  `showWithSources(showUuid, { force: true })` through the show repository.
+  A 304 cannot populate missing Realm fields. For a cold link use
+  `showWithSourcesOnDate`. Apply the response and resolve once more. Ignore a
+  late response if the listener has navigated elsewhere.
+- Pass the matched source and track UUIDs to `pushShow`. Use `playTrackUuid`
+  only for listeners who enabled autoplay, otherwise use `focusTrackUuid`.
+  If still unresolved offline or after a failed refresh, keep a known source
+  or open the cached show with neither track option. If the show is unavailable offline,
+  offer retry. Keep existing URL generation until web and mobile readers ship.
+
+Check an old Realm file with downloads before release. An online link with a
+new ID should refresh just that show and find the requested track even after
+a rename. The same link offline should open the show without starting unrelated
+audio. A legacy filename link with a known source should select its file after
+refresh. A source-free link must work when only the second tape has the song.

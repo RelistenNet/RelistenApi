@@ -138,6 +138,52 @@ public sealed partial class TestV4CatalogHttp
         DbService.ReadOnlyConnStr = previousReplica;
     }
 
+    [Test]
+    public async Task Track_aliases_reserve_other_files_legacy_slugs_and_count_repeats_on_direct_reads()
+    {
+        await using var connection = await MigratedTestDatabase.OpenAsync();
+        try
+        {
+            await connection.ExecuteAsync(
+                """
+                UPDATE source_tracks SET title='Tweezer Reprise',
+                    upstream_title=CASE WHEN track_position=2 THEN '02 Mike_s Song.mp3' ELSE 'Tweezer Reprise' END,
+                    slug=CASE WHEN track_position=2 THEN 'tweezer-reprise-2' ELSE 'tweezer-reprise' END
+                WHERE id IN (910005,910006);
+                UPDATE source_tracks SET title='Old Name', upstream_title='Tweezer Reprise'
+                WHERE id=910004;
+                """
+            );
+            var show = await GetJson(ShowPath(4));
+            var tracks = show["sources"]![0]!["sets"]![0]!["tracks"]!.AsArray();
+            var first = tracks[0]!;
+            first["normalized_slug"]!
+                .GetValue<string>()
+                .Should()
+                .Be("scarlet-begonias-fire-on-the-mountain");
+            first["upstream_slug"]!.GetValue<string>().Should().Be("tweezer-reprise-3");
+            tracks[1]!["upstream_slug"]!.GetValue<string>().Should().Be("02-mike-s-songmp3");
+            tracks[1]!["normalized_slug"]!.GetValue<string>().Should().Be("tweezer-reprise-2");
+            tracks[2]!["normalized_slug"]!.GetValue<string>().Should().Be("tweezer-reprise");
+
+            var direct = await GetJson(
+                "/api/v4/source-tracks/" + tracks[1]!["id"]!.GetValue<string>()
+            );
+            JsonNode.DeepEquals(direct, tracks[1]).Should().BeTrue();
+        }
+        finally
+        {
+            await connection.ExecuteAsync(
+                """
+                UPDATE source_tracks SET upstream_title=NULL,
+                    title=CASE id WHEN 910004 THEN 'Scarlet Begonias > Fire on the Mountain' WHEN 910005 THEN 'Tuning' ELSE 'Unknown title' END,
+                    slug=CASE id WHEN 910004 THEN 'scarlet-fire' WHEN 910005 THEN 'tuning' ELSE 'unknown' END
+                WHERE id IN (910004,910005,910006);
+                """
+            );
+        }
+    }
+
     [TestCase(1, "unavailable", "disabled")]
     [TestCase(2, "unavailable", "disabled")]
     [TestCase(3, "partial", null)]
@@ -151,6 +197,15 @@ public sealed partial class TestV4CatalogHttp
         var track = await GetJson(TrackPath(scenario));
         var show = await GetJson(ShowPath(scenario));
         track["id"]!.GetValue<string>().Should().Be(TrackId(scenario));
+        track["short_id"]!
+            .GetValue<string>()
+            .Should()
+            .MatchRegex("^[0123456789abcdefghjkmnpqrstvwxyz]{6}$");
+        track["upstream_slug"]!.GetValue<string>().Should().Be("scarlet-fire");
+        track["normalized_slug"]!
+            .GetValue<string>()
+            .Should()
+            .Be("scarlet-begonias-fire-on-the-mountain");
         track["source_id"]!.GetValue<string>().Should().StartWith("source_");
         track["show_id"]!.GetValue<string>().Should().Be(ShowId(scenario));
         track["title"]!.GetValue<string>().Should().Be("Scarlet Begonias > Fire on the Mountain");

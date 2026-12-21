@@ -107,6 +107,10 @@ public sealed record SourceSetResource : SourceSetSummaryResource
 [JsonObject(NamingStrategyType = typeof(SnakeCaseNamingStrategy))]
 public sealed class TrackResource
 {
+    /// Permanent six-character URL alias. Absent on rows awaiting backfill.
+    public string? ShortId { get; init; }
+    public string UpstreamSlug { get; init; } = null!;
+    public string NormalizedSlug { get; init; } = null!;
     public TrackId Id { get; init; }
     public SourceId SourceId { get; init; }
     public SourceSetId SourceSetId { get; init; }
