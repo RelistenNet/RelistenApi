@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -25,7 +26,13 @@ public sealed record SearchReadings(
 
 public sealed record SearchAvailability(string Catalog, string Playlists);
 
-public sealed record SearchCollection(string Id, string Name, int ShowCount, int ArtistCount);
+public sealed record SearchCollection(
+    string Id,
+    [property: Required] string Slug,
+    string Name,
+    int ShowCount,
+    int ArtistCount
+);
 
 public record SearchPage(
     string Q,

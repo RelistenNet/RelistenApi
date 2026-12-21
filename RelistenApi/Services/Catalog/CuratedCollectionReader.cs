@@ -113,8 +113,19 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
         ).ToArray();
     }
 
-    public Task<CuratedCollectionSummary[]> List(CancellationToken token, Guid? id = null) =>
-        Summaries(Collections.Where(c => id == null || c.Id == id), token);
+    public Task<CuratedCollectionSummary[]> List(CancellationToken token) =>
+        Summaries(Collections, token);
+
+    public Task<CuratedCollectionSummary?> ById(Guid id, CancellationToken token) =>
+        Summary(Collections.SingleOrDefault(c => c.Id == id), token);
+
+    public Task<CuratedCollectionSummary?> BySlug(string slug, CancellationToken token) =>
+        Summary(Collections.SingleOrDefault(c => c.Slug == slug), token);
+
+    private async Task<CuratedCollectionSummary?> Summary(
+        Definition? collection,
+        CancellationToken token
+    ) => collection == null ? null : (await Summaries([collection], token)).SingleOrDefault();
 
     internal async Task<SearchCollection[]> Search(string text, CancellationToken token)
     {
@@ -134,7 +145,13 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
 
         var summaries = await Summaries(matches, token);
         return summaries
-            .Select(c => new SearchCollection(c.Id.ToString(), c.Name, c.ShowCount, c.ArtistCount))
+            .Select(c => new SearchCollection(
+                c.Id.ToString(),
+                c.Slug,
+                c.Name,
+                c.ShowCount,
+                c.ArtistCount
+            ))
             .ToArray();
     }
 

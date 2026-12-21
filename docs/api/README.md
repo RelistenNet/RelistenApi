@@ -207,6 +207,13 @@ Saved references may therefore resolve as redirected, retired or unavailable.
 Unavailable metadata does not imply that a listener removed a favorite. The
 resolver returns entity patches, without ownership of unreturned child collections.
 
+Use `collections[].slug` from search to build a collection URL. If a bookmark
+only gives you the slug `jerry-garcia-family`, fetch
+`GET /api/v4/collections/by-slug/jerry-garcia-family`. It returns the same
+summary as `GET /api/v4/collections/{id}`. Use the returned `collection_…` ID
+for the artists, years and shows routes. Unknown slugs and collections with no
+available shows return 404.
+
 `artists/{artistId}/songs/by-slug/{slug}` returns the same song detail as
 `songs/{songId}`, including `include_tracks`, for that artist's canonical song slug. A merged
 song's slug returns the survivor, so a client redirects when the returned `slug`

@@ -31,11 +31,13 @@ public sealed class CuratedCollectionsController(
     [HttpGet("{id}")]
     [ProducesResponseType(typeof(CuratedCollectionSummary), 200)]
     public Task<IActionResult> Detail(string id, CancellationToken token) =>
-        Read(
-            id,
-            CuratedCollectionId.Prefix,
-            async uuid => (await reader.List(token, uuid)).SingleOrDefault()
-        );
+        Read(id, CuratedCollectionId.Prefix, uuid => reader.ById(uuid, token));
+
+    /// <summary>Opens a collection from its URL slug and returns the ID for artist and year requests.</summary>
+    [HttpGet("by-slug/{slug}")]
+    [ProducesResponseType(typeof(CuratedCollectionSummary), 200)]
+    public Task<IActionResult> BySlug(string slug, CancellationToken token) =>
+        Execute(() => reader.BySlug(slug, token));
 
     [HttpGet("{id}/artists")]
     [ProducesResponseType(typeof(CollectionArtist[]), 200)]

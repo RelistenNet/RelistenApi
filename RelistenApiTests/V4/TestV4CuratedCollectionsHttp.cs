@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Dapper;
 using FluentAssertions;
 using Relisten.Identifiers;
@@ -29,11 +30,20 @@ public sealed partial class TestV4CatalogHttp
             var entry = (await GetJson(CollectionsPath))
                 .AsArray()
                 .Single(x => x!["slug"]!.ToString() == "aadam-jacobs")!;
-            var path = $"{CollectionsPath}/{entry["id"]}";
             entry["show_count"]!.GetValue<int>().Should().Be(1);
 
             var matches = (await GetJson("/api/v4/search?q=JACOBS&typing=true"))["collections"]!;
-            matches.AsArray().Single()!["id"]!.ToString().Should().Be(entry["id"]!.ToString());
+            var match = matches.AsArray().Single()!;
+            match["slug"]!.GetValue<string>().Should().Be("aadam-jacobs");
+            var slugPath = $"{CollectionsPath}/by-slug/{match["slug"]}";
+            var detail = await GetJson(slugPath);
+            var path = $"{CollectionsPath}/{detail["id"]}";
+            match["id"]!.ToString().Should().Be(detail["id"]!.ToString());
+            JsonNode.DeepEquals(detail, await GetJson(path)).Should().BeTrue();
+            (await GetJson(path + "/years")).AsArray().Single()!["year"]!
+                .GetValue<int>()
+                .Should()
+                .Be(1995);
             (await GetJson("/api/v4/search?q=jacobs&mode=add_tracks"))["collections"]
                 .Should()
                 .BeNull();
@@ -51,6 +61,7 @@ public sealed partial class TestV4CatalogHttp
 
             await db.ExecuteAsync("UPDATE source_tracks SET is_orphaned=true WHERE id=910010");
             (await http.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await http.GetAsync(slugPath)).StatusCode.Should().Be(HttpStatusCode.NotFound);
             await db.ExecuteAsync(
                 """
                 UPDATE source_tracks SET is_orphaned=false WHERE id=910010;
@@ -122,10 +133,13 @@ public sealed partial class TestV4CatalogHttp
                 .Single(x => x!["slug"]!.ToString() == "jerry-garcia-family")!;
             var path = $"{CollectionsPath}/{entry["id"]}";
 
-            var matches = (await GetJson("/api/v4/search?q=jerry%20garcia%20collection"))[
-                "collections"
-            ]!;
-            matches.AsArray().Single()!["id"]!.ToString().Should().Be(entry["id"]!.ToString());
+            var search = await GetJson("/api/v4/search?q=jerry%20garcia%20collection");
+            var match = search["collections"]!.AsArray().Single()!;
+            match["id"]!.ToString().Should().Be(entry["id"]!.ToString());
+            match["slug"]!.GetValue<string>().Should().Be("jerry-garcia-family");
+            (await http.GetAsync($"{CollectionsPath}/by-slug/jerry-garcia"))
+                .StatusCode.Should()
+                .Be(HttpStatusCode.NotFound);
             (await GetJson("/api/v4/search?q=co"))["collections"].Should().BeNull();
 
             var year = path + "/years/1995";
