@@ -164,6 +164,28 @@ public static partial class TitleParser
         "tape",
     ];
 
+    // Share the original separator offsets with display formatting. A slash
+    // can join songs, but punctuation inside notes like "(aud -> sbd)" cannot.
+    internal static IEnumerable<Match> Separators(string text)
+    {
+        var depth = new int[text.Length + 1];
+        for (var i = 0; i < text.Length; i++)
+        {
+            depth[i + 1] =
+                depth[i]
+                + text[i] switch
+                {
+                    '(' or '[' => 1,
+                    ')' or ']' => depth[i] > 0 ? -1 : 0,
+                    _ => 0,
+                };
+        }
+
+        return SegueSplit()
+            .Matches(text)
+            .Where(m => depth[m.Index] == 0 && depth[m.Index + m.Length] == 0);
+    }
+
     public static ParsedTitle Parse(string raw, int? trackPosition = null)
     {
         var fromFileName = FileExtension().IsMatch(raw.Trim());
@@ -181,28 +203,9 @@ public static partial class TitleParser
         // "(>)" is a segue marker in brackets; any other arrow in brackets is a note.
         text = BracketedSegue().Replace(text, " > ");
 
-        // Pieces with the separator that follows each: an arrow is a segue, a slash only says
-        // two songs share the track. Separators inside brackets don't split: "(aud -> sbd)".
-        var depth = new int[text.Length + 1];
-        for (var i = 0; i < text.Length; i++)
-        {
-            depth[i + 1] =
-                depth[i]
-                + text[i] switch
-                {
-                    '(' or '[' => 1,
-                    ')' or ']' => depth[i] > 0 ? -1 : 0,
-                    _ => 0,
-                };
-        }
-
         var pieces = new List<(string Text, bool SegueAfter)>();
         var at = 0;
-        foreach (
-            Match separator in SegueSplit()
-                .Matches(text)
-                .Where(m => depth[m.Index] == 0 && depth[m.Index + m.Length] == 0)
-        )
+        foreach (var separator in Separators(text))
         {
             pieces.Add((text[at..separator.Index], !separator.Value.Contains('/')));
             at = separator.Index + separator.Length;
