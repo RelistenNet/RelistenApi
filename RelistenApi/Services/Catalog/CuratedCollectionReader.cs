@@ -4,14 +4,11 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Dapper;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Serialization;
 using Relisten.Identifiers;
 using Relisten.Search;
 
 namespace Relisten.Catalog;
 
-[JsonObject(NamingStrategyType = typeof(SnakeCaseNamingStrategy))]
 public sealed record CuratedCollectionSummary(
     CuratedCollectionId Id,
     string Slug,
@@ -22,13 +19,10 @@ public sealed record CuratedCollectionSummary(
     int ArtistCount
 );
 
-[JsonObject(NamingStrategyType = typeof(SnakeCaseNamingStrategy))]
 public sealed record CollectionLink(string Label, string Url);
 
-[JsonObject(NamingStrategyType = typeof(SnakeCaseNamingStrategy))]
 public sealed record CollectionArtist(ArtistId ArtistId, string Name, int ShowCount);
 
-[JsonObject(NamingStrategyType = typeof(SnakeCaseNamingStrategy))]
 public sealed record CollectionYear(int Year, int ShowCount, int ArtistCount);
 
 /// <summary>Membership selects shows. Every recording remains available on the ordinary show.</summary>
@@ -119,8 +113,19 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
         ).ToArray();
     }
 
-    public Task<CuratedCollectionSummary[]> List(CancellationToken token, Guid? id = null) =>
-        Summaries(Collections.Where(c => id == null || c.Id == id), token);
+    public Task<CuratedCollectionSummary[]> List(CancellationToken token) =>
+        Summaries(Collections, token);
+
+    public Task<CuratedCollectionSummary?> ById(Guid id, CancellationToken token) =>
+        Summary(Collections.SingleOrDefault(c => c.Id == id), token);
+
+    public Task<CuratedCollectionSummary?> BySlug(string slug, CancellationToken token) =>
+        Summary(Collections.SingleOrDefault(c => c.Slug == slug), token);
+
+    private async Task<CuratedCollectionSummary?> Summary(
+        Definition? collection,
+        CancellationToken token
+    ) => collection == null ? null : (await Summaries([collection], token)).SingleOrDefault();
 
     internal async Task<SearchCollection[]> Search(string text, CancellationToken token)
     {
@@ -140,7 +145,13 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
 
         var summaries = await Summaries(matches, token);
         return summaries
-            .Select(c => new SearchCollection(c.Id.ToString(), c.Name, c.ShowCount, c.ArtistCount))
+            .Select(c => new SearchCollection(
+                c.Id.ToString(),
+                c.Slug,
+                c.Name,
+                c.ShowCount,
+                c.ArtistCount
+            ))
             .ToArray();
     }
 

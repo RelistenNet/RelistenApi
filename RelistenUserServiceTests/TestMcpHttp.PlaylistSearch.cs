@@ -28,6 +28,33 @@ namespace RelistenUserServiceTests;
 public sealed partial class TestMcpHttp
 {
     [Test]
+    public async Task MergedSearchKeepsTheCatalogsCollectionSlug()
+    {
+        var catalog = CatalogAnswer();
+        var page = catalog.Page with
+        {
+            Collections =
+            [
+                new(
+                    "collection_4xgfanmczb8wctc4erxcqs8p0m",
+                    "jerry-garcia-family",
+                    "Jerry Garcia",
+                    3,
+                    2
+                ),
+            ],
+        };
+        await StartApp(
+            catalogResponse: _ => catalog with { Page = page },
+            playlistSearch: new PlaylistSearchStub(HttpStatusCode.OK)
+        );
+
+        var result = await SearchHttp("Jerry Garcia", "all");
+        var collection = result.GetProperty("collections").EnumerateArray().Single();
+        collection.GetProperty("slug").GetString().Should().Be("jerry-garcia-family");
+    }
+
+    [Test]
     public async Task BrowserSearchReturnsOnlyTheSignedInOwnersPrivatePlaylist()
     {
         var index = new PlaylistSearchStub(HttpStatusCode.OK);
