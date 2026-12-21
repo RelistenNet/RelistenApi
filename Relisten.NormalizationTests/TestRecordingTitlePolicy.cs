@@ -91,6 +91,30 @@ public class TestRecordingTitlePolicy
     }
 
     [Test]
+    public void LearningThePrintedSpellingCannotTurnASongBackIntoAFilename()
+    {
+        var song = new CatalogueSong(SongId.New(), "The Oh Kee Pa Ceremony", SongKind.Song);
+        var titles = new SongVocabulary(
+            1,
+            "Phish",
+            "phish",
+            [song],
+            new Dictionary<string, SongId> { ["oh kee pah"] = song.Id }
+        ).Index();
+        const string file = "ph1990.01.25.t10_OhKeePah.mp3";
+        var printed = new PrintedSong(
+            "Oh Kee Pah",
+            1,
+            null,
+            new Evidence("notes", 2, "10. Oh Kee Pah >")
+        );
+        Policy(file, file, titles)
+            .Decide(1, printed.Title, null, [printed])
+            .Should()
+            .Be(TitleDecision.SameSong);
+    }
+
+    [Test]
     public void RemovingSpacesCannotDiscardAKnownSong()
     {
         var song = new CatalogueSong(SongId.New(), "Thunderhead", SongKind.Song);

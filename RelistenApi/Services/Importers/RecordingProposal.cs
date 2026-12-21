@@ -188,7 +188,7 @@ internal sealed record RecordingProposal(
                 && t.Position <= playback.Length
                 && t.Support is { OtherIdentifier: null }
                 && !string.IsNullOrWhiteSpace(t.Title)
-                && !reviews.Contains(t.Position)
+                && (!reviews.Contains(t.Position) || IndependentOfSection(t, reviews[t.Position]))
                 && Matches(t, playback[t.Position - 1])
             )
             .Concat(ConfirmedSpellings(playback, reviews, index))
@@ -218,6 +218,14 @@ internal sealed record RecordingProposal(
             }
         }
     }
+
+    // A disputed jump can put a sheet title on the wrong file. It cannot
+    // change a name read directly from that file, such as "Second Set Intro".
+    private static bool IndependentOfSection(PlayableTrack track, IEnumerable<Conflict> reviews) =>
+        track.Action == TitleAction.ReadFilename
+        && track.Support is { Confidence: Confidence.Exact, Evidence.Line: 0 } support
+        && support.Evidence.Source == track.File
+        && reviews.All(c => c.Field == "section");
 
     // Cached proposals can contain either a refused edit or a filename with
     // a competing sheet title. Recheck the evidence without rewriting the cache.

@@ -166,6 +166,19 @@ public sealed class RecordingTitlePolicy
         && other > 0
         && other <= count;
 
+    // Learning an alias for the printed spelling ("Oh Kee Pah") must not
+    // invalidate a match to "OhKeePah". Require a single linked reading
+    // and no extra performance information in the filename.
+    private static bool ConfirmsPrintedSpelling(
+        TitlePart original,
+        int position,
+        string proposed,
+        IReadOnlyList<PrintedSong> list
+    ) =>
+        original is { Notes.Count: 0, Qualifiers.Count: 0, SegueAfter: false }
+        && list.Where(s => s.Track == position).Take(2).ToArray() is [var printed]
+        && printed.Title == proposed;
+
     public TitleDecision Decide(
         int position,
         string proposed,
@@ -187,15 +200,17 @@ public sealed class RecordingTitlePolicy
             return TitleDecision.SameSong;
         }
 
-        // Only join word boundaries on an unrecognized filename. An artist
-        // alias or a canonical spelling must survive the change intact.
+        // Never discard a known file identity just because the letters match.
         if (
             IsFilename(track.File)
             && current.Parts.Count == 1
             && next.Parts.Count == 1
             && titles.Parts(current).All(p => p.SongId == null)
-            && titles.Parts(next).All(p => p.SongId == null)
             && RecordingFileNames.Compact(words) == RecordingFileNames.Compact(proposed)
+            && (
+                titles.Parts(next).All(p => p.SongId == null)
+                || ConfirmsPrintedSpelling(current.Parts[0], position, proposed, list)
+            )
         )
         {
             return TitleDecision.SameSong;
