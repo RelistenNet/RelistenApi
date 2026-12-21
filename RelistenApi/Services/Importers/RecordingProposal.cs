@@ -146,6 +146,7 @@ internal sealed record RecordingProposal(
         }
 
         var reviews = Review.ToLookup(c => c.Track);
+        var index = vocabulary is { Songs.Count: > 0 } ? vocabulary.Index() : null;
         var titles = Titles
             .Where(t =>
                 t.Position >= 1
@@ -155,8 +156,17 @@ internal sealed record RecordingProposal(
                 && !reviews.Contains(t.Position)
                 && Matches(t, playback[t.Position - 1])
             )
-            .Concat(ConfirmedSpellings(playback, reviews, vocabulary))
-            .ToArray();
+            .Concat(ConfirmedSpellings(playback, reviews, index))
+            .Select(t => new PublishedTitle(t.Position, t.Title!));
+        if (index != null)
+        {
+            // A supported sheet correction takes precedence over removing
+            // decoration from the upstream tag. Neither changes cached evidence.
+            var labels = RecordingLabels.Clean(playback.Select(t => (t.Position, t.Title)), index);
+            titles = titles.Concat(
+                labels.Select(t => new PublishedTitle(t.Position, t.Title, Cleanup: true))
+            );
+        }
 
         // SetPlacement removes unresolved ties. A review entry can describe
         // the losing reading of a heading that still has a supported placement.
@@ -176,7 +186,7 @@ internal sealed record RecordingProposal(
                             or HeadingMatch.Model
                     && s.Support is { OtherIdentifier: null }
                 );
-        return new(titles, valid ? Sets : []);
+        return new(titles.DistinctBy(t => t.Position).ToArray(), valid ? Sets : []);
     }
 
     // Cached proposals can contain either a refused edit or a filename with
@@ -184,15 +194,14 @@ internal sealed record RecordingProposal(
     private static IEnumerable<PlayableTrack> ConfirmedSpellings(
         ArchivePlayback[] playback,
         ILookup<int?, Conflict> reviews,
-        SongVocabulary? vocabulary
+        RecordingTitles? titles
     )
     {
-        if (vocabulary == null || vocabulary.Songs.Count == 0)
+        if (titles == null)
         {
             yield break;
         }
 
-        RecordingTitles? titles = null;
         foreach (var group in reviews)
         {
             if (
@@ -206,7 +215,6 @@ internal sealed record RecordingProposal(
             }
 
             var input = Archive.ArchiveRecording.FileFor(playback[position - 1]);
-            titles ??= vocabulary.Index();
             if (RecordingTitlePolicy.ConfirmSpelling(input, claim, titles) is { } correction)
             {
                 yield return correction;
@@ -220,12 +228,14 @@ internal sealed record RecordingProposal(
         && track.OriginalTitle == Archive.ArchiveRecording.Clean(file.Title);
 }
 
+internal sealed record PublishedTitle(int Position, string Title, bool Cleanup = false);
+
 internal sealed record ArchiveEdits(
-    PlayableTrack[] Titles,
+    PublishedTitle[] Titles,
     SetStart[] Sets,
     Dictionary<int, string>? PreviousTitles = null,
     bool PreserveExisting = false,
-    HashSet<int>? Curated = null
+    HashSet<int>? ProtectedTitles = null
 )
 {
     public static readonly ArchiveEdits None = new([], []);

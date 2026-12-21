@@ -33,6 +33,10 @@ internal class TestRecordingProposal
             Existing = [new("rise", rise, true, 0.95f, TrackBasis.SongName)],
         };
         PublishedSongs.UnsafeChanges(vocabulary, [track]).Contains(track.Uuid).Should().Be(blocked);
+        PublishedSongs
+            .UnsafeChanges(vocabulary, [track], [track.Uuid])
+            .Should()
+            .Contain(track.Uuid);
     }
 
     [TestCase(StartBasis.LocatedHeading, StartBasis.ModelHeading, 2)]

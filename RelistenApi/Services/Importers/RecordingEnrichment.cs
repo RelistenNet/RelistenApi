@@ -140,7 +140,7 @@ internal static class RecordingEnrichment
         RecordingPolicy policy,
         Source? current = null,
         RecordingReceipt? prior = null,
-        HashSet<int>? curated = null,
+        HashSet<int>? protectedTitles = null,
         SongVocabulary? vocabulary = null
     )
     {
@@ -189,11 +189,13 @@ internal static class RecordingEnrichment
             facts == null ? null : RecordingDetailsProjection.Read(policy, facts.Recording),
             new(
                 publishTitles
-                    ? edits.Titles.Where(t => curated?.Contains(t.Position) != true).ToArray()
+                    ? edits
+                        .Titles.Where(t => protectedTitles?.Contains(t.Position) != true)
+                        .ToArray()
                     : [],
                 policy.Publishes("Sets") ? edits.Sets : [],
                 prior?.TitleStamps,
-                Curated: curated
+                ProtectedTitles: protectedTitles
             ),
             baseline
         );
