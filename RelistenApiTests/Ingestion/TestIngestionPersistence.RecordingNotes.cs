@@ -604,6 +604,18 @@ public partial class TestIngestionPersistence
             .Equal("Tuning", "Mike's Song", "Crosseyed and Painless >", tags[3]);
         recordingModel.Calls.Should().Be(1);
 
+        // A vocabulary edit invalidates the extraction cache, but the upstream
+        // recording still has the same tags when we withdraw the cleanup.
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                """
+                INSERT INTO norm.songs(id,artist_uuid,name,slug,kind,author_type,author_ref,run_uuid)
+                SELECT @song,artist_uuid,'Reba','reba',kind,author_type,author_ref,run_uuid
+                FROM norm.songs WHERE artist_uuid=@artistUuid LIMIT 1
+                """,
+                new { artistUuid, song = SongId.New().Value }
+            )
+        );
         RecordingConfig["RecordingMetadata:PublishTitles"] = "false";
         await Import(item: RecordingId);
         (await RecordingTracks())

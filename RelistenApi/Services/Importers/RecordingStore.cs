@@ -143,7 +143,12 @@ internal static class RecordingStore
             input.Playback != null && previous != null
                 ? await PublishedSongs.ReadAsync(c, previous.id, input.PlaybackUrls)
                 : [];
-        var unchanged = cached.Fingerprint != null && cached.Fingerprint == prepared?.Fingerprint;
+        // A vocabulary or model change can invalidate extraction while the
+        // provider tags remain identical. Store-only imports may lack a receipt.
+        var unchanged =
+            prior?.InputKey != null
+                ? prior.InputKey == input.InputKey
+                : cached.Fingerprint != null && cached.Fingerprint == prepared?.Fingerprint;
         var protectedTitles = tracks
             .Where(track =>
                 track.IsProtected(input.Playback![track.Position - 1], prior, unchanged)
