@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,7 +22,13 @@ public sealed record CuratedCollectionSummary(
 
 public sealed record CollectionLink(string Label, string Url);
 
-public sealed record CollectionArtist(ArtistId ArtistId, string Name, int ShowCount);
+/// <summary>ShowCount counts only this artist's shows in the collection.</summary>
+public sealed record CollectionArtist(
+    ArtistId ArtistId,
+    string Name,
+    [property: Required] string Slug,
+    int ShowCount
+);
 
 public sealed record CollectionYear(int Year, int ShowCount, int ArtistCount);
 
@@ -37,7 +44,7 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
         string MembershipSql
     );
 
-    private sealed record Member(Guid ShowId, Guid ArtistId, string Name, int Year);
+    private sealed record Member(Guid ShowId, Guid ArtistId, string Name, string Slug, int Year);
 
     private static readonly string[] GarciaArtists =
     [
@@ -102,7 +109,7 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
     )
     {
         var sql = $"""
-            SELECT s.uuid AS ShowId, a.uuid AS ArtistId, a.name, extract(year from s.date)::int AS Year
+            SELECT s.uuid AS ShowId, a.uuid AS ArtistId, a.name, a.slug, extract(year from s.date)::int AS Year
             FROM ({collection.MembershipSql}) members
             JOIN shows s ON s.id=members.show_id JOIN artists a ON a.id=s.artist_id
             """;
@@ -208,10 +215,11 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
         await using var session = await CatalogReadSession.Open(db, token);
         var members = await MembersById(session, id, token);
         return members
-            ?.GroupBy(m => m.ArtistId)
+            ?.GroupBy(m => (m.ArtistId, m.Name, m.Slug))
             .Select(group => new CollectionArtist(
-                new(group.Key),
-                group.First().Name,
+                new(group.Key.ArtistId),
+                group.Key.Name,
+                group.Key.Slug,
                 group.Count()
             ))
             .OrderByDescending(x => x.ShowCount)

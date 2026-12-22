@@ -37,6 +37,11 @@ public sealed partial class TestV4CatalogHttp
             shows.Select(x => x!["id"]!.ToString()).Should().Equal(ShowId(10), ShowId(1));
 
             var artist = shows[0]!["artist_id"];
+            var performers = (await GetJson($"{path}/artists")).AsArray();
+            var performer = performers.Single(x => JsonNode.DeepEquals(x!["artist_id"], artist))!;
+            performer["slug"]!.ToString().Should().Be("v4-review-4");
+            performer["show_count"]!.GetValue<int>().Should().Be(1);
+
             var filtered = await GetJson($"{path}/shows?performer={artist}");
             JsonNode.DeepEquals(filtered, await GetJson($"{path}/years/1994")).Should().BeTrue();
 
