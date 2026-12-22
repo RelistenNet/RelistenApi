@@ -237,7 +237,7 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
 
     public async Task<CatalogShow[]?> Shows(
         Guid id,
-        int year,
+        int? year,
         Guid? performer,
         bool popular,
         CancellationToken token
@@ -251,7 +251,8 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
         }
 
         var ids = members
-            .Where(m => m.Year == year && (performer == null || performer == m.ArtistId))
+            .Where(m => year == null || m.Year == year)
+            .Where(m => performer == null || m.ArtistId == performer)
             .Select(m => m.ShowId)
             .ToArray();
         var shows = await CatalogEntityReader.ReadShows(session, ids, token);
