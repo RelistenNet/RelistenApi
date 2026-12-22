@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Dapper;
 using FluentAssertions;
+using Npgsql;
 using Relisten.Identifiers;
 
 namespace RelistenApiTests.V4;
@@ -10,19 +11,67 @@ public sealed partial class TestV4CatalogHttp
 {
     private const string CollectionsPath = "/api/v4/collections";
 
+    private static Task AddAadamRecordings(NpgsqlConnection db, params int[] sourceIds) =>
+        db.ExecuteAsync(
+            """
+            INSERT INTO upstream_sources(id,name) VALUES (1,'archive.org') ON CONFLICT DO NOTHING;
+            UPDATE sources SET upstream_collections=ARRAY['aadamjacobs'] WHERE id=ANY(@sourceIds);
+            INSERT INTO links (source_id,upstream_source_id,url,label,for_source,for_ratings,for_reviews)
+            SELECT id,1,'https://archive.org/','test-aadam',true,false,false FROM sources WHERE id=ANY(@sourceIds);
+            """,
+            new { sourceIds }
+        );
+
+    [Test, Category("CuratedCollections")]
+    public async Task AllYearsFiltersPerformersWithinTheCollection()
+    {
+        await using var db = await MigratedTestDatabase.OpenAsync();
+        try
+        {
+            // The 1994 performer also has a 1995 show outside the collection.
+            await AddAadamRecordings(db, 910010, 910001);
+
+            var collection = await GetJson($"{CollectionsPath}/by-slug/aadam-jacobs");
+            var path = $"{CollectionsPath}/{collection["id"]}";
+            var shows = (await GetJson($"{path}/shows")).AsArray();
+            shows.Select(x => x!["id"]!.ToString()).Should().Equal(ShowId(10), ShowId(1));
+
+            var artist = shows[0]!["artist_id"];
+            var performers = (await GetJson($"{path}/artists")).AsArray();
+            var performer = performers.Single(x => JsonNode.DeepEquals(x!["artist_id"], artist))!;
+            performer["slug"]!.ToString().Should().Be("v4-review-4");
+            performer["show_count"]!.GetValue<int>().Should().Be(1);
+
+            var filtered = await GetJson($"{path}/shows?performer={artist}");
+            JsonNode.DeepEquals(filtered, await GetJson($"{path}/years/1994")).Should().BeTrue();
+
+            var other = (await GetJson(ShowPath(2)))["artist_id"];
+            (await GetJson($"{path}/shows?performer={other}")).AsArray().Should().BeEmpty();
+            (await http.GetAsync($"{path}/shows?performer=bad"))
+                .StatusCode.Should()
+                .Be(HttpStatusCode.UnprocessableEntity);
+        }
+        finally
+        {
+            await db.ExecuteAsync(
+                """
+                DELETE FROM links WHERE label='test-aadam';
+                UPDATE sources SET upstream_collections=NULL WHERE id IN (910010,910001);
+                """
+            );
+        }
+    }
+
     [Test, Category("CuratedCollections")]
     public async Task AadamListsTheWholeShowWhileAnyMemberRecordingIsPlayable()
     {
         await using var db = await MigratedTestDatabase.OpenAsync();
         try
         {
+            await AddAadamRecordings(db, 910004, 910010);
             await db.ExecuteAsync(
                 """
-                INSERT INTO upstream_sources(id,name) VALUES (1,'archive.org') ON CONFLICT DO NOTHING;
-                UPDATE sources SET show_id=910004, upstream_collections=ARRAY['aadamjacobs']
-                WHERE id IN (910004,910010);
-                INSERT INTO links (source_id,upstream_source_id,url,label,for_source,for_ratings,for_reviews)
-                SELECT id,1,'https://archive.org/','test-aadam',true,false,false FROM sources WHERE id IN (910004,910010);
+                UPDATE sources SET show_id=910004 WHERE id=910010;
                 INSERT INTO show_source_information(show_id,artist_id,max_created_at,max_updated_at,source_count)
                 VALUES (910004,910004,now(),now(),2);
                 """
@@ -94,13 +143,12 @@ public sealed partial class TestV4CatalogHttp
     }
 
     [Test, Category("CuratedCollections")]
-    public async Task GarciaIncludesBandsOnTheSameDateRegardlessOfArchiveTags()
+    public async Task GarciaIncludesSameDateMemberShowsButExcludesMelvinSealsJgbAndTributes()
     {
         await using var db = await MigratedTestDatabase.OpenAsync();
         var otherBands = new[]
         {
             "jerry-garcia",
-            "jerry-garcia-band",
             "reconstruction",
             "old-and-in-the-way",
             "garcia-grisman",
@@ -112,8 +160,12 @@ public sealed partial class TestV4CatalogHttp
         {
             await db.ExecuteAsync(
                 """
-                UPDATE artists SET slug=CASE id WHEN 910001 THEN 'jerry-garcia-john-kahn' WHEN 910002 THEN 'jgb'
-                    ELSE 'garcia-birthday-band' END WHERE id BETWEEN 910001 AND 910003;
+                UPDATE artists SET slug=CASE id
+                    WHEN 910001 THEN 'jerry-garcia-john-kahn'
+                    WHEN 910002 THEN 'jerry-garcia-band'
+                    WHEN 910003 THEN 'garcia-birthday-band'
+                    WHEN 910004 THEN 'jgb'
+                END WHERE id BETWEEN 910001 AND 910004;
                 UPDATE sources SET upstream_collections=ARRAY['taperssection'] WHERE id IN (910001,910003,910004);
                 """
             );
@@ -161,7 +213,7 @@ public sealed partial class TestV4CatalogHttp
             await db.ExecuteAsync(
                 """
                 DELETE FROM artists WHERE slug=ANY(@otherBands) AND name=slug;
-                UPDATE artists SET slug='v4-review-'||(id-910000) WHERE id BETWEEN 910001 AND 910003;
+                UPDATE artists SET slug='v4-review-'||(id-910000) WHERE id BETWEEN 910001 AND 910004;
                 UPDATE sources SET upstream_collections=NULL WHERE id IN (910001,910003,910004);
                 """,
                 new { otherBands }

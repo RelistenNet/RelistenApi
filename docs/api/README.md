@@ -214,6 +214,15 @@ summary as `GET /api/v4/collections/{id}`. Use the returned `collection_…` ID
 for the artists, years and shows routes. Unknown slugs and collections with no
 available shows return 404.
 
+For an all-years table, fetch these two lists in parallel and join on `artist_id`.
+
+- `GET /api/v4/collections/{id}/shows` returns all show summaries, earliest first.
+  Pass `?performer={artist_id}` to limit the list to one artist within the collection.
+  A valid artist ID with no matches returns `[]`.
+- `GET /api/v4/collections/{id}/artists` returns each performer's `artist_id`,
+  `name`, `slug` and `show_count` within this collection. Use this list for
+  names and links. The main artist directory omits search-only performers.
+
 `artists/{artistId}/songs/by-slug/{slug}` returns the same song detail as
 `songs/{songId}`, including `include_tracks`, for that artist's canonical song slug. A merged
 song's slug returns the survivor, so a client redirects when the returned `slug`

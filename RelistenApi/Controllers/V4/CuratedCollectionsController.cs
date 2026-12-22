@@ -33,7 +33,7 @@ public sealed class CuratedCollectionsController(
     public Task<IActionResult> Detail(string id, CancellationToken token) =>
         Read(id, CuratedCollectionId.Prefix, uuid => reader.ById(uuid, token));
 
-    /// <summary>Opens a collection from its URL slug and returns the ID for artist and year requests.</summary>
+    /// <summary>Opens a collection from its URL slug and returns the ID for subsequent requests.</summary>
     [HttpGet("by-slug/{slug}")]
     [ProducesResponseType(typeof(CuratedCollectionSummary), 200)]
     public Task<IActionResult> BySlug(string slug, CancellationToken token) =>
@@ -48,6 +48,16 @@ public sealed class CuratedCollectionsController(
     [ProducesResponseType(typeof(CollectionYear[]), 200)]
     public Task<IActionResult> Years(string id, CancellationToken token) =>
         Read(id, CuratedCollectionId.Prefix, uuid => reader.Years(uuid, token));
+
+    /// <summary>Lists all shows in the collection across years, earliest first.</summary>
+    /// <param name="performer">Optional artist ID. Only that artist's shows in this collection are returned.</param>
+    [HttpGet("{id}/shows")]
+    [ProducesResponseType(typeof(ShowSummaryResource[]), 200)]
+    public Task<IActionResult> AllShows(
+        string id,
+        CancellationToken token,
+        [FromQuery] string? performer = null
+    ) => ReadShows(id, performer, token);
 
     [HttpGet("{id}/years/{year}")]
     [ProducesResponseType(typeof(ShowSummaryResource[]), 200)]
@@ -66,6 +76,17 @@ public sealed class CuratedCollectionsController(
             );
         }
 
+        return ReadShows(id, performer, token, year, sort == "popularity");
+    }
+
+    private Task<IActionResult> ReadShows(
+        string id,
+        string? performer,
+        CancellationToken token,
+        int? year = null,
+        bool popular = false
+    )
+    {
         Guid? artist = null;
         if (performer != null)
         {
@@ -80,7 +101,7 @@ public sealed class CuratedCollectionsController(
             id,
             CuratedCollectionId.Prefix,
             async uuid =>
-                (await reader.Shows(uuid, year, artist, sort == "popularity", token))
+                (await reader.Shows(uuid, year, artist, popular, token))
                     ?.Select(V4CatalogProjection.ShowSummary)
                     .ToArray()
         );
