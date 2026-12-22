@@ -16,7 +16,7 @@ Start review in parallel with Aadam. The import depends on [combined search and 
 - [x] Use the title, recording notes, date and lineup to identify the act. A date can narrow the possibilities. Require supporting evidence where bands overlap. A model may suggest ambiguous cases for moderator review. Keep uploader data and email addresses out of review materials.
 - [x] Keep the Jerry Garcia label as the default for solo performances and recordings whose band cannot be established. Record why each uncertain tape stayed there. Assign each confirmed band recording by Archive ID. Keep the evidence and reviewed decisions with the export.
 
-The family includes Jerry Garcia, Jerry Garcia Band, Jerry Garcia & John Kahn, Legion of Mary, Reconstruction, Old and in the Way, Garcia/Grisman, Jerry Garcia Acoustic Band, Merl Saunders & Jerry Garcia, and JGB. Keep JGB distinct from Jerry Garcia Band and accessible through its own artist page. Credit the 26 New Riders recordings to `new-riders-of-the-purple-sage` and keep that band outside the family. Exclude tribute acts, including Garcia Birthday Band, Sans Souci and Rosebud.
+The family includes Jerry Garcia, Jerry Garcia Band, Jerry Garcia & John Kahn, Legion of Mary, Reconstruction, Old and in the Way, Garcia/Grisman, Jerry Garcia Acoustic Band, and Merl Saunders & Jerry Garcia. Melvin Seals’ JGB has its own artist page outside the collection. Credit the 26 New Riders recordings to `new-riders-of-the-purple-sage` and keep that band outside the family. Exclude tribute acts, including Garcia Birthday Band, Sans Souci and Rosebud.
 
 ## 2. Import into an isolated local catalog
 

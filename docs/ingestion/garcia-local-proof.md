@@ -7,13 +7,13 @@ The Jerry Garcia Collection includes Jerry Garcia & John Kahn. New Riders of the
 
 Use the [same Metro connection](collections-local-proof.md#local-setup) as Aadam and Taper’s Section. Open **Artists → View All → Jerry Garcia Collection → 1975**. Legion of Mary and Jerry Garcia Band each have 29 shows that year.
 
-Turn off **Relisten → Settings → Autoselect Primary Source**. Try [Legion of Mary on February 14](http://127.0.0.1:3823/api/v4/shows/show_73qbdg3m115gze4zarfax7q9za) with one source and [Jerry Garcia Band on September 20](http://127.0.0.1:3823/api/v4/shows/show_1vdwrw02f6mw95zdjs3ah4b209) with two. Switch to **2026** for [JGB on February 27](http://127.0.0.1:3823/api/v4/shows/show_5yp378arsh4r1bkdd0c56dardh). Tap JGB in the collection’s artist list to reach its own page. JGB retains its existing search-only visibility in the main catalog.
+Turn off **Relisten → Settings → Autoselect Primary Source**. Try [Legion of Mary on February 14](http://127.0.0.1:3823/api/v4/shows/show_73qbdg3m115gze4zarfax7q9za) with one source and [Jerry Garcia Band on September 20](http://127.0.0.1:3823/api/v4/shows/show_1vdwrw02f6mw95zdjs3ah4b209) with two. Open the separate JGB artist page for [February 27, 2026](http://127.0.0.1:3823/api/v4/shows/show_5yp378arsh4r1bkdd0c56dardh). The Jerry Garcia Collection includes Jerry Garcia Band and excludes Melvin Seals’ JGB.
 
 The first track of each recording in those three examples returned MP3 audio.
 
 ## Which recordings went to each artist?
 
-The family has **1,272 shows and 2,108 sources with active tracks** across 54 years. Its ten artist slugs select shows. Archive tags play no part in that selection. The API hides the family when a catalog lacks a member or a slug resolves to multiple artists.
+The collection now has **895 shows across 30 years** in the local catalog. It selects shows by nine artist slugs. The original import below also covered JGB. All 377 of its shows remain on its artist page. The API hides the family when a catalog lacks a member or a slug resolves to multiple artists.
 
 | Performing artist slug | From the Jerry label | Other sources | Distinct shows |
 | --- | ---: | ---: | ---: |
@@ -27,7 +27,7 @@ The family has **1,272 shows and 2,108 sources with active tracks** across 54 ye
 | `old-and-in-the-way` | 31 | 6 | 19 |
 | `garcia-grisman` | 33 | 0 | 17 |
 | `jerry-garcia-acoustic-band` | 7 | 0 | 7 |
-| **Total** | **1,619** | **489** | **1,272** |
+| **Original import including JGB** | **1,619** | **489** | **1,272** |
 
 Of 1,649 Archive IDs labeled Jerry Garcia on December 16, 2026, 1,619 belong to the family and 26 went to New Riders. Three had no VBR MP3 and one had an incomplete date. JGB’s own listing supplied 483 recordings with active tracks out of 489. The [ten skipped items](garcia-skips.csv) include the six JGB items without a VBR MP3.
 
@@ -41,7 +41,7 @@ Four recordings in the latest review stayed under Jerry. The March 5, 1972 notes
 
 ## Applying the credits
 
-On a fresh catalog, run Archive discovery first so `jgb` and `new-riders-of-the-purple-sage` have their own Archive mappings. Follow the [operator instructions](operations.md#operator-commands) to load the credit export as label proposals, approve the two labels and run `--intake` to sync them. Before refreshing any artist, apply the same file with `--assign-archive-items`. The command creates missing performers for `new_artist` rows. Verify all ten slugs in the table, including `jerry-garcia-john-kahn`, before checking the collection.
+On a fresh catalog, run Archive discovery first so `jgb` and `new-riders-of-the-purple-sage` have their own Archive mappings. Follow the [operator instructions](operations.md#operator-commands) to load the credit export as label proposals, approve the two labels and run `--intake` to sync them. Before refreshing any artist, apply the same file with `--assign-archive-items`. The command creates missing performers for `new_artist` rows. Verify the nine collection slugs in the table, including `jerry-garcia-john-kahn`. Check `jgb` separately.
 
 A credit decision cannot move an existing recording. In `relisten_db` the command reported 102 recordings under Jerry that needed a separate move. Changing artist changes public show, source, set and track IDs. Check saved references before moving anything. No local favorites, plays or playlist entries referenced the affected IDs.
 

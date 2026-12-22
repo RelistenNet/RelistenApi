@@ -143,13 +143,12 @@ public sealed partial class TestV4CatalogHttp
     }
 
     [Test, Category("CuratedCollections")]
-    public async Task GarciaIncludesBandsOnTheSameDateRegardlessOfArchiveTags()
+    public async Task GarciaIncludesSameDateMemberShowsButExcludesMelvinSealsJgbAndTributes()
     {
         await using var db = await MigratedTestDatabase.OpenAsync();
         var otherBands = new[]
         {
             "jerry-garcia",
-            "jerry-garcia-band",
             "reconstruction",
             "old-and-in-the-way",
             "garcia-grisman",
@@ -161,8 +160,12 @@ public sealed partial class TestV4CatalogHttp
         {
             await db.ExecuteAsync(
                 """
-                UPDATE artists SET slug=CASE id WHEN 910001 THEN 'jerry-garcia-john-kahn' WHEN 910002 THEN 'jgb'
-                    ELSE 'garcia-birthday-band' END WHERE id BETWEEN 910001 AND 910003;
+                UPDATE artists SET slug=CASE id
+                    WHEN 910001 THEN 'jerry-garcia-john-kahn'
+                    WHEN 910002 THEN 'jerry-garcia-band'
+                    WHEN 910003 THEN 'garcia-birthday-band'
+                    WHEN 910004 THEN 'jgb'
+                END WHERE id BETWEEN 910001 AND 910004;
                 UPDATE sources SET upstream_collections=ARRAY['taperssection'] WHERE id IN (910001,910003,910004);
                 """
             );
@@ -210,7 +213,7 @@ public sealed partial class TestV4CatalogHttp
             await db.ExecuteAsync(
                 """
                 DELETE FROM artists WHERE slug=ANY(@otherBands) AND name=slug;
-                UPDATE artists SET slug='v4-review-'||(id-910000) WHERE id BETWEEN 910001 AND 910003;
+                UPDATE artists SET slug='v4-review-'||(id-910000) WHERE id BETWEEN 910001 AND 910004;
                 UPDATE sources SET upstream_collections=NULL WHERE id IN (910001,910003,910004);
                 """,
                 new { otherBands }

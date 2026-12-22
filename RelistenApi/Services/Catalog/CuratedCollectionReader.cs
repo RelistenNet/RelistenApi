@@ -49,7 +49,7 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
     private static readonly string[] GarciaArtists =
     [
         "jerry-garcia",
-        "jerry-garcia-band",
+        "jerry-garcia-band", // The separate "jgb" artist is Melvin Seals' band.
         "legion-of-mary",
         "reconstruction",
         "old-and-in-the-way",
@@ -57,7 +57,6 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
         "jerry-garcia-john-kahn",
         "jerry-garcia-acoustic-band",
         "merl-saunders-jerry-garcia",
-        "jgb",
     ];
 
     private static readonly Definition[] Collections =
@@ -90,8 +89,7 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
             "jerry-garcia-family",
             "Jerry Garcia",
             "This collection covers Jerry Garcia’s work outside the Grateful Dead, including his solo shows, "
-                + "the Jerry Garcia Band and his collaborations with John Kahn, Merl Saunders and David Grisman. "
-                + "It also includes shows by Melvin Seals and JGB after Garcia’s death in 1995.",
+                + "the Jerry Garcia Band and his collaborations with John Kahn, Merl Saunders and David Grisman.",
             [],
             """
             -- A partially populated catalog would show a misleading family page.
