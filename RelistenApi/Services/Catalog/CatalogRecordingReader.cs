@@ -45,7 +45,8 @@ public sealed class CatalogRecordingReader
             await session.Connection.QueryAsync<CatalogSource>(
                 session.Command(
                     SourceSelect
-                        + $" WHERE {predicate} ORDER BY src.avg_rating_weighted DESC,src.uuid",
+                        // Best first, as clients pick a show's default recording.
+                        + $" WHERE {predicate} ORDER BY {CatalogSourceRanking.OrderBy("src")}",
                     parameters,
                     cancellationToken
                 )

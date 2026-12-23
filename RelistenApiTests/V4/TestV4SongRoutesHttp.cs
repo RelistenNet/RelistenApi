@@ -154,6 +154,11 @@ public sealed partial class TestV4CatalogHttp
         var source321 = new[] { CatalogId("track", 341), CatalogId("track", 343) };
         var source322 = new[] { CatalogId("track", 342), CatalogId("track", 343) };
         await using var connection = await MigratedTestDatabase.OpenAsync();
+        var durations = (
+            await connection.QueryAsync<(int Id, double? Duration)>(
+                "SELECT id,duration FROM sources WHERE id IN(925021,925022)"
+            )
+        ).ToArray();
         try
         {
             // A rated source outranks an unrated one even when its UUID sorts later.
@@ -174,6 +179,11 @@ public sealed partial class TestV4CatalogHttp
 
             await UpdateSources("is_soundboard=(id=925022)");
             (await ShowTrackIds()).Should().Equal(source322);
+
+            // A partial recording (under 75% of the show's longest) loses to a complete one,
+            // even a soundboard.
+            await UpdateSources("duration=CASE id WHEN 925021 THEN 10000 ELSE 3000 END");
+            (await ShowTrackIds()).Should().Equal(source321);
         }
         finally
         {
@@ -183,6 +193,13 @@ public sealed partial class TestV4CatalogHttp
                 upstream_identifier='song-recording-'||(id-925020)
                 """
             );
+            foreach (var (id, duration) in durations)
+            {
+                await connection.ExecuteAsync(
+                    "UPDATE sources SET duration=@duration WHERE id=@id",
+                    new { id, duration }
+                );
+            }
         }
 
         Task UpdateSources(string assignments) =>
