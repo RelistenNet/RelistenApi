@@ -521,7 +521,7 @@ internal static partial class RecordingSignal
 
     [GeneratedRegex(
         @"(?:@|\b(?:
-            at|by|near|behind|above|below|beside|inside|outside|next\ to|
+            at|by|near|behind|above|below|beside|inside|outside|next\ to|resting\ on|
             (?:front|rear|side|back|left|right|corner)\ of|under|left|right|
             (?:left|right|front|back|rear)[ -]?side(?:\s+of)?|
             (?:feet|ft|meters?)\ from|adjacent\ to|atop|between(?:\s+\w+){1,5}\s+and|
@@ -529,7 +529,11 @@ internal static partial class RecordingSignal
             (?:mic\s*stand|clamped|mounted)[,\s]+(?:sl|sr|stage\s+(?:left|right))
         ))\s*(?:the\s+)?(?:"
             + BoardName
-            + @"|board|sb)\b
+            + @"|board|sb|foh\s+(?:desk|console))\b
+        |\bfoh\s+mix\s+(?:position|location)\b
+        |\bbetween\s+(?:the\s+)?"
+            + BoardName
+            + @"(?:\s+platform)?\s+and\s+(?:the\s+)?stage\b
         |\b(?:"
             + BoardName
             + @"|sb)\s+(?:cage|area|section|rail|position|location|booth|clamp(?:ed)?|(?:left|right|rear|front)\s+corner)\b",

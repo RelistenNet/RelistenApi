@@ -57,6 +57,7 @@ internal class TestRecordingAudio
         RecordingEvidence.Audio(result.Recording, result.Review).Should().Be(("FM", true));
     }
 
+    [TestCase("Source: FOH mix + AKG 483 > Tascam DR680", false, "Matrix")]
     [TestCase("2-Source FM/AUD Matrix\nFM: DAT\nAUD: FOB", false, "Matrix")]
     [TestCase("Source: AUD > DAT\nSet 2: SBD > DAT", false, "SBD")]
     [TestCase(
@@ -131,6 +132,8 @@ internal class TestRecordingAudio
         Publish(notes, true, complete: false).Type.Should().Be("unknown");
     }
 
+    [TestCase("Neumann TLM-170 (just behind FOH mix position) -> Sound Devices 722", "AUD", false)]
+    [TestCase("Neumann TLM-170 (FOB between the soundboard and the stage) -> SD 722", "AUD", false)]
     [TestCase("Rightside of the SBD>MK41VS>CMC1K>M2D2>P4", "AUD", false)]
     [TestCase("Left-side of SBD > Schoeps MK4 > DAT", "AUD", false)]
     [TestCase(
@@ -149,6 +152,15 @@ internal class TestRecordingAudio
 
         var cached = Classified("Matrix", path) with { Source = null };
         RecordingEvidence.Audio(cached).Should().Be((expected, board));
+    }
+
+    [Test]
+    public void RecoverAnUnclassifiedMicPathWithoutASeparatePositionField()
+    {
+        var recording = Unclassified(
+            "Neumann TLM-170 (behind FOH mix position) > Sound Devices 722"
+        );
+        RecordingEvidence.Audio(recording).Should().Be(("AUD", false));
     }
 
     [Test]

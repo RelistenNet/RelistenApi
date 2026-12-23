@@ -78,7 +78,7 @@ A listener can find a tape under soundboard and still see **FM** or **Matrix** o
 | Audience microphones with a short board repair | AUD | No |
 | `Rightside of the SBD>MK41VS>CMC1K>M2D2>P4` in Savannah, July 15, 2026 | AUD | No |
 
-The Savannah taper used “Rightside of the SBD” to describe microphone placement. A separate board input such as `Ch 1&2: SBD > XLR` still counts even when the taper also describes where the microphones stood.
+The Savannah taper used “Rightside of the SBD” to describe microphone placement. “Behind FOH mix position” and “between the soundboard and the stage” also locate the microphones. A separate board input such as `Ch 1&2: SBD > XLR` still counts even when the taper also describes where the microphones stood.
 
 A board set counts even when another set has a different feed. A short repair leaves the main recording’s badge intact. For surround recordings, the importer looks for a cited mix and evidence of both inputs. Channel count alone cannot establish a board feed.
 

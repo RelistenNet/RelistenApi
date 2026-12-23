@@ -108,7 +108,7 @@ internal static partial class RecordingSignal
         var end = source.IndexOf('>');
         return
             end > 0
-            && recording.Position != null
+            && (recording.Position != null || BoardLocation().IsMatch(source))
             && CaptureHardware.HasMicrophones(source[..end])
             && Kind(source) == "AUD"
             ? "AUD"
