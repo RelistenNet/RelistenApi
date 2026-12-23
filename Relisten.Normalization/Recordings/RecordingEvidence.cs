@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 
@@ -18,29 +19,76 @@ public static partial class RecordingEvidence
     )]
     private static partial Regex NotPlace();
 
-    public static (string? Type, bool? Board) Audio(RecordingDetails recording)
+    // Preserve compact archive.org identifiers like dsbd16 while excluding
+    // microphone locations and equipment names like the ART USBDual Pre.
+    public static bool MentionsSoundboard(string? text) =>
+        text?.Contains("sbd", StringComparison.OrdinalIgnoreCase) == true
+        && RecordingSignal
+            .BoardLocation()
+            .Replace(text, " ")
+            .Replace("USB", " ", StringComparison.OrdinalIgnoreCase)
+            .Contains("sbd", StringComparison.OrdinalIgnoreCase);
+
+    /// A null board decision preserves the provider's flag. Only pass a
+    /// soundboard tag when the provider explicitly supplies one.
+    public static (string? Type, bool? Board) Audio(
+        RecordingDetails recording,
+        IReadOnlyList<Conflict>? review = null,
+        string? taperNotes = null,
+        bool soundboardTag = false
+    )
     {
-        if (!recording.Evidence.TryGetValue("kind", out var kind))
+        recording.Evidence.TryGetValue("kind", out var citation);
+        var kind = citation == null ? null : recording.Kind;
+
+        // Older proposals read “Rightside of the SBD > MK41VS” as two
+        // inputs. Recheck the citation, including any genuine board channel.
+        if (
+            kind is "SBD" or "Matrix"
+            && citation != null
+            && recording.Mix == null
+            && RecordingSignal.BoardLocation().IsMatch(citation.Quote)
+            && RecordingSignal.Kind(citation.Quote) == "AUD"
+            && RecordingSignal.BoardInMix(recording.Source ?? "") != true
+        )
         {
-            return (null, null);
+            kind = "AUD";
         }
 
-        var matrix =
-            recording.Kind == "Matrix"
-            || recording.Kind == "AUD" && RecordingSignal.NamesMix(kind.Quote);
-        if (!matrix)
+        if (
+            kind == "Matrix"
+            || kind == "AUD" && citation != null && RecordingSignal.NamesMix(citation.Quote)
+        )
         {
-            return recording.Kind switch
-            {
-                "SBD" or "FM" => (recording.Kind, true),
-                "AUD" => ("AUD", false),
-                _ => (null, null),
-            };
+            return Matrix(recording);
+        }
+
+        var type = RecordingSignal.PublishedKind(
+            recording,
+            kind,
+            review ?? [],
+            taperNotes,
+            soundboardTag
+        );
+        return type switch
+        {
+            "SBD" or "FM" or "Matrix" => (type, true),
+            "AUD" => ("AUD", false),
+            _ => (null, null),
+        };
+    }
+
+    private static (string Type, bool? Board) Matrix(RecordingDetails recording)
+    {
+        if (RecordingSignal.IsBroadcastMix(recording.Source ?? ""))
+        {
+            return ("Matrix", true);
         }
 
         var feeds = recording
             .Evidence.Where(pair => pair.Key is "kind" or "source" or "mix")
-            .Select(pair => RecordingSignal.BoardInMix(pair.Value.Quote))
+            .Select(pair => pair.Value.Quote)
+            .Select(RecordingSignal.BoardInMix)
             .ToArray();
         return (
             "Matrix",

@@ -6,7 +6,6 @@ using Relisten.Api.Models;
 using Relisten.Import.Archive;
 using Relisten.Normalization.Recordings;
 using Relisten.Normalization.Songs;
-using Relisten.Vendor;
 using Relisten.Vendor.ArchiveOrg.Metadata;
 
 namespace Relisten.Import;
@@ -29,10 +28,10 @@ internal sealed record ProviderRecording(
         ArchiveRecording.PlainText(Description) + "\n" + ArchiveRecording.PlainText(Notes);
 
     private static bool ProviderSoundboard(Metadata meta) =>
-        meta.identifier.EmptyIfNull().ContainsInsensitive("sbd")
-        || meta.title.EmptyIfNull().ContainsInsensitive("sbd")
-        || meta.source.EmptyIfNull().ContainsInsensitive("sbd")
-        || meta.lineage.EmptyIfNull().ContainsInsensitive("sbd");
+        RecordingEvidence.MentionsSoundboard(meta.identifier)
+        || RecordingEvidence.MentionsSoundboard(meta.title)
+        || RecordingEvidence.MentionsSoundboard(meta.source)
+        || RecordingEvidence.MentionsSoundboard(meta.lineage);
 
     public static ProviderRecording FromArchive(
         RootObject item,
@@ -191,7 +190,15 @@ internal static class RecordingEnrichment
                     publishTitles
                 )
                 : ArchiveEdits.None;
-        var (type, board) = facts == null ? (null, null) : RecordingEvidence.Audio(facts.Recording);
+        var (type, board) =
+            facts == null
+                ? (null, null)
+                : RecordingEvidence.Audio(
+                    facts.Recording,
+                    facts.Review,
+                    taperNotes: input.Playback == null ? input.Notes : null,
+                    soundboardTag: input.Playback == null && input.Soundboard
+                );
         return new(
             fields,
             policy.Publishes("Soundboard") ? board ?? input.Soundboard : input.Soundboard,

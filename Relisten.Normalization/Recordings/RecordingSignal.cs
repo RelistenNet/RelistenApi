@@ -359,7 +359,7 @@ internal static partial class RecordingSignal
         {
             return null;
         }
-        if (HasBoardFeed(feed))
+        if (HasBoardFeed(feed) || IsBroadcastMix(text))
         {
             return true;
         }
@@ -523,6 +523,7 @@ internal static partial class RecordingSignal
         @"(?:@|\b(?:
             at|by|near|behind|above|below|beside|inside|outside|next\ to|
             (?:front|rear|side|back|left|right|corner)\ of|under|left|right|
+            (?:left|right|front|back|rear)[ -]?side(?:\s+of)?|
             (?:feet|ft|meters?)\ from|adjacent\ to|atop|between(?:\s+\w+){1,5}\s+and|
             (?:dina?|ortf|dfc|xy|nos)\s*[,/](?=\s*(?:sbd|sb|soundboard)\s*[\])])|
             (?:mic\s*stand|clamped|mounted)[,\s]+(?:sl|sr|stage\s+(?:left|right))

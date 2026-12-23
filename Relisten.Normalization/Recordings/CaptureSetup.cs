@@ -74,23 +74,51 @@ internal static partial class CaptureSetup
         }
     }
 
+    internal static string[] PrimaryNotes(string? notes)
+    {
+        if (notes == null || RecordingTextFilter.Filter(notes) is not { } text)
+        {
+            return [];
+        }
+
+        var primary = new List<string>();
+        var lines = RecordingMaterial.ReadLines([new("taper_notes", text)]);
+        RecordingLine? previous = null;
+        foreach (var line in lines)
+        {
+            // A new set can follow the preceding set's transfer credit.
+            if (
+                previous != null
+                && previous.Text.StartsWith("transferred by", StringComparison.OrdinalIgnoreCase)
+                && SectionNotation.SectionMarker().Match(line.Text).Groups["set"].Success
+            )
+            {
+                previous = null;
+            }
+            if (!line.Secondary && !InOtherSource(line, previous))
+            {
+                primary.Add(line.Text);
+            }
+            previous = line;
+        }
+        return primary.ToArray();
+    }
+
     // "Patch info:" and "Transfer:" can introduce a technical path on
     // the next line. That path describes a different use of the hardware.
-    public static bool InOtherSource(RecordingMaterial material, RecordingLine line)
-    {
-        if (OtherContext().IsMatch(line.Text) || RecordingSignal.OtherVersion().IsMatch(line.Text))
-        {
-            return true;
-        }
-        var previous = material.Line(line.Id - 1);
-        if (
-            previous?.Evidence.Source == line.Evidence.Source
+    private static bool InOtherSource(RecordingLine line, RecordingLine? previous) =>
+        OtherContext().IsMatch(line.Text)
+        || RecordingSignal.OtherVersion().IsMatch(line.Text)
+        || previous?.Evidence.Source == line.Evidence.Source
             && (
                 SecondaryHeading().IsMatch(previous.Text)
                 || RecordingSignal.OtherVersion().IsMatch(previous.Text)
                     && !CaptureLabel().IsMatch(line.Text)
-            )
-        )
+            );
+
+    public static bool InOtherSource(RecordingMaterial material, RecordingLine line)
+    {
+        if (InOtherSource(line, material.Line(line.Id - 1)))
         {
             return true;
         }

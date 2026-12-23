@@ -785,7 +785,8 @@ namespace Relisten.Import
             var provider = new ProviderRecording(
                 new(),
                 show.sbd,
-                InputKey: RecordingIngestor.Stamp(new { show.date, show.taper_notes })
+                InputKey: RecordingIngestor.Stamp(new { show.date, show.taper_notes }),
+                Notes: show.taper_notes
             );
             var saved = await RecordingStore.ImportAsync(
                 recordingDb,
