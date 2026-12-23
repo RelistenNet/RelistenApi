@@ -80,7 +80,7 @@ A listener can find a tape under soundboard and still see **FM** or **Matrix** o
 
 The Savannah taper used “Rightside of the SBD” to describe microphone placement. “Behind FOH mix position” and “between the soundboard and the stage” also locate the microphones. A separate board input such as `Ch 1&2: SBD > XLR` still counts even when the taper also describes where the microphones stood.
 
-A board set counts even when another set has a different feed. A short repair leaves the main recording’s badge intact. For surround recordings, the importer looks for a cited mix and evidence of both inputs. Channel count alone cannot establish a board feed.
+A board set counts even when another set has a different feed. A short repair leaves the main recording’s badge intact. For surround recordings, the importer requires a cited mix and evidence of both inputs. Set I from the board and Set II from the audience still earn SBD on a 5.1 transfer. Mixing the two feeds for the same set earns Matrix.
 
 If Phish.in flags a recording as soundboard and the notes identify an audience rig, the importer looks for a separate board or broadcast feed on that recording. Without one, the badge stays AUD and the tape stays out of soundboard search. The importer applies these rules to complete proposals, including cache hits. Use the existing `RecordingType` and `Soundboard` switches together to keep badges and search consistent.
 

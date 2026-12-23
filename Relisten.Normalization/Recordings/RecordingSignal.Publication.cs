@@ -19,12 +19,7 @@ internal static partial class RecordingSignal
     {
         var source = recording.Source ?? "";
         var notes = CaptureSetup.PrimaryNotes(taperNotes);
-        var conflicts = review.Where(c => c.Field == "kind").ToArray();
-        if (
-            IsBroadcastMix(source)
-            || notes.Any(line => MixHeading().IsMatch(line))
-            || kind == null && SurroundMix(recording, conflicts)
-        )
+        if (IsBroadcastMix(source) || notes.Any(line => MixHeading().IsMatch(line)))
         {
             return "Matrix";
         }
@@ -39,10 +34,29 @@ internal static partial class RecordingSignal
             return broadcast ?? kind;
         }
 
+        var conflicts = review.Where(c => c.Field == "kind").ToArray();
+        var sets = conflicts
+            .SelectMany(c => new[] { c.CurrentEvidence?.Quote, c.Evidence.Quote })
+            .OfType<string>()
+            .Prepend(source)
+            .Concat(notes)
+            .Distinct()
+            .SelectMany(SetInputs)
+            .ToArray();
+        if (
+            kind == null
+            && SurroundMix(recording, conflicts)
+            && !conflicts.Any(MissingSetCitation)
+            && CompatibleSets(sets)
+        )
+        {
+            return "Matrix";
+        }
+
         // A verified board set qualifies even if another set was taped
         // from the audience. An audience rig still beats an unconfirmed tag.
-        var paths = conflicts.Select(c => c.Evidence.Quote).Prepend(source).Concat(notes);
-        var boardSet = paths.Select(SetCapture).FirstOrDefault(feed => feed != null);
+        var boardSet = sets.Select(set => BoardInput(set.Input))
+            .FirstOrDefault(feed => feed != null);
         if (boardSet != null)
         {
             return boardSet;
@@ -58,9 +72,19 @@ internal static partial class RecordingSignal
         return recovered ?? (soundboardTag ? "SBD" : null);
     }
 
+    // A single set citation on an old two-feed proposal cannot establish
+    // whether the missing line described the same set.
+    internal static bool MissingSetCitation(Conflict conflict) =>
+        conflict.Field == "kind"
+        && conflict.CurrentEvidence == null
+        && SectionSource().Count(conflict.Evidence.Quote) == 1;
+
     // A surround mix can list a separate master for each input. Require
     // both feeds and a cited mix. Channel count alone doesn't establish either.
-    private static bool SurroundMix(RecordingDetails recording, Conflict[] conflicts) =>
+    internal static bool SurroundMix(
+        RecordingDetails recording,
+        IReadOnlyList<Conflict> conflicts
+    ) =>
         recording.Mix is { } mix
         && recording.Evidence.TryGetValue("mix", out var citation)
         && Surround().IsMatch(mix)
@@ -69,7 +93,8 @@ internal static partial class RecordingSignal
         && !IsRepair(citation.Quote)
         && !recording.Issues.Any(issue => issue.Kind == "patch")
         && conflicts.Any(c =>
-            (c.Current, c.Proposed) is ("SBD", "AUD") or ("AUD", "SBD")
+            c.Field == "kind"
+            && (c.Current, c.Proposed) is ("SBD", "AUD") or ("AUD", "SBD")
             && !IsRepair(c.Evidence.Quote)
             && !OtherVersion().IsMatch(c.Evidence.Quote)
         );
@@ -166,15 +191,24 @@ internal static partial class RecordingSignal
         return null;
     }
 
-    // Sequential feeds establish a board set without implying a matrix.
-    private static string? SetCapture(string path)
+    // A mix may list two masters of the same set. Only rule out overlap
+    // when both feeds have set labels and none of those labels coincide.
+    private static bool CompatibleSets((string Label, string Input)[] sets)
+    {
+        var labels = sets.ToLookup(set => Kind(set.Input), set => set.Label);
+        return !labels.Contains("SBD")
+            || !labels.Contains("AUD")
+            || labels["SBD"].Intersect(labels["AUD"]).Any();
+    }
+
+    private static IEnumerable<(string Label, string Input)> SetInputs(string path)
     {
         if (
             !path.Contains("set", StringComparison.OrdinalIgnoreCase)
             || OtherVersion().IsMatch(path)
         )
         {
-            return null;
+            yield break;
         }
         var set = SectionNotation.SectionInLine().Match(path);
         while (set.Success)
@@ -186,15 +220,23 @@ internal static partial class RecordingSignal
             )
             {
                 var end = next.Success ? next.Index : path.Length;
-                if (BoardInput(path[(set.Index + set.Length)..end]) is { } board)
+                var input = path[(set.Index + set.Length)..end];
+                // "Set 2 is SBD" can be a heading. Keep qualifiers in prose
+                // such as "I doubt the second set is SBD" attached to the claim.
+                var prefix = path.AsSpan(0, set.Index).TrimEnd();
+                if (
+                    input.StartsWith("is ", StringComparison.OrdinalIgnoreCase)
+                    && (prefix.IsEmpty || !char.IsLetterOrDigit(prefix[^1]))
+                )
                 {
-                    return board;
+                    input = input[3..].TrimStart();
                 }
+
+                yield return (SectionNotation.Label(set), input);
             }
 
             set = next;
         }
-        return null;
     }
 
     private static string? BoardInput(string path)
@@ -230,7 +272,7 @@ internal static partial class RecordingSignal
             + @"(?:(?:cass|dat)\d?\s+|\d(?:st|nd|rd|th)\s+gen\s+|in.house\s+)?"
             + @"(?:\(?"
             + BoardName
-            + @"|(?:pre[ -]?)?fm)\b",
+            + @"|foh (?:mix|feed)|(?:pre[ -]?)?fm)\b",
         IgnoreCase,
         RecordingText.MatchTimeoutMs
     )]

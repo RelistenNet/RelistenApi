@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using NUnit.Framework;
@@ -66,6 +67,7 @@ internal class TestRecordingAudio
         "SBD"
     )]
     [TestCase("Source: Schoeps > DAT\nSet 1: SBD > DAT for first 10 seconds only", false, "AUD")]
+    [TestCase("Source: Schoeps > DAT\nI doubt the second set is SBD", false, "AUD")]
     [TestCase("Source: DAUD/FOB Schoeps mk4 > DAT", true, "AUD")]
     [TestCase("Source: Schoeps > DAT\nPatch source:\nSBD > DAT", true, "AUD")]
     [TestCase("Source: SBD > DAT\nPatch source:\nAUD > DAT", false, "SBD")]
@@ -103,15 +105,56 @@ internal class TestRecordingAudio
         Cached(source, "SBD", "AUD", quote).Should().Be(("SBD", true));
     }
 
+    [TestCase("Set I: SBD > DAT; Set 2: AUD > DAT", "SBD")]
+    [TestCase("First set is SBD > DAT\nSecond set is AUD > DAT", "SBD")]
+    [TestCase("Set 1: FOH mix > DAT\nSet 2: AUD > DAT", "SBD")]
+    [TestCase("Set III: SBD > DAT\nSet 3: (FOB) Schoeps > DAT", "Matrix")]
+    public void OnlyOverlappingSetsCanSupplyASurroundMix(string sources, string expected)
+    {
+        var input = RecordingInput.PhishIn("tape", "1987-07-12", sources);
+        var result = RecordingExtractor.Parse(input);
+        RecordingEvidence.Audio(SurroundRecording(), result.Review).Should().Be((expected, true));
+    }
+
+    [Test]
+    public void ReReadAnOldSurroundProposalOnceWhenTheFirstSetCitationIsMissing()
+    {
+        var recording = SurroundRecording();
+        var audience = new Evidence("sheet", 49, "Set 3: (FOB) Schoeps > DAT");
+        var conflict = new Conflict("kind", null, "SBD", "AUD", "Different feeds", audience);
+        var proposal = new RecordingProposal(
+            recording,
+            null,
+            null,
+            [],
+            [],
+            [],
+            [conflict],
+            null,
+            true
+        );
+        var cache = new RecordingCache(
+            "same",
+            JsonSerializer.Serialize(proposal),
+            null,
+            null,
+            false,
+            false
+        );
+        cache.Lookup("same").Should().BeNull();
+        RecordingEvidence.Audio(recording, proposal.Review).Type.Should().BeNull();
+
+        var board = new Evidence("sheet", 45, "Set 3: SBD > DAT");
+        proposal = proposal with { Review = [conflict with { CurrentEvidence = board }] };
+        cache = cache with { Result = JsonSerializer.Serialize(proposal) };
+        var saved = cache.Lookup("same")!;
+        RecordingEvidence.Audio(saved.Recording, saved.Review).Should().Be(("Matrix", true));
+    }
+
     [Test]
     public void ASurroundMixNeedsTwoFeedsRatherThanARepair()
     {
-        var mix = new Evidence("sheet", 1, "5.1 LPCM Surround Sound Mix");
-        var recording = Unclassified("Audience microphones") with
-        {
-            Mix = mix.Quote,
-            Evidence = new Dictionary<string, Evidence> { ["mix"] = mix },
-        };
+        var recording = SurroundRecording() with { Source = "Audience microphones" };
         var board = new Evidence("sheet", 2, "SBD > DAT");
         var conflict = new Conflict("kind", null, "AUD", "SBD", "Different feeds", board);
         RecordingEvidence.Audio(recording, [conflict]).Should().Be(("Matrix", true));
@@ -173,6 +216,16 @@ internal class TestRecordingAudio
         ProviderRecording.FromArchive(item, [], false, false).Soundboard.Should().BeTrue();
         var recording = Unclassified(source) with { Position = "9' high, FOB" };
         RecordingEvidence.Audio(recording).Should().Be(("AUD", false));
+    }
+
+    private static RecordingDetails SurroundRecording()
+    {
+        var mix = new Evidence("sheet", 1, "5.1 LPCM Surround Sound Mix");
+        return Unclassified(mix.Quote) with
+        {
+            Mix = mix.Quote,
+            Evidence = new Dictionary<string, Evidence> { ["mix"] = mix },
+        };
     }
 
     private static RecordingDetails Classified(string kind, string quote) =>

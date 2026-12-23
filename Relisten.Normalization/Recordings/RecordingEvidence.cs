@@ -29,6 +29,16 @@ public static partial class RecordingEvidence
             .Replace("USB", " ", StringComparison.OrdinalIgnoreCase)
             .Contains("sbd", StringComparison.OrdinalIgnoreCase);
 
+    /// Re-read the original sheet only for old surround proposals that
+    /// discarded the first feed's set citation.
+    public static bool NeedsSetEvidence(
+        RecordingDetails recording,
+        IReadOnlyList<Conflict> review
+    ) =>
+        recording.Kind == null
+        && review.Any(RecordingSignal.MissingSetCitation)
+        && RecordingSignal.SurroundMix(recording, review);
+
     /// A null board decision preserves the provider's flag. Only pass a
     /// soundboard tag when the provider explicitly supplies one.
     public static (string? Type, bool? Board) Audio(

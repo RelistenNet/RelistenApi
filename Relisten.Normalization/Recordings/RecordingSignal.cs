@@ -320,6 +320,9 @@ internal static partial class RecordingSignal
                     "The sources describe different recording types.",
                     other.Evidence
                 )
+                {
+                    CurrentEvidence = preferred.Evidence,
+                }
             );
             disputed = true;
         }
@@ -452,7 +455,7 @@ internal static partial class RecordingSignal
 
     private static Conflict? ConflictingSections(RecordingMaterial material)
     {
-        var first = (string?)null;
+        DetailClaim? first = null;
         var tag = material.Input.Source ?? "";
         foreach (
             var line in material
@@ -479,17 +482,20 @@ internal static partial class RecordingSignal
 
             foreach (var type in SectionFeeds(source, heading).OfType<string>())
             {
-                first ??= type;
-                if (first != type)
+                first ??= new("kind", type, line);
+                if (first.Value != type)
                 {
                     return new(
                         "kind",
                         null,
-                        first,
+                        first.Value,
                         type,
                         "The notes give different feeds for different sets or versions.",
                         line
-                    );
+                    )
+                    {
+                        CurrentEvidence = first.Evidence,
+                    };
                 }
             }
         }
