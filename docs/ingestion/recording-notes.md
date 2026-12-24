@@ -57,7 +57,7 @@ Each switch defaults to off. Prefix a field below with `RecordingMetadata__Publi
 | --- | --- |
 | Taper, Transfer, Source, Lineage | Fill blank credits and signal paths with cited values. Credits enables all four unless an individual switch overrides it. |
 | Venue, Location | For archive.org artists with per-source venues, fill blanks and Unknown values. A venue identical to coverage also counts as missing. The importer looks up or creates the ordinary artist venue. |
-| Titles | On archive.org, publish supported song placements, clean up file labels and restore the taper’s notation as described below. Keep curator rulings and existing song links. |
+| Titles | On archive.org, publish supported song placements, clean up file labels and preserve segues. Keep curator rulings and the recording’s ordered song links. |
 | Sets | On archive.org, every jump after the first needs evidence from the recording. An inferred jump can qualify when the printed opener links to that file and matches its original title. The printed setlist stays in the proposal. |
 | RecordingType | Show SBD, AUD, FM, Matrix or unknown. A positive Phish.in soundboard tag fills a missing badge. An archive.org filename hint alone cannot fill it. |
 | Soundboard | SBD and FM set the flag. FM keeps its broadcast type. AUD clears the flag. A Matrix with a board feed sets it, an audience-only mix clears it and an unspecified mix retains the provider flag. |
@@ -88,17 +88,25 @@ If Phish.in flags a recording as soundboard and the notes identify an audience r
 
 The importer can recognize a song without changing its title. For example, the original Seattle tag `gd82-08-29 s1t02 Jack Straw` and the printed `Jack Straw` already linked to the same song. The recording proposal kept the tag. With title publishing on, the importer now removes the recording code and displays `Jack Straw`.
 
-A supported title from the notes takes precedence. When the track number runs into the name, one entry in the notes linked to that file can supply the spacing. For example, file 12 on [Phish, August 26, 2023](https://archive.org/details/Phish2023-08-26AKG414XLIICoffey) is `Set2T04GoldenAge>.mp3`. The taper numbered it within set 2 and wrote `04. Golden Age> [2]`. The importer displays `Golden Age> [2]` because the song text agrees and the notes explain that Derek Trucks played guitar. This works without a song catalog.
+A supported title from the notes takes precedence. When the track number runs into the name, one entry in the notes linked to that file can supply the spacing. For example, file 12 on [Phish, August 26, 2023](https://archive.org/details/Phish2023-08-26AKG414XLIICoffey) is `Set2T04GoldenAge>.mp3`. The taper numbered it within set 2 and wrote `04. Golden Age> [2]`. The importer displays `Golden Age >`. The taper’s notes explain that Derek Trucks played guitar. This works without a song catalog.
 
 For a spelling difference beyond spacing and case, the importer can recover a spelling from a single review entry when the file and notes agree on position and the printed title resolves exactly to the song suggested by the filename.
 
-For remaining tags, the importer can remove an audio extension when the artist’s vocabulary confirms the song. Removing a prefix requires at least three tracks with the same numbering pattern and offset from playback position. That sequence can also identify a numbered tuning or crowd tag.
+For remaining tags, the importer can remove an audio extension when the artist’s vocabulary confirms the song. Three tags with a common set or disc code such as `s01t02_` or `d1t01_` can identify a prefix even if files play out of numerical order. Removing it must leave the same song words, qualifiers, notes and transitions. Looser numbering patterns also need a consistent offset from playback position. File order never changes.
 
 The artist’s song catalog supplies spelling. An exact match can restore the case of an all-caps name or expand an abbreviation like `BOAF` to `Birds of a Feather`. The importer edits the song words in place and checks that the ordered songs, notes, qualifiers and transitions survive. An alias can identify a song without being safe to display. For example, `Axilla II` keeps its version number even when it links to `Axilla`.
 
-The recording supplies the notation, including for artists without a song catalog. A transition in a joined filename survives even when the notes omit it. To add a missing transition, a single printed entry linked to this track must agree with the title and cite the transition. If the taper wrote `OH KEE PA >`, the [reviewed Phish aliases](../../tools/ImportSongAliases/README.md) let listeners see `The Oh Kee Pa Ceremony >`. A missing footnote marker also needs a single recognizable explanation in the visible description or notes. Existing markers stay in place.
+The recording supplies the notation, including for artists without a song catalog. A transition in a joined filename survives even when the notes omit it. To add a missing transition, a single printed entry linked to this track must agree with the title and cite the transition. If the taper wrote `OH KEE PA >`, the [reviewed Phish aliases](../../tools/ImportSongAliases/README.md) let listeners see `The Oh Kee Pa Ceremony >`. Display titles omit footnote markers such as `[2]` and `*` at song boundaries. Inline credits, versions and musical sharps stay visible. The original notes remain available on the recording.
 
 The importer runs these checks on cached proposals. After changing an artist’s aliases, rematch that artist first. A display cleanup cannot change the ordered IDs of an already linked track. Mark affected recordings due with `retry_at`. A refresh fetches archive.org metadata. Changes to the vocabulary can invalidate a cached proposal even when the files are unchanged.
+
+### When a song can move to a different file
+
+Some tapers print fewer songs than there are files. The first pass can put two songs on one file and leave the rest one file early. On an unchanged archive.org reimport, the importer can reconsider its own tentative fills on a recording with bare filenames and no explicit track numbers in the printed list.
+
+Two other archive.org transfers of the same show must agree on where at least the last five printed songs start. The importer compares the time remaining at each file boundary so a trimmed intro cannot shift every match. Only the target taper’s songs can move. An unlisted file keeps its filename. A model-placed set start can move if it would cut into the preceding song or miss its opener.
+
+The move must preserve the ordered song IDs across the whole tape, including repeats. A ruling blocks the move. The receipt records accepted file positions so the next import can reuse them if another transfer disappears. A change to the provider input or proposal revision invalidates that placement.
 
 When a title already matches the proposed spelling and Relisten has no receipt for writing it, the importer leaves it alone. This protects local edits across a notes refresh. It also means that if archive.org replaces a full title with an abbreviation, the previous full title can survive withdrawal.
 

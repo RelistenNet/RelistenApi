@@ -69,6 +69,23 @@ public class TestRecordingLabels
     }
 
     [Test]
+    public void ExplicitCodesCanRestartOrRunOutOfOrderWithoutChangingTheTapersTitles()
+    {
+        RecordingLabels
+            .Clean(
+                [
+                    (1, "2021-10-24_mk2h s01t02_A Wave of Hope"),
+                    (2, "2021-10-24_mk2h s01t04_Bouncing Around the Room"),
+                    (3, "2021-10-24_mk2h s01t03_Fee >"),
+                    (4, "2021-10-24_mk2h_s02t01_Maze"),
+                ],
+                RecordingTitles.TextOnly
+            )
+            .Should()
+            .Equal((1, "A Wave of Hope"), (2, "Bouncing Around the Room"), (3, "Fee >"));
+    }
+
+    [Test]
     public void KeepIsolatedNumbersAndNeverCutThroughWords()
     {
         RecordingLabels

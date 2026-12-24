@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Relisten.Api.Models;
 using Relisten.Import.Archive;
 using Relisten.Normalization.Recordings;
@@ -18,14 +19,10 @@ internal sealed record ProviderRecording(
     ArchivePlayback[]? Playback = null,
     string? InputKey = null,
     string? Identifier = null,
-    string? Description = null,
     string? Notes = null
 )
 {
     public string[] PlaybackUrls => Playback?.Select(t => t.Url(Identifier!)).ToArray() ?? [];
-
-    public string VisibleNotes =>
-        ArchiveRecording.PlainText(Description) + "\n" + ArchiveRecording.PlainText(Notes);
 
     private static bool ProviderSoundboard(Metadata meta) =>
         RecordingEvidence.MentionsSoundboard(meta.identifier)
@@ -70,7 +67,6 @@ internal sealed record ProviderRecording(
             playback,
             key,
             meta.identifier,
-            meta.description,
             meta.notes
         );
     }
@@ -86,7 +82,8 @@ internal sealed record RecordingReceipt(
     Dictionary<int, string> TitleStamps,
     bool Sets,
     string? Revision,
-    string? InputKey = null
+    string? InputKey = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int[]? Placement = null
 );
 
 internal sealed record EffectiveRecording(
@@ -133,7 +130,8 @@ internal sealed record EffectiveRecording(
             Edits.Titles.ToDictionary(t => t.Position, t => RecordingIngestor.Stamp(t.Title)),
             Edits.Sets.Length > 0,
             revision,
-            input.InputKey
+            input.InputKey,
+            Edits.Placement
         );
     }
 }
@@ -183,12 +181,7 @@ internal static class RecordingEnrichment
         var publishTitles = policy.Publishes("Titles");
         var edits =
             input.Playback != null && facts != null
-                ? facts.Edits(
-                    input.Playback,
-                    vocabulary,
-                    publishTitles ? input.VisibleNotes : "",
-                    publishTitles
-                )
+                ? facts.Edits(input.Playback, vocabulary, publishTitles)
                 : ArchiveEdits.None;
         var (type, board) =
             facts == null

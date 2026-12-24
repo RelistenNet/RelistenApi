@@ -86,7 +86,7 @@ internal class TestRecordingProposal
         proposal.Edits([playback]).Titles.Single().Title.Should().Be("OH KEE PA >");
     }
 
-    [TestCase("Set2T04GoldenAge>.mp3", "Golden Age", "04. Golden Age> [2]", "Golden Age> [2]")]
+    [TestCase("Set2T04GoldenAge>.mp3", "Golden Age", "04. Golden Age> [2]", "Golden Age >")]
     [TestCase("Set2T04DarkStar>.mp3", "Dark Star", "04. Dark Star →", "Dark Star →")]
     [TestCase(
         "02Wolfman'sBrother.mp3",
@@ -126,7 +126,7 @@ internal class TestRecordingProposal
         ];
 
         proposal
-            .Edits(playback, notes: "[2] Derek Trucks on guitar")
+            .Edits(playback)
             .Titles.Select(t => t.Title)
             .SingleOrDefault()
             .Should()
@@ -196,6 +196,40 @@ internal class TestRecordingProposal
             .UnsafeChanges(vocabulary, [track], [track.Uuid])
             .Should()
             .Contain(track.Uuid);
+    }
+
+    [TestCase(TrackBasis.SongName, "Rise", true)]
+    [TestCase(TrackBasis.Ruling, "Rise", false)]
+    [TestCase(TrackBasis.Alias, "Shade", false)]
+    public void OnlyDerivedLinksMayFollowTheSameSongToAnotherFile(
+        string basis,
+        string title,
+        bool allowed
+    )
+    {
+        var rise = SongId.New();
+        var vocabulary = new SongVocabulary(
+            1,
+            "Artist",
+            "artist",
+            [new(rise, "Rise", null), new(SongId.New(), "Shade", null)],
+            new Dictionary<string, SongId>()
+        );
+        var current = new PublishedSongs.CurrentTrack(Guid.NewGuid(), 1, 1, "Rise", false);
+        var next = new PublishedSongs.CurrentTrack(Guid.NewGuid(), 2, 2, "t02.mp3", false);
+        var links = new[] { new ExistingPart("rise", rise, true, 1f, basis) }.ToLookup(_ =>
+            current.Id
+        );
+        var edits = new ArchiveEdits([new(2, title)], []);
+        ArchivePlayback[] files =
+        [
+            new(1, new File { name = "t01.mp3" }, null, "t01.mp3", 80),
+            new(2, new File { name = "t02.mp3" }, null, "t02.mp3", 300),
+        ];
+        PublishedSongs
+            .PreservesSequence(vocabulary, [current, next], links, edits, files)
+            .Should()
+            .Be(allowed);
     }
 
     private const string InlineFirstSet = "SET 1: Ghost -> Water in the Sky, Reba > Character Zero";

@@ -141,7 +141,6 @@ internal sealed record RecordingProposal(
     public ArchiveEdits Edits(
         ArchivePlayback[] playback,
         SongVocabulary? vocabulary = null,
-        string notes = "",
         bool publishTitles = true
     )
     {
@@ -152,7 +151,7 @@ internal sealed record RecordingProposal(
 
         var index = vocabulary is { Songs.Count: > 0 } ? vocabulary.Index() : null;
         return new(
-            publishTitles ? PublishTitles(playback, index, notes).ToArray() : [],
+            publishTitles ? PublishTitles(playback, index).ToArray() : [],
             PublishSets(playback, index ?? RecordingTitles.TextOnly)
         );
     }
@@ -197,8 +196,7 @@ internal sealed record RecordingProposal(
 
     private IEnumerable<PublishedTitle> PublishTitles(
         ArchivePlayback[] playback,
-        RecordingTitles? index,
-        string notes
+        RecordingTitles? index
     )
     {
         var reviews = Review.ToLookup(c => c.Track);
@@ -214,13 +212,10 @@ internal sealed record RecordingProposal(
             .Concat(ConfirmedSpellings(playback, reviews, index))
             .DistinctBy(t => t.Position)
             .ToDictionary(t => t.Position, t => t.Title!);
-        var labels =
-            index == null
-                ? []
-                : RecordingLabels
-                    .Clean(playback.Select(t => (t.Position, t.Title)), index)
-                    .ToDictionary(t => t.Position, t => t.Title);
-        var presentation = new RecordingPresentation(index, Setlist, notes);
+        var labels = RecordingLabels
+            .Clean(playback.Select(t => (t.Position, t.Title)), index ?? RecordingTitles.TextOnly)
+            .ToDictionary(t => t.Position, t => t.Title);
+        var presentation = new RecordingPresentation(index, Setlist);
 
         foreach (var file in playback)
         {
@@ -267,7 +262,9 @@ internal sealed record RecordingProposal(
             return joined;
         }
 
-        return disputed ? label : presentation.Display(file.Position, label);
+        return disputed
+            ? RecordingPresentation.WithoutFootnotes(label)
+            : presentation.Display(file.Position, label);
     }
 
     // A disputed jump can put a sheet title on the wrong file. It cannot
@@ -324,7 +321,8 @@ internal sealed record ArchiveEdits(
     SetStart[] Sets,
     Dictionary<int, string>? PreviousTitles = null,
     bool PreserveExisting = false,
-    HashSet<int>? ProtectedTitles = null
+    HashSet<int>? ProtectedTitles = null,
+    int[]? Placement = null
 )
 {
     public static readonly ArchiveEdits None = new([], []);

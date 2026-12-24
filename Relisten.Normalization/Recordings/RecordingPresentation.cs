@@ -8,15 +8,10 @@ using Relisten.Normalization.Titles;
 namespace Relisten.Normalization.Recordings;
 
 /// The catalogue can supply a song name. Only the recording supplies its
-/// transitions, performance notes and footnotes. Never rebuild a title from keys.
-public sealed class RecordingPresentation(
-    RecordingTitles? songs,
-    IEnumerable<PrintedSong> setlist,
-    string notes
-)
+/// transitions and performance notes. Never rebuild a title from keys.
+public sealed class RecordingPresentation(RecordingTitles? songs, IEnumerable<PrintedSong> setlist)
 {
     private readonly ILookup<int?, PrintedSong> printed = setlist.ToLookup(s => s.Track);
-    private readonly HashSet<string> definitions = SheetNotation.DefinedMarkers(notes);
 
     // A cached proposal may record the sheet as a correction or as a
     // competing reading. Only the linked song can supply the missing spaces.
@@ -60,13 +55,37 @@ public sealed class RecordingPresentation(
 
     public string Display(int position, string title)
     {
-        var label = RestoreEnding(title, printed[position]);
+        var label = RestoreEnding(WithoutFootnotes(title), printed[position]);
         if (songs?.SongNames == null)
         {
             return label;
         }
 
         return ExpandNames(label, songs);
+    }
+
+    public static string WithoutFootnotes(string title)
+    {
+        var label = SheetNotation.DisplayFootnote().Replace(title, "");
+        if (label == title || label.Length < 2 || !label.Any(char.IsLetter))
+        {
+            return title;
+        }
+
+        var before = TitleParser.Parse(title).Parts;
+        var after = TitleParser.Parse(label).Parts;
+        return
+            before.Count > 0
+            && before.Count == after.Count
+            && before
+                .Zip(after)
+                .All(pair =>
+                    pair.First.Text == pair.Second.Text
+                    && pair.First.SegueAfter == pair.Second.SegueAfter
+                    && pair.First.Qualifiers.SequenceEqual(pair.Second.Qualifiers)
+                )
+            ? label
+            : title;
     }
 
     private static string ExpandNames(string label, RecordingTitles songs)
@@ -135,13 +154,13 @@ public sealed class RecordingPresentation(
         return true;
     }
 
-    private string RestoreEnding(string title, IEnumerable<PrintedSong> printed)
+    private static string RestoreEnding(string title, IEnumerable<PrintedSong> printed)
     {
         if (
             string.IsNullOrWhiteSpace(title)
             || printed.Take(2).ToArray() is not [var entry]
-            || !entry.Title.Equals(title, StringComparison.OrdinalIgnoreCase)
-            || SheetNotation.PrintedSuffix(entry.Evidence.Quote, title, definitions)
+            || !WithoutFootnotes(entry.Title).Equals(title, StringComparison.OrdinalIgnoreCase)
+            || SheetNotation.PrintedSegue(entry.Evidence.Quote, entry.Title)
                 is not { Length: > 0 } suffix
         )
         {

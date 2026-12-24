@@ -139,18 +139,7 @@ internal static class PublishedSongs
         HashSet<Guid>? cleanups = null
     )
     {
-        var match = TrackMatcher.Match(
-            new CatalogueState
-            {
-                ArtistName = vocabulary.Name,
-                ArtistUuid = Guid.Empty,
-                Tracks = changes,
-                Songs = vocabulary.Songs,
-                Aliases = vocabulary.Aliases,
-                ExactOnlyAliases = vocabulary.ExactOnlyAliases ?? [],
-                UnmappedSetlistSongs = [],
-            }
-        );
+        var match = Match(vocabulary, changes);
         var after = match.Records.ToLookup(r => r.TrackUuid);
         var blocked = match.Cleared.ToHashSet();
         foreach (var track in changes)
@@ -171,4 +160,58 @@ internal static class PublishedSongs
         }
         return blocked;
     }
+
+    // A placement moves a sequence together. Check even the files that
+    // become unnamed again. A ruling belongs to its file and can never move.
+    internal static bool PreservesSequence(
+        SongVocabulary vocabulary,
+        CurrentTrack[] current,
+        ILookup<Guid, ExistingPart> links,
+        ArchiveEdits edits,
+        ArchivePlayback[] playback
+    )
+    {
+        var labels = edits.Titles.ToDictionary(t => t.Position, t => t.Title);
+        var ordered = current.OrderBy(t => t.Position).ToArray();
+        var tracks = ordered
+            .Select(t => new CatalogueTrack(
+                t.Id,
+                null,
+                TitleParser.Parse(
+                    labels.GetValueOrDefault(t.Position, playback[t.Position - 1].Title),
+                    t.Position
+                )
+            )
+            {
+                Existing = links[t.Id].ToArray(),
+                IsPhishArchiveRecording = vocabulary.Slug == "phish",
+            })
+            .ToArray();
+        if (tracks.Any(t => t.Locked || t.Existing.Any(p => p.Basis == TrackBasis.Ruling)))
+        {
+            return false;
+        }
+
+        var before = tracks.SelectMany(t => t.Existing).Select(p => p.SongId).OfType<SongId>();
+        var matched = Match(vocabulary, tracks).Records.ToLookup(p => p.TrackUuid);
+        var after = tracks
+            .SelectMany(t => matched[t.Uuid].OrderBy(p => p.Part))
+            .Select(p => p.SongId)
+            .OfType<SongId>();
+        return before.SequenceEqual(after);
+    }
+
+    private static MatchResult Match(SongVocabulary vocabulary, CatalogueTrack[] changes) =>
+        TrackMatcher.Match(
+            new CatalogueState
+            {
+                ArtistName = vocabulary.Name,
+                ArtistUuid = Guid.Empty,
+                Tracks = changes,
+                Songs = vocabulary.Songs,
+                Aliases = vocabulary.Aliases,
+                ExactOnlyAliases = vocabulary.ExactOnlyAliases ?? [],
+                UnmappedSetlistSongs = [],
+            }
+        );
 }

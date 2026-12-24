@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Relisten.Api.Models;
 using Relisten.Normalization;
+using Relisten.Normalization.Recordings;
 using Relisten.Normalization.Songs;
 
 namespace Relisten.Import;
@@ -139,16 +140,6 @@ internal static class RecordingStore
         }
 
         prepared = await ReuseOnFailureAsync(c, previous, input, prior, prepared);
-        var tracks =
-            input.Playback != null && previous != null
-                ? await PublishedSongs.ReadAsync(c, previous.id, input.PlaybackUrls)
-                : [];
-        // A vocabulary or model change can invalidate extraction while the
-        // provider tags remain identical. Store-only imports may lack a receipt.
-        var unchanged =
-            prior?.InputKey != null
-                ? prior.InputKey == input.InputKey
-                : cached.Fingerprint != null && cached.Fingerprint == prepared?.Fingerprint;
         var next = RecordingEnrichment.Resolve(
             input,
             prepared?.Proposal,
@@ -157,32 +148,46 @@ internal static class RecordingStore
             prior,
             vocabulary
         );
-        if (tracks.Length > 0)
+        if (previous != null && input.Playback != null)
         {
-            next = next with
+            var unchanged =
+                prior?.InputKey != null
+                    ? prior.InputKey == input.InputKey
+                    : cached.Fingerprint != null && cached.Fingerprint == prepared?.Fingerprint;
+            var tracks = await PublishedSongs.ReadAsync(c, previous.id, input.PlaybackUrls);
+            var edits = next.Edits;
+            if (
+                unchanged
+                && prior?.Placement is { } placement
+                && prepared?.Proposal is { } proposal
+                && prior.Revision == prepared.Revision
+                && vocabulary != null
+                && edits.Titles.Length > 0
+            )
             {
-                Edits = PublishedSongs.KeepLocalTitles(
-                    next.Edits,
-                    tracks,
-                    input.Playback!,
-                    unchanged
-                ),
-            };
+                // Replay before checking local edits. Losing a reference tape
+                // must not put the original misplaced names back on refresh.
+                edits =
+                    RecordingPlacement.Place(proposal, edits, vocabulary.Index(), placement)
+                    ?? edits;
+            }
+
+            edits = PublishedSongs.KeepLocalTitles(edits, tracks, input.Playback, unchanged);
+            if (vocabulary != null && prepared != null && edits.Titles.Length > 0)
+            {
+                var publication = new RecordingPlacement(
+                    c,
+                    prepared,
+                    vocabulary,
+                    input.Playback,
+                    tracks
+                );
+                edits = await publication.ProtectAsync(previous.id, edits, unchanged);
+            }
+
+            next = next with { Edits = edits };
         }
 
-        if (previous != null && vocabulary != null && next.Edits.Titles.Length > 0)
-        {
-            next = next with
-            {
-                Edits = await PublishedSongs.ProtectAsync(
-                    c,
-                    prepared!.ArtistUuid,
-                    vocabulary,
-                    next.Edits,
-                    tracks
-                ),
-            };
-        }
         return new(next, prepared, stored);
     }
 
