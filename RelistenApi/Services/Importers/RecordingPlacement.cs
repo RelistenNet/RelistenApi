@@ -186,7 +186,13 @@ internal sealed class RecordingPlacement(
         {
             return null;
         }
-        return edits with { Titles = [.. prefix, .. titles], Sets = sets, Placement = positions };
+        return edits with
+        {
+            Titles = [.. prefix, .. titles],
+            Sets = sets,
+            Placement = positions,
+            Printed = [.. printed[..first], .. placed],
+        };
     }
 
     private static bool PreservesNotation(PublishedTitle[] previous, PublishedTitle[] placed)

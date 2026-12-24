@@ -141,6 +141,7 @@ internal sealed record RecordingProposal(
     public ArchiveEdits Edits(
         ArchivePlayback[] playback,
         SongVocabulary? vocabulary = null,
+        string notes = "",
         bool publishTitles = true
     )
     {
@@ -151,8 +152,9 @@ internal sealed record RecordingProposal(
 
         var index = vocabulary is { Songs.Count: > 0 } ? vocabulary.Index() : null;
         return new(
-            publishTitles ? PublishTitles(playback, index).ToArray() : [],
-            PublishSets(playback, index ?? RecordingTitles.TextOnly)
+            publishTitles ? PublishTitles(playback, index, notes).ToArray() : [],
+            PublishSets(playback, index ?? RecordingTitles.TextOnly),
+            Printed: Setlist
         );
     }
 
@@ -196,7 +198,8 @@ internal sealed record RecordingProposal(
 
     private IEnumerable<PublishedTitle> PublishTitles(
         ArchivePlayback[] playback,
-        RecordingTitles? index
+        RecordingTitles? index,
+        string notes
     )
     {
         var reviews = Review.ToLookup(c => c.Track);
@@ -215,7 +218,7 @@ internal sealed record RecordingProposal(
         var labels = RecordingLabels
             .Clean(playback.Select(t => (t.Position, t.Title)), index ?? RecordingTitles.TextOnly)
             .ToDictionary(t => t.Position, t => t.Title);
-        var presentation = new RecordingPresentation(index, Setlist);
+        var presentation = new RecordingPresentation(index, Setlist, notes);
 
         foreach (var file in playback)
         {
@@ -262,9 +265,7 @@ internal sealed record RecordingProposal(
             return joined;
         }
 
-        return disputed
-            ? RecordingPresentation.WithoutFootnotes(label)
-            : presentation.Display(file.Position, label);
+        return disputed ? label : presentation.Display(file.Position, label);
     }
 
     // A disputed jump can put a sheet title on the wrong file. It cannot
@@ -322,7 +323,8 @@ internal sealed record ArchiveEdits(
     Dictionary<int, string>? PreviousTitles = null,
     bool PreserveExisting = false,
     HashSet<int>? ProtectedTitles = null,
-    int[]? Placement = null
+    int[]? Placement = null,
+    PrintedSong[]? Printed = null
 )
 {
     public static readonly ArchiveEdits None = new([], []);

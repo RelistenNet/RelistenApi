@@ -538,7 +538,11 @@ internal static partial class SheetNotation
 
     // A cached printed title may have lost its trailing notation during
     // matching. Only copy a suffix from a complete, single-song citation.
-    internal static string? PrintedSegue(string quote, string title)
+    internal static string? PrintedSuffix(
+        string quote,
+        string title,
+        IReadOnlySet<string> definitions
+    )
     {
         var line = quote.Trim();
         if (!line.StartsWith(title, StringComparison.OrdinalIgnoreCase))
@@ -563,41 +567,69 @@ internal static partial class SheetNotation
         {
             suffix = suffix[..time.Index].TrimEnd();
         }
+        // Sheet titles omit terminal periods, e.g. S.A.N.T.O.S. >
+        if (suffix.StartsWith('.') && suffix.Length > 1)
+        {
+            suffix = suffix[1..];
+        }
         var ending = PrintedEnding().Match(suffix);
         if (!ending.Success)
         {
             return null;
         }
 
+        var marker = ending.Groups["marker"];
+        if (!marker.Success || definitions.Contains(marker.Value))
+        {
+            return suffix;
+        }
+
+        // The uploaded sheet may be the only place the footnote is explained.
+        // Restore the transition without inventing a dangling reference.
         var arrow = ending.Groups["arrow"];
-        return arrow.Value == suffix.Trim() ? suffix : " " + arrow.Value;
+        return arrow.Success ? " " + arrow.Value : null;
     }
 
     [GeneratedRegex(
-        @"^\.?[ \t]*(?:"
+        @"^[ \t]*(?:"
             + Arrow
-            + @"[ \t]+"
+            + @"[ \t]+(?<marker>"
             + Footnote
-            + @"|(?:"
+            + @")|(?:(?<marker>"
             + Footnote
-            + @"[ \t]*)??"
+            + @")[ \t]*)??"
             + Arrow
-            + @")\z",
+            + @"?)\z",
         RegexOptions.None,
         RecordingText.MatchTimeoutMs
     )]
     private static partial Regex PrintedEnding();
 
-    // Remove standalone footnote references, never a marker inside a name
-    // or the tilde in a transition. Keep the complete quote in the evidence.
+    internal static HashSet<string> DefinedMarkers(string notes) =>
+        Definition()
+            .Matches(notes)
+            .GroupBy(m => m.Groups["marker"].Value)
+            .Where(g => g.Count() == 1 && Explanation().IsMatch(g.First().Groups["text"].Value))
+            .Select(g => g.Key)
+            .ToHashSet();
+
     [GeneratedRegex(
-        @"(?<=\S)[ \t]*(?:\[\d{1,2}\]|[*†‡^@]|(?<!\b[A-Ga-g])#)+(?=\s*(?:~?>|-+>|→|»|$))",
-        RegexOptions.None,
+        @"^[ \t]*(?<marker>" + Footnote + @")[ \t:=-]+(?<text>[^\r\n]+)",
+        RegexOptions.Multiline,
         RecordingText.MatchTimeoutMs
     )]
-    internal static partial Regex DisplayFootnote();
+    private static partial Regex Definition();
 
-    private const string Arrow = @"(?<arrow>~?>+|-+>|→|»)";
+    // Numbered lists and bullets can look like definitions. Only restore a
+    // missing reference for an explicit performance note or credit.
+    [GeneratedRegex(
+        @"^(?:w/|(?:with|feat(?:uring)?|guest|first time|1st time|debut|unfinished|teases?|acoustic|dedicated to|includes)\b)|\bon (?:guitar|bass|keys|drums|vocals)[.!]?[ \t]*$|\bcover[.!]?[ \t]*$",
+        IgnoreCase,
+        RecordingText.MatchTimeoutMs
+    )]
+    private static partial Regex Explanation();
+
+    private const string Arrow = @"(?<arrow>" + TrackNotation.Arrow + ")";
     private const string Footnote = @"(?:\[\d{1,2}\]|[*#%~†‡^@+&=]+)";
 
     [GeneratedRegex(

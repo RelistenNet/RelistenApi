@@ -53,15 +53,14 @@ public class TestRecordingPresentation
             .BeNull();
     }
 
-    [TestCase("Fee[2] > Maze* -> Jam (w/ Trey)", "Fee > Maze -> Jam (w/ Trey)")]
-    [TestCase("Axilla II ~> 2001 [3]", "Axilla II ~> 2001")]
-    [TestCase("New Tom Tune in F# > Jam*", "New Tom Tune in F# > Jam")]
-    [TestCase("Song #2 > 100%", "Song #2 > 100%")]
-    public void HideFootnotesButKeepThePerformance(string title, string expected)
+    [TestCase("Fee[2] > Maze* -> Jam (w/ Trey)")]
+    [TestCase("Axilla II ~> 2001 [3]")]
+    public void ExistingMarkersStayWithTheirSongs(string title)
     {
-        new RecordingPresentation(null, []).Display(1, title).Should().Be(expected);
+        new RecordingPresentation(null, []).Display(1, title).Should().Be(title);
     }
 
+    [TestCase("Bertha =>", "Bertha =>")]
     [TestCase("01. Bertha* -> [03:00]", "Bertha ->")]
     [TestCase("Bertha > *", "Bertha >")]
     [TestCase("Bertha[1] >", "Bertha >")]

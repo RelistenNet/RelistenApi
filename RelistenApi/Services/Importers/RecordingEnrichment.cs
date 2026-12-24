@@ -19,10 +19,14 @@ internal sealed record ProviderRecording(
     ArchivePlayback[]? Playback = null,
     string? InputKey = null,
     string? Identifier = null,
+    string? Description = null,
     string? Notes = null
 )
 {
     public string[] PlaybackUrls => Playback?.Select(t => t.Url(Identifier!)).ToArray() ?? [];
+
+    public string VisibleNotes =>
+        ArchiveRecording.PlainText(Description) + "\n" + ArchiveRecording.PlainText(Notes);
 
     private static bool ProviderSoundboard(Metadata meta) =>
         RecordingEvidence.MentionsSoundboard(meta.identifier)
@@ -67,6 +71,7 @@ internal sealed record ProviderRecording(
             playback,
             key,
             meta.identifier,
+            meta.description,
             meta.notes
         );
     }
@@ -181,7 +186,12 @@ internal static class RecordingEnrichment
         var publishTitles = policy.Publishes("Titles");
         var edits =
             input.Playback != null && facts != null
-                ? facts.Edits(input.Playback, vocabulary, publishTitles)
+                ? facts.Edits(
+                    input.Playback,
+                    vocabulary,
+                    publishTitles ? input.VisibleNotes : "",
+                    publishTitles
+                )
                 : ArchiveEdits.None;
         var (type, board) =
             facts == null
