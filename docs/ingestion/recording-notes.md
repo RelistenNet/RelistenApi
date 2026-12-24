@@ -102,6 +102,8 @@ The recording supplies the notation, including for artists without a song catalo
 
 Both importers match footnotes to the final track title after saving playback. Phish.in uses its own titles and taper notes. For archive.org, a marker and its definition in the visible notes take precedence. A text file can explain a gap when it marks the same song with the same symbol. A linked line identifies the file for repeated songs. Otherwise the song and marked line must each be unique. A definition in another recording never qualifies.
 
+A single marker can credit several musicians. For example, adjacent lines reading `Martin Fierro - Saxophone *` and `Joe Ellis - Trumpet *` give the listener one `*` with both names in printed order. The importer keeps separate rosters apart. A source key and a lineage key on the same sheet can also share a symbol. If one symbol has conflicting definitions, the other symbols on the track still work.
+
 The v3, v4 and GraphQL track field `footnotes` is an array, empty when no references can be identified. For a title of `Fee[2] >`, a reference can look like this.
 
 ```json

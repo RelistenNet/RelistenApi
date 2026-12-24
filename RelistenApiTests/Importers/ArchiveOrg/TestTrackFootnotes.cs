@@ -9,6 +9,185 @@ namespace RelistenApiTests.Importers.ArchiveOrg;
 [TestFixture]
 internal class TestTrackFootnotes
 {
+    [Test]
+    public void MatchEachGuestByTheMarkerBetweenNameAndInstruments()
+    {
+        var reader = new TrackFootnotes(
+            "Fire ^\nBroken Arrow *\nSit Ins:\nGrahame Lesh * Guitar, Vocals\nTrey Anastasio ^ Guitar, Vocals",
+            null,
+            []
+        );
+        reader
+            .Read([(1, "Fire ^"), (2, "Broken Arrow *")])
+            .SelectMany(n => n)
+            .Select(n => n.Text)
+            .Should()
+            .Equal("Trey Anastasio - Guitar, Vocals", "Grahame Lesh - Guitar, Vocals");
+    }
+
+    [Test]
+    public void DoNotMergeCreditsFromDifferentCopies()
+    {
+        var reader = new TrackFootnotes(
+            "White Rabbit ^\nEugenia Brennan- Vocals ^",
+            null,
+            [],
+            [new("show.txt", "White Rabbit ^\nEugena - Vocals ^")]
+        );
+        reader.Read([(1, "White Rabbit ^")]).Single().Single().Text.Should().Be("Eugena - Vocals");
+    }
+
+    [TestCase("")]
+    [TestCase("\nJane Doe - Guitar *")]
+    public void KeepSharedCreditsWithinOneSet(string secondRoster)
+    {
+        var reader = new TrackFootnotes(
+            "Fire *\nBird Song *",
+            null,
+            [],
+            [
+                new(
+                    "show.txt",
+                    "Set I\nFire *\nJoe Ellis - Trumpet *\nSet II\nBird Song *" + secondRoster
+                ),
+            ]
+        );
+        reader
+            .Read([(1, "Fire *"), (2, "Bird Song *")])
+            .SelectMany(n => n)
+            .Select(n => n.Text)
+            .Should()
+            .Equal(null, null);
+    }
+
+    [Test]
+    public void AddASecondMusicianToAnExistingCredit()
+    {
+        var reader = new TrackFootnotes(
+            "Eyes *\nMartin Fierro - Saxophone *\n\nJoe Ellis - Trumpet *",
+            null,
+            []
+        );
+        reader
+            .Read([(1, "Eyes *")])
+            .Single()
+            .Single()
+            .Text.Should()
+            .Be("Martin Fierro - Saxophone · Joe Ellis - Trumpet");
+    }
+
+    [Test]
+    public void APlayerCanSwitchInstrumentsBetweenMarkedSongs()
+    {
+        var reader = new TrackFootnotes(
+            "Drums $\nIko Iko *\nWilliam Green - Drums $, Percussion *\nBrian Stoltz - Guitar * $",
+            null,
+            []
+        );
+        reader
+            .Read([(1, "Drums $"), (2, "Iko Iko *")])
+            .SelectMany(n => n)
+            .Select(n => n.Text)
+            .Should()
+            .Equal(
+                "William Green - Drums · Brian Stoltz - Guitar",
+                "William Green - Percussion · Brian Stoltz - Guitar"
+            );
+    }
+
+    [Test]
+    public void ADuplicateSourceInvalidatesOnlyItsOwnKey()
+    {
+        var reader = new TrackFootnotes(
+            "Bird Song ^ #\nSource Key:\n^ Church Audio > iPhone\n\n# Video\n# Alternate\nLineage Key:\n^ Lineage: iPhone > WAV\n# Lineage: Video > FLAC",
+            null,
+            []
+        );
+        reader
+            .Read([(1, "Bird Song ^ #")])
+            .Single()
+            .Select(n => n.Text)
+            .Should()
+            .Equal("Church Audio > iPhone · Lineage: iPhone > WAV", null);
+    }
+
+    [Test]
+    public void ReadTheEntireWrappedCreditButStopBeforeTheNextNote()
+    {
+        var reader = new TrackFootnotes(
+            "Hood ***\n*** With guests on fiddle and\nThe Band (Jane - guitar,\nJohn - bass)\n**** with all guests",
+            null,
+            []
+        );
+        reader
+            .Read([(1, "Hood ***")])
+            .Single()
+            .Single()
+            .Text.Should()
+            .Be("With guests on fiddle and The Band (Jane - guitar, John - bass)");
+    }
+
+    [Test]
+    public void AbbreviatedGuestCreditsAgreeAcrossSheets()
+    {
+        var reader = new TrackFootnotes(
+            null,
+            null,
+            [],
+            [
+                new("one.txt", "Fire *\n* w/ Steve Miller"),
+                new("two.txt", "Fire *\n* With Steve Miller"),
+            ]
+        );
+        reader
+            .Read([(1, "Fire *")])
+            .Single()
+            .Single()
+            .Text.Should()
+            .BeOneOf("With Steve Miller", "w/ Steve Miller");
+    }
+
+    [Test]
+    public void FinishAChainThatWasTruncatedAtASegue()
+    {
+        var reader = new TrackFootnotes(
+            "Chainsaw City *\n* raps include Major Tom > The Chain >",
+            null,
+            [],
+            [
+                new(
+                    "show.txt",
+                    "Chainsaw City *\n* raps include Major Tom > The Chain > Crabwalk and more mixed in"
+                ),
+            ]
+        );
+        reader
+            .Read([(1, "Chainsaw City *")])
+            .Single()
+            .Single()
+            .Text.Should()
+            .Be("raps include Major Tom > The Chain > Crabwalk and more mixed in");
+    }
+
+    [Test]
+    public void ReadTheNameWhenASitInCreditContinuesOnTheNextLine()
+    {
+        var reader = new TrackFootnotes(
+            "Crusin' *\n* Vocal Sit In",
+            null,
+            [],
+            [new("show.txt", "Crusin' *\n* Vocal Sit In\nErica Falls Of Galactic")]
+        );
+        reader
+            .Read([(1, "Crusin' *")])
+            .Single()
+            .Single()
+            .Text.Should()
+            .Be("Vocal Sit In Erica Falls Of Galactic");
+    }
+
+    [TestCase("With a Rainy Day Women #12 & 35 tease")]
+    [TestCase("Recorder cut out briefly :(")]
     [TestCase("Acoustic, without microphones.")]
     [TestCase("Originally recorded by The Pixies.")]
     [TestCase("Acoustic off-stage, source is SP-CMC-4 > CA-BB > Tascam DR-07")]
@@ -260,7 +439,7 @@ internal class TestTrackFootnotes
             [
                 new(
                     "show.txt",
-                    "Bird Song *\nCasey Jones *\nDeal *\n* Bird Song - clipping at 1:28\n* Casey Jones - patch at 2:31"
+                    "Bird Song *\nCasey Jones *\nDeal *\n* Bird Song - mic cable drop out at 1:28\n* cut at end of Casey Jones (d4t07) patched at 2:31"
                 ),
             ]
         );
@@ -269,7 +448,11 @@ internal class TestTrackFootnotes
             .SelectMany(n => n)
             .Select(n => n.Text)
             .Should()
-            .Equal("Bird Song - clipping at 1:28", "Casey Jones - patch at 2:31", null);
+            .Equal(
+                "Bird Song - mic cable drop out at 1:28",
+                "cut at end of Casey Jones (d4t07) patched at 2:31",
+                null
+            );
     }
 
     [Test]

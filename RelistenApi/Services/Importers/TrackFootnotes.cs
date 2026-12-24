@@ -50,8 +50,9 @@ internal sealed partial class TrackFootnotes
             // and the next column. Only plain lines can supply definitions.
             if (!Table().IsMatch(input))
             {
-                metadata.Read(lines);
-                sheets.Add(new FootnoteSheet(lines));
+                var sheet = new FootnoteSheet(lines);
+                metadata.Read(lines, sheet.Ranges, expanded: false);
+                sheets.Add(sheet);
             }
             foreach (var line in lines)
             {
@@ -285,17 +286,44 @@ internal sealed partial class TrackFootnotes
                 fallbacks.Add(reading.Text);
                 continue;
             }
-            if (
-                explanation != null
-                && !string.Equals(explanation, reading.Text, StringComparison.OrdinalIgnoreCase)
-            )
+            if (explanation != null && !SameCredit(explanation, reading.Text))
             {
                 return null;
             }
             explanation = reading.Text;
         }
-        return explanation ?? direct?.Text ?? (fallbacks?.Count == 1 ? fallbacks.Single() : null);
+        return explanation ?? direct?.Text ?? CompleteReading(fallbacks);
     }
+
+    // One copy can stop mid-segue or just before a guest's name.
+    // Keep the full quote only when every shorter one agrees.
+    private static string? CompleteReading(HashSet<string>? readings)
+    {
+        if (readings == null || readings.Count <= 1)
+        {
+            return readings?.SingleOrDefault();
+        }
+
+        var longest = readings.MaxBy(text => text.Length)!;
+        return readings.All(text =>
+            text == longest
+            || (text.EndsWith('>') || FootnoteLegend.CompleteVerb().IsMatch(text))
+                && longest.StartsWith(text + " ", StringComparison.OrdinalIgnoreCase)
+        )
+            ? longest
+            : null;
+    }
+
+    // Keep the taper's spelling. Treat "w/ Steve Miller" and "With
+    // Steve Miller" as agreement without equating different instruments.
+    private static bool SameCredit(string left, string right)
+    {
+        static string Key(string text) => WithPrefix().Replace(text, "with ").TrimEnd('.');
+        return string.Equals(Key(left), Key(right), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [GeneratedRegex(@"^w/\s*", RegexOptions.IgnoreCase, 250)]
+    private static partial Regex WithPrefix();
 
     private bool IsReference(string title, Part part, Reference reference, string? explanation)
     {

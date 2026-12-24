@@ -11,6 +11,7 @@ namespace Relisten.Import;
 // symbol for different guests, even in documents on a single recording.
 internal sealed class FootnoteSheet
 {
+    public IReadOnlyDictionary<string, (int First, int Last)> Ranges { get; }
     private readonly FootnoteLegend legend = new();
     private readonly Dictionary<(string Song, string Marker), HashSet<int>> lines = new();
     private readonly Dictionary<int, int> positions = new();
@@ -62,7 +63,8 @@ internal sealed class FootnoteSheet
             }
         }
 
-        legend.Read(text, ranges);
+        Ranges = ranges;
+        legend.Read(text, ranges, expanded: true);
     }
 
     public FootnoteLegend.Reading? Explain(string song, string marker, int line) =>

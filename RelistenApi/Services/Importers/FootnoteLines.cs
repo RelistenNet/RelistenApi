@@ -49,7 +49,7 @@ internal static partial class FootnoteLines
     private static partial Regex Spaces();
 
     [GeneratedRegex(
-        @"^(?:(?:comments?|notes?|footnotes?)\s*[:-]\s*|/|[^*]*?\s+(?=\*+w(?:ith\b|/|\s+)[^*]*\*\*))(?=[*#@^])",
+        @"^(?:(?:comments?|notes?|footnotes?)(?:\s*[:-]\s*|\s+)|-(?=\[\d+\])|/|[^*]*?\s+(?=\*+w(?:ith\b|/|\s+)[^*]*\*\*))(?=[*#@^\[])",
         RegexOptions.IgnoreCase,
         250
     )]
