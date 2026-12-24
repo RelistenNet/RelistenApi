@@ -298,7 +298,8 @@ public sealed partial class ArchiveRecording
     private readonly RecordingFile[] tracks;
 
     internal static ArchiveTextFile[] TextFiles(RootObject item) =>
-        item.files!.Where(f =>
+        (item.files ?? [])
+            .Where(f =>
                 f?.source == "original"
                 && !string.IsNullOrWhiteSpace(f.name)
                 // Some early uploads include a *_meta.txt HTTP header
@@ -383,7 +384,13 @@ public sealed partial class ArchiveRecording
         return int.TryParse(tag?.Split('/')[0], out var n) && n is > 0 and < 1000 ? n : null;
     }
 
-    public RecordingInput Read(IReadOnlyDictionary<string, string> attachments)
+    public RecordingInput Read(IReadOnlyDictionary<string, string> attachments) =>
+        Read(attachments, out _);
+
+    internal RecordingInput Read(
+        IReadOnlyDictionary<string, string> attachments,
+        out CachedSheet[] sheets
+    )
     {
         var metadata = item.metadata;
         var texts = new List<RecordingText>();
@@ -397,6 +404,7 @@ public sealed partial class ArchiveRecording
 
         Add("metadata.description", PlainText(metadata.description));
         Add("metadata.notes", PlainText(metadata.notes));
+        var originals = new Dictionary<int, CachedSheet>();
         foreach (var file in Attachments)
         {
             if (attachments.TryGetValue(file.Name, out var text))
@@ -406,12 +414,21 @@ public sealed partial class ArchiveRecording
                     throw new InvalidDataException("Unexpected binary data in a text attachment.");
                 }
 
+                var index = texts.Count;
                 Add(file.Name, text);
+                if (texts.Count > index)
+                {
+                    originals.Add(index, new CachedSheet(file.Name, text, file.Md5));
+                }
             }
         }
 
         var date = ArchiveOrgImporterUtils.FixDisplayDate(metadata);
         CheckDocumentDates(texts, tracks, date);
+        sheets = originals
+            .Where(pair => texts[pair.Key].ExcludedReason == null)
+            .Select(pair => pair.Value)
+            .ToArray();
 
         // A mistyped identifier alone is common. Only flag a different
         // performance when the item title gives the same alternative date.

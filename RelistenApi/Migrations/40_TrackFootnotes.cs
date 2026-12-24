@@ -11,6 +11,7 @@ public sealed class TrackFootnotes : SqlFileMigration
         Execute(
             """
             ALTER TABLE public.source_tracks ADD COLUMN footnotes jsonb;
+            ALTER TABLE public.source_recording_metadata ADD COLUMN text_files jsonb;
 
             CREATE FUNCTION public.clear_track_footnotes() RETURNS trigger
             LANGUAGE plpgsql AS $$

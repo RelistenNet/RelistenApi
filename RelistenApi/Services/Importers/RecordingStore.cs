@@ -60,6 +60,10 @@ internal static class RecordingStore
             var plan = await db.WithWriteConnection(c =>
                 PlanAsync((NpgsqlConnection)c, previous, input, prepared, policy)
             );
+            var edits = plan.Effective.Edits with
+            {
+                Sheets = plan.Sheets?.Select(s => s.ForExtraction()).ToArray(),
+            };
             var source = await save(plan.Effective);
             await db.WithWriteConnection(async c =>
             {
@@ -68,12 +72,12 @@ internal static class RecordingStore
                     c,
                     source.uuid,
                     plan.Prepared,
-                    plan.Stored,
+                    plan.Sheets,
                     plan.Effective.Receipt(input, plan.Prepared?.Revision)
                 );
                 await c.ExecuteAsync("RELEASE SAVEPOINT recording_metadata");
             });
-            return (source, plan.Effective.Edits);
+            return (source, edits);
         }
         catch (Exception e) when (e is not OutOfMemoryException and not OperationCanceledException)
         {
@@ -97,7 +101,7 @@ internal static class RecordingStore
     private sealed record ImportPlan(
         EffectiveRecording Effective,
         PreparedRecording? Prepared,
-        string? Stored
+        CachedSheet[]? Sheets
     );
 
     private static async Task<ImportPlan> PlanAsync(
@@ -111,9 +115,20 @@ internal static class RecordingStore
         var cached =
             previous == null
                 ? default
-                : await c.QuerySingleOrDefaultAsync<(string? Applied, string? Fingerprint)>(
-                    "SELECT applied::text, fingerprint FROM source_recording_metadata WHERE source_uuid=@uuid",
-                    new { previous.uuid }
+                : await c.QuerySingleOrDefaultAsync<(
+                    string? Applied,
+                    string? Fingerprint,
+                    string? TextFiles
+                )>(
+                    """
+                    SELECT applied::text, fingerprint, CASE WHEN @verify THEN text_files::text END
+                    FROM source_recording_metadata WHERE source_uuid=@uuid
+                    """,
+                    new
+                    {
+                        previous.uuid,
+                        verify = prepared?.Sheets == null && input.Attachments is { Length: > 0 },
+                    }
                 );
         var stored = cached.Applied;
         var prior = stored == null ? null : JsonSerializer.Deserialize<RecordingReceipt>(stored);
@@ -188,7 +203,8 @@ internal static class RecordingStore
             next = next with { Edits = edits };
         }
 
-        return new(next, prepared, stored);
+        var sheets = prepared?.Sheets ?? CachedSheet.Verified(cached.TextFiles, input.Attachments);
+        return new(next, prepared, sheets);
     }
 
     private static async Task<PreparedRecording?> ReuseOnFailureAsync(
@@ -268,10 +284,11 @@ internal static class RecordingStore
         IDbConnection c,
         Guid uuid,
         PreparedRecording? prepared,
-        string? stored,
+        CachedSheet[]? sheets,
         RecordingReceipt? receipt
     )
     {
+        var files = sheets == null ? null : JsonSerializer.Serialize(sheets);
         var applied = receipt == null ? null : JsonSerializer.Serialize(receipt);
         if (
             prepared == null
@@ -280,13 +297,20 @@ internal static class RecordingStore
                 && prepared.Proposal is { RetryModel: true } or { Complete: false }
         )
         {
-            if (stored != null)
-            {
-                await c.ExecuteAsync(
-                    "UPDATE source_recording_metadata SET applied=@applied::jsonb WHERE source_uuid=@uuid AND applied IS DISTINCT FROM @applied::jsonb",
-                    new { uuid, applied }
-                );
-            }
+            // Raw text can change while the filtered model request stays
+            // in backoff. Refresh the public files without touching retries.
+            await c.ExecuteAsync(
+                """
+                UPDATE source_recording_metadata SET applied=@applied::jsonb, text_files=@files::jsonb
+                WHERE source_uuid=@uuid AND (applied,text_files) IS DISTINCT FROM (@applied::jsonb,@files::jsonb)
+                """,
+                new
+                {
+                    uuid,
+                    applied,
+                    files,
+                }
+            );
             return;
         }
         // Both importers lock the source before reading the receipt. Count failures under that lock. The third failure remains visible
@@ -294,13 +318,13 @@ internal static class RecordingStore
         await c.ExecuteAsync(
             """
             INSERT INTO source_recording_metadata AS m
-              (source_uuid,fingerprint,result,applied,request_key,reply,failure,attempts,retry_at)
+              (source_uuid,fingerprint,result,applied,request_key,reply,failure,attempts,retry_at,text_files)
             VALUES (@uuid,@fingerprint,@result::jsonb,@applied::jsonb,@key,@reply,@failure,
               CASE WHEN @failure IS NULL THEN 0 ELSE 1 END,
-              CASE WHEN @failure IS NOT NULL THEN now()+interval '15 minutes' END)
+              CASE WHEN @failure IS NOT NULL THEN now()+interval '15 minutes' END,@files::jsonb)
             ON CONFLICT(source_uuid) DO UPDATE SET
               fingerprint=excluded.fingerprint,
-              result=excluded.result,
+              result=excluded.result,text_files=excluded.text_files,
               applied=excluded.applied,
               request_key=coalesce(excluded.request_key,m.request_key),reply=coalesce(excluded.reply,m.reply),
               failure=excluded.failure,
@@ -309,13 +333,14 @@ internal static class RecordingStore
               retry_at=CASE WHEN excluded.failure IS NULL THEN NULL
                 WHEN m.fingerprint IS DISTINCT FROM excluded.fingerprint OR m.attempts=0 THEN excluded.retry_at
                 WHEN m.attempts=1 THEN now()+interval '2 hours' END
-            WHERE (m.fingerprint,m.result,m.applied,m.failure) IS DISTINCT FROM
-                  (excluded.fingerprint,excluded.result,excluded.applied,excluded.failure)
+            WHERE (m.fingerprint,m.result,m.applied,m.failure,m.text_files) IS DISTINCT FROM
+                  (excluded.fingerprint,excluded.result,excluded.applied,excluded.failure,excluded.text_files)
                OR m.retry_at<=now() OR (excluded.request_key IS NOT NULL AND m.request_key IS DISTINCT FROM excluded.request_key)
             """,
             new
             {
                 uuid,
+                files,
                 fingerprint = prepared.Fingerprint,
                 result = prepared.Proposal == null
                     ? null

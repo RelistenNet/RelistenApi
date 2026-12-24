@@ -324,7 +324,8 @@ internal sealed record ArchiveEdits(
     bool PreserveExisting = false,
     HashSet<int>? ProtectedTitles = null,
     int[]? Placement = null,
-    PrintedSong[]? Printed = null
+    PrintedSong[]? Printed = null,
+    IReadOnlyList<RecordingText>? Sheets = null
 )
 {
     public static readonly ArchiveEdits None = new([], []);

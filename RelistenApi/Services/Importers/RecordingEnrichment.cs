@@ -20,7 +20,8 @@ internal sealed record ProviderRecording(
     string? InputKey = null,
     string? Identifier = null,
     string? Description = null,
-    string? Notes = null
+    string? Notes = null,
+    ArchiveTextFile[]? Attachments = null
 )
 {
     public string[] PlaybackUrls => Playback?.Select(t => t.Url(Identifier!)).ToArray() ?? [];
@@ -44,6 +45,7 @@ internal sealed record ProviderRecording(
         var meta = item.metadata!;
         // Include the effective file order and the text manifest. A regenerated
         // checksum listing alone cannot invalidate a good reading on timeout.
+        var attachments = ArchiveRecording.TextFiles(item);
         var key = extract
             ? RecordingIngestor.Stamp(
                 new
@@ -60,7 +62,7 @@ internal sealed record ProviderRecording(
                     meta.source,
                     meta.lineage,
                     playback,
-                    attachments = ArchiveRecording.TextFiles(item),
+                    attachments,
                 }
             )
             : null;
@@ -72,7 +74,8 @@ internal sealed record ProviderRecording(
             key,
             meta.identifier,
             meta.description,
-            meta.notes
+            meta.notes,
+            attachments
         );
     }
 }
