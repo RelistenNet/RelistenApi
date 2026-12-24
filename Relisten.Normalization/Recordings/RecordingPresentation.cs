@@ -12,7 +12,7 @@ namespace Relisten.Normalization.Recordings;
 public sealed class RecordingPresentation(
     RecordingTitles? songs,
     IEnumerable<PrintedSong> setlist,
-    string notes
+    string notes = ""
 )
 {
     private readonly ILookup<int?, PrintedSong> printed = setlist.ToLookup(s => s.Track);
@@ -66,7 +66,11 @@ public sealed class RecordingPresentation(
             return label;
         }
 
-        return ExpandNames(label, songs);
+        // The matching parser reads the equals sign as part of a song.
+        // Expand against the unadorned name before appending a restored arrow.
+        return label.Length > title.Length && label.EndsWith("=>", StringComparison.Ordinal)
+            ? ExpandNames(title, songs) + label[title.Length..]
+            : ExpandNames(label, songs);
     }
 
     private static string ExpandNames(string label, RecordingTitles songs)
@@ -150,7 +154,9 @@ public sealed class RecordingPresentation(
 
         var restored = title + suffix;
         var before = TitleParser.Parse(title).Parts;
-        var after = TitleParser.Parse(restored).Parts;
+        // The matching parser reads the equals sign as part of the song.
+        // Check the equivalent transition while preserving the printed arrow.
+        var after = TitleParser.Parse(title + suffix.Replace("=>", ">")).Parts;
         if (before.Count == 0 || before.Count != after.Count || before[^1].SegueAfter)
         {
             return title;

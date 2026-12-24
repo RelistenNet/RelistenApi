@@ -10,7 +10,7 @@ namespace Relisten.Normalization.Recordings;
 /// The matching parser can discard more than a listener should lose.
 public static partial class RecordingLabels
 {
-    private sealed record Series(string Prefix, int Offset, string Separator);
+    private sealed record Series(string Prefix, int? Offset, string Separator);
 
     private sealed record Candidate(int Position, ParsedTitle Title, Series? Numbering);
 
@@ -24,6 +24,8 @@ public static partial class RecordingLabels
         {
             // Three tracks with the same numbering format and offset corroborate
             // a sequence even when it restarts at a set or skips an untagged file.
+            // Explicit set/track codes can be out of playback order. Their
+            // numbers describe the tags, never an instruction to move files.
             var numbered = group.Key != null;
             if (numbered && group.Count() < 3)
             {
@@ -34,7 +36,8 @@ public static partial class RecordingLabels
             {
                 var parts = candidate.Title.Parts;
                 if (
-                    numbered && parts is [{ Hint: PartHint.Noise }]
+                    group.Key is { Offset: null } && candidate.Title.HasText
+                    || songs.SongNames != null && numbered && parts is [{ Hint: PartHint.Noise }]
                     || songs.AllPartsKnown(candidate.Title)
                 )
                 {
@@ -50,6 +53,10 @@ public static partial class RecordingLabels
         var stem = ext.Success ? title[..ext.Index] : title;
         var body = TitleParser.StripIdentifier(stem);
         var text = TitleParser.StripTrackNumber(body, position, ext.Success).Trim();
+        if (body.Length > text.Length && text.StartsWith('_'))
+        {
+            text = text[1..];
+        }
         if (
             text.Length == 0
             || text[0] is '_' or '.'
@@ -81,7 +88,11 @@ public static partial class RecordingLabels
             var offset =
                 int.Parse(number.Value, System.Globalization.CultureInfo.InvariantCulture)
                 - position;
-            series = new(prefix[..number.Index], offset, prefix[(number.Index + number.Length)..]);
+            var stemPrefix = prefix[..number.Index];
+            var separator = prefix[(number.Index + number.Length)..];
+            var explicitCode =
+                separator == "_" && SetTrackPrefix().IsMatch(stemPrefix) && !text.Contains('_');
+            series = new(stemPrefix, explicitCode ? null : offset, separator);
         }
 
         // The second parse must not expose a new number or change the
@@ -105,6 +116,13 @@ public static partial class RecordingLabels
         && a.Hint == b.Hint
         && a.Qualifiers.SequenceEqual(b.Qualifiers)
         && a.Notes.SequenceEqual(b.Notes);
+
+    [GeneratedRegex(
+        @"(?:^|[ _.-])[sd]\d{1,2}t$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        NormalizationRegex.MatchTimeoutMs
+    )]
+    private static partial Regex SetTrackPrefix();
 
     [GeneratedRegex(
         @"(?<!\d)([0-9]{1,3})[ ._,)\]-]*$",

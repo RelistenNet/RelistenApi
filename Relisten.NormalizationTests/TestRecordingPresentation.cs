@@ -22,7 +22,9 @@ public class TestRecordingPresentation
             [new(birds, "Birds of a Feather", null), new(axilla, "Axilla", null)],
             new Dictionary<string, SongId> { ["boaf"] = birds, ["axilla ii"] = axilla }
         ).Index();
-        var display = new RecordingPresentation(songs, [], "");
+        var arrow = new PrintedSong("BOAF", 1, null, new Evidence("sheet.txt", 1, "BOAF =>"));
+        var display = new RecordingPresentation(songs, [arrow]);
+        display.Display(1, "BOAF").Should().Be("Birds of a Feather =>");
         display
             .Display(1, "BOAF -> AXILLA II (w/ Trey) >")
             .Should()
@@ -46,26 +48,30 @@ public class TestRecordingPresentation
             null,
             new Evidence("sheet.txt", 1, "01. Thunder Head")
         );
-        var display = new RecordingPresentation(songs, [entry], "");
+        var display = new RecordingPresentation(songs, [entry]);
         display
             .DisplayJoinedFilename(new RecordingFile(1, name, 250, name), entry.Title)
             .Should()
             .BeNull();
     }
 
-    [TestCase("01. Bertha* -> [03:00]", "* with guests", "Bertha* ->")]
-    [TestCase("01. Bertha* ->", "* Cover art by Bob", "Bertha ->")]
-    [TestCase("Bertha[1] >", "[1] Bertha\n[2] Jack Straw", "Bertha >")]
-    [TestCase("Bertha > Jack Straw", "", "Bertha")]
-    [TestCase("Jack Straw >", "", "Bertha")]
-    public void RestoreOnlyExplicitNotationTheListenerCanInterpret(
-        string quote,
-        string notes,
-        string expected
-    )
+    [TestCase("Fee[2] > Maze* -> Jam (w/ Trey)")]
+    [TestCase("Axilla II ~> 2001 [3]")]
+    public void ExistingMarkersStayWithTheirSongs(string title)
+    {
+        new RecordingPresentation(null, []).Display(1, title).Should().Be(title);
+    }
+
+    [TestCase("Bertha =>", "Bertha =>")]
+    [TestCase("01. Bertha* -> [03:00]", "Bertha ->")]
+    [TestCase("Bertha > *", "Bertha >")]
+    [TestCase("Bertha[1] >", "Bertha >")]
+    [TestCase("Bertha > Jack Straw", "Bertha")]
+    [TestCase("Jack Straw >", "Bertha")]
+    public void RestoreOnlyExplicitNotationTheListenerCanInterpret(string quote, string expected)
     {
         var entry = new PrintedSong("Bertha", 1, null, new Evidence("sheet.txt", 1, quote));
-        var display = new RecordingPresentation(null, [entry], notes);
+        var display = new RecordingPresentation(null, [entry]);
         display.Display(1, "Bertha").Should().Be(expected);
     }
 }

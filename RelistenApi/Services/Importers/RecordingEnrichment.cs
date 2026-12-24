@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Relisten.Api.Models;
 using Relisten.Import.Archive;
 using Relisten.Normalization.Recordings;
@@ -19,7 +20,8 @@ internal sealed record ProviderRecording(
     string? InputKey = null,
     string? Identifier = null,
     string? Description = null,
-    string? Notes = null
+    string? Notes = null,
+    ArchiveTextFile[]? Attachments = null
 )
 {
     public string[] PlaybackUrls => Playback?.Select(t => t.Url(Identifier!)).ToArray() ?? [];
@@ -43,6 +45,7 @@ internal sealed record ProviderRecording(
         var meta = item.metadata!;
         // Include the effective file order and the text manifest. A regenerated
         // checksum listing alone cannot invalidate a good reading on timeout.
+        var attachments = ArchiveRecording.TextFiles(item);
         var key = extract
             ? RecordingIngestor.Stamp(
                 new
@@ -59,7 +62,7 @@ internal sealed record ProviderRecording(
                     meta.source,
                     meta.lineage,
                     playback,
-                    attachments = ArchiveRecording.TextFiles(item),
+                    attachments,
                 }
             )
             : null;
@@ -71,7 +74,8 @@ internal sealed record ProviderRecording(
             key,
             meta.identifier,
             meta.description,
-            meta.notes
+            meta.notes,
+            attachments
         );
     }
 }
@@ -86,7 +90,8 @@ internal sealed record RecordingReceipt(
     Dictionary<int, string> TitleStamps,
     bool Sets,
     string? Revision,
-    string? InputKey = null
+    string? InputKey = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int[]? Placement = null
 );
 
 internal sealed record EffectiveRecording(
@@ -133,7 +138,8 @@ internal sealed record EffectiveRecording(
             Edits.Titles.ToDictionary(t => t.Position, t => RecordingIngestor.Stamp(t.Title)),
             Edits.Sets.Length > 0,
             revision,
-            input.InputKey
+            input.InputKey,
+            Edits.Placement
         );
     }
 }

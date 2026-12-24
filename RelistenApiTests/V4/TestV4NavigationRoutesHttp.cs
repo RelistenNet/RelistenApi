@@ -11,6 +11,40 @@ public sealed partial class TestV4CatalogHttp
     private static string TourPath(int suffix) => "/api/v4/tours/" + CatalogId("tour", suffix);
 
     [Test]
+    public async Task SourceTextFilesAreOnlyOnTheDedicatedRoute()
+    {
+        var path = SourcePath(24) + "/text-files";
+        (await GetJson(path)).AsArray().Should().BeEmpty();
+        using var unknown = await http.GetAsync(SourcePath(987) + "/text-files");
+        unknown.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await using var connection = await MigratedTestDatabase.OpenAsync();
+        const string id = "00000000-0000-0000-0000-000000000024";
+        await connection.ExecuteAsync(
+            """
+            INSERT INTO source_recording_metadata(source_uuid,text_files)
+            VALUES (@id::uuid,'[{"Name":"show.txt","Text":"Contact joe@example.com","Md5":"internal"}]')
+            """,
+            new { id }
+        );
+        try
+        {
+            var files = (await GetJson(path)).AsArray();
+            files.Should().ContainSingle();
+            files[0]!.AsObject().Select(pair => pair.Key).Should().BeEquivalentTo("name", "text");
+            files[0]!["name"]!.GetValue<string>().Should().Be("show.txt");
+            files[0]!["text"]!.GetValue<string>().Should().Be("Contact joe@example.com");
+            (await GetJson(SourcePath(24))).ToJsonString().Should().NotContain("joe@example.com");
+        }
+        finally
+        {
+            await connection.ExecuteAsync(
+                "DELETE FROM source_recording_metadata WHERE source_uuid=@id::uuid",
+                new { id }
+            );
+        }
+    }
+
+    [Test]
     public async Task Tour_detail_matches_browse_and_embedded_metadata_and_revalidates_membership()
     {
         var path = TourPath(84);

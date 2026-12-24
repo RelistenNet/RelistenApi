@@ -28,7 +28,9 @@ internal sealed record PreparedRecording(
     string? Failure = null,
     string? RequestKey = null,
     string? Reply = null,
-    bool Waiting = false
+    bool Waiting = false,
+    // Null means no verified read. An empty array is a completed read with no eligible text.
+    CachedSheet[]? Sheets = null
 );
 
 internal sealed record RecordingCache(
@@ -37,9 +39,12 @@ internal sealed record RecordingCache(
     string? RequestKey,
     string? Reply,
     bool Waiting,
-    bool Failed
+    bool Failed,
+    string? TextFiles = null
 )
 {
+    public CachedSheet[]? Sheets => CachedSheet.Read(TextFiles);
+
     public RecordingProposal? Lookup(string fingerprint)
     {
         if (Result == null || Fingerprint != fingerprint)
@@ -122,9 +127,15 @@ public sealed class RecordingIngestor(
         ArchiveRecording? Archive = null
     );
 
-    private async Task<Dictionary<string, string>> ReadSheetsAsync(
+    private sealed record SheetRead(RecordingInput Input, CachedSheet[] Sheets, bool Complete);
+
+    private static string[]? EligibleSheets(ArchiveRecording item, CachedSheet[] sheets) =>
+        sheets.Length == item.Attachments.Count ? null : sheets.Select(s => s.Name).ToArray();
+
+    private async Task<SheetRead> ReadSheetsAsync(
         ArchiveRecording item,
         string id,
+        CachedSheet[]? cached,
         CancellationToken token
     )
     {
@@ -135,6 +146,12 @@ public sealed class RecordingIngestor(
             token.ThrowIfCancellationRequested();
             try
             {
+                if (cached?.FirstOrDefault(s => s.Matches(file)) is { } saved)
+                {
+                    attachments.Add(file.Name, saved.Text);
+                    continue;
+                }
+
                 var uri = new Uri(
                     $"https://archive.org/download/{Uri.EscapeDataString(id)}/{ArchiveResource.EncodeName(file.Name)}"
                 );
@@ -156,7 +173,8 @@ public sealed class RecordingIngestor(
                 );
             }
         }
-        return attachments;
+        var input = item.Read(attachments, out var sheets);
+        return new(input, sheets, attachments.Count == item.Attachments.Count);
     }
 
     private async Task<PreparedRecording?> PrepareAsync(
@@ -180,7 +198,9 @@ public sealed class RecordingIngestor(
                     new CommandDefinition(
                         """
                         SELECT m.fingerprint,m.result::text AS result,m.request_key AS RequestKey,m.reply,
-                               (m.failure IS NOT NULL AND (m.retry_at IS NULL OR m.retry_at>now())) AS Waiting, m.failure IS NOT NULL AS Failed
+                               (m.failure IS NOT NULL AND (m.retry_at IS NULL OR m.retry_at>now())) AS Waiting,
+                               -- A failed download of the original text does not invalidate the verified proposal.
+                               coalesce(m.failure <> 'MissingOriginals',false) AS Failed,m.text_files::text AS TextFiles
                         FROM source_recording_metadata m JOIN sources s ON s.uuid=m.source_uuid
                         WHERE s.artist_id=@artistId AND s.upstream_identifier=@id
                         """,
@@ -266,37 +286,52 @@ public sealed class RecordingIngestor(
         var input = material.Input;
         var stamp = material.Vocabulary == null ? null : VocabularyStamp(material.Vocabulary);
         var combined = config["RecordingMetadata:Mode"] == "Combined";
-        string? manifest = null;
-        var complete = true;
-        if (material.Archive is { Attachments.Count: > 0 } item)
+        var item = material.Archive;
+        // A name and size cannot detect a same-length edit. Decode verifies the
+        // digest on download. Bump the extractor version on decoder changes.
+        var manifest =
+            item is { Attachments.Count: > 0 }
+            && item.Attachments.All(file => !string.IsNullOrWhiteSpace(file.Md5))
+                ? SheetFingerprint(input, item, stamp, combined ? provider.ModelId : null)
+                : null;
+        if (manifest != null && cache?.Lookup(manifest) is { SheetRevision: not null } saved)
         {
-            // Decode verifies every digest. A filename and size alone cannot
-            // detect a same-length edit. Bump the extractor version on decoder changes.
-            if (item.Attachments.All(file => !string.IsNullOrWhiteSpace(file.Md5)))
+            // An older worker can replace the proposal without replacing the
+            // original files. Verify their digests independently on a cache hit.
+            var originals = cache.Sheets;
+            var sheets = CachedSheet.Verified(originals, item!.Attachments, saved.EligibleSheets);
+            if (!cache.Waiting)
             {
-                manifest = SheetFingerprint(input, item, stamp, combined ? provider.ModelId : null);
-                if (cache?.Lookup(manifest) is { SheetRevision: not null } saved)
+                LogHit(artist, input, "manifest");
+                // Older proposals lack the original text. Fetch it once
+                // without regenerating a model request.
+                if (sheets == null)
                 {
-                    if (!cache.Waiting)
+                    var files = await ReadSheetsAsync(item, input.Identifier, originals, token);
+                    if (files.Complete)
                     {
-                        LogHit(artist, input, "manifest");
+                        sheets = files.Sheets;
+                        saved = saved with { EligibleSheets = EligibleSheets(item, sheets) };
                     }
-
-                    return new(
-                        manifest,
-                        saved,
-                        saved.SheetRevision,
-                        artist.uuid,
-                        stamp,
-                        Waiting: cache.Waiting
-                    );
                 }
             }
-
-            var sheets = await ReadSheetsAsync(item, input.Identifier, token);
-            input = item.Read(sheets);
-            complete = sheets.Count == item.Attachments.Count;
+            return new(
+                manifest,
+                saved,
+                saved.SheetRevision,
+                artist.uuid,
+                stamp,
+                Failure: sheets == null && !cache.Waiting ? "MissingOriginals" : null,
+                Waiting: cache.Waiting,
+                Sheets: sheets
+            );
         }
+
+        var documents = item is { Attachments.Count: > 0 }
+            ? await ReadSheetsAsync(item, input.Identifier, cache?.Sheets, token)
+            : null;
+        var complete = documents?.Complete ?? true;
+        input = documents?.Input ?? input;
 
         // Failures retain the content fingerprint so an upgrade or rollback
         // cannot reset retry limits. A verified success can skip the next download.
@@ -311,7 +346,9 @@ public sealed class RecordingIngestor(
             null,
             complete ? revision : null,
             artist.uuid,
-            stamp
+            stamp,
+            // The missing sheet may be the one that identifies a different night's setlist.
+            Sheets: complete ? documents?.Sheets : null
         );
         if (cache?.Lookup(fingerprint) is { } cached)
         {
@@ -343,7 +380,11 @@ public sealed class RecordingIngestor(
             return prepared with
             {
                 Fingerprint = manifest,
-                Proposal = proposal with { SheetRevision = revision },
+                Proposal = proposal with
+                {
+                    SheetRevision = revision,
+                    EligibleSheets = EligibleSheets(item!, documents!.Sheets),
+                },
             };
         }
 

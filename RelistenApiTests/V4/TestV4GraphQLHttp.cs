@@ -20,6 +20,43 @@ public sealed partial class TestV4CatalogHttp
     }
 
     [Test]
+    public async Task TrackFootnotesPreserveNullTextAndOffsetsAcrossClients()
+    {
+        await using var connection = await MigratedTestDatabase.OpenAsync();
+        const string payload = """[{"marker":"*","text":null,"start":3,"length":1}]""";
+        var expected = JsonNode.Parse(payload);
+        try
+        {
+            await connection.ExecuteAsync(
+                "UPDATE source_tracks SET title='Fee*',footnotes=null WHERE id=910004; UPDATE source_tracks SET footnotes=CAST(@payload AS jsonb) WHERE id=910004",
+                new { payload }
+            );
+            var legacy = await connection.QuerySingleAsync<Relisten.Api.Models.SourceTrack>(
+                "SELECT * FROM source_tracks WHERE id=910004"
+            );
+            var v3 = JsonNode.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(legacy));
+            var rest = await GetJson(TrackPath(4));
+            var graph = await Graph(
+                "query($id: ID!) { sourceTrack(id:$id) { footnotes { marker text start length } } }",
+                new { id = TrackId(4) }
+            );
+            foreach (var track in new[] { v3, rest, graph["sourceTrack"] })
+            {
+                JsonNode
+                    .DeepEquals(track!["footnotes"], expected)
+                    .Should()
+                    .BeTrue(track.ToJsonString());
+            }
+        }
+        finally
+        {
+            await connection.ExecuteAsync(
+                "UPDATE source_tracks SET title='Scarlet Begonias > Fire on the Mountain' WHERE id=910004"
+            );
+        }
+    }
+
+    [Test]
     public async Task RecordingDetailsExposeValuesWithoutCitations()
     {
         await using var connection = await MigratedTestDatabase.OpenAsync();

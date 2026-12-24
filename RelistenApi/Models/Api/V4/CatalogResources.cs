@@ -107,6 +107,8 @@ public sealed record SourceSetResource : SourceSetSummaryResource
 [JsonObject(NamingStrategyType = typeof(SnakeCaseNamingStrategy))]
 public sealed class TrackResource
 {
+    public IReadOnlyList<TrackFootnote> Footnotes { get; init; } = [];
+
     /// Permanent six-character URL alias. Absent on rows awaiting backfill.
     public string? ShortId { get; init; }
     public string UpstreamSlug { get; init; } = null!;

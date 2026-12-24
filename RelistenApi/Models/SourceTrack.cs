@@ -49,6 +49,14 @@ namespace Relisten.Api.Models
         [System.Text.Json.Serialization.JsonIgnore]
         public string? upstream_title { get; set; }
 
+        [Newtonsoft.Json.JsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string? footnotes { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("footnotes")]
+        [System.Text.Json.Serialization.JsonPropertyName("footnotes")]
+        public TrackFootnote[] TrackFootnotes => TrackFootnote.Read(footnotes);
+
         public string? mp3_url { get; set; }
         public string? mp3_md5 { get; set; }
 

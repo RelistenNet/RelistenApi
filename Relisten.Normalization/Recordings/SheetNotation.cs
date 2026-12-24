@@ -567,6 +567,11 @@ internal static partial class SheetNotation
         {
             suffix = suffix[..time.Index].TrimEnd();
         }
+        // Sheet titles omit terminal periods, e.g. S.A.N.T.O.S. >
+        if (suffix.StartsWith('.') && suffix.Length > 1)
+        {
+            suffix = suffix[1..];
+        }
         var ending = PrintedEnding().Match(suffix);
         if (!ending.Success)
         {
@@ -588,7 +593,9 @@ internal static partial class SheetNotation
     [GeneratedRegex(
         @"^[ \t]*(?:"
             + Arrow
-            + @"[ \t]+(?<marker>\[\d{1,2}\])|(?:(?<marker>"
+            + @"[ \t]+(?<marker>"
+            + Footnote
+            + @")|(?:(?<marker>"
             + Footnote
             + @")[ \t]*)??"
             + Arrow
@@ -622,7 +629,7 @@ internal static partial class SheetNotation
     )]
     private static partial Regex Explanation();
 
-    private const string Arrow = @"(?<arrow>~?>+|-+>|→|»)";
+    private const string Arrow = @"(?<arrow>" + TrackNotation.Arrow + ")";
     private const string Footnote = @"(?:\[\d{1,2}\]|[*#%~†‡^@+&=]+)";
 
     [GeneratedRegex(

@@ -22,7 +22,11 @@ internal sealed record RecordingProposal(
     bool RetryModel = false,
     // Receipts compare the decoded input even when the cache uses archive.org checksums.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SheetRevision =
-        null
+        null,
+    // Only present when some attachments were excluded, e.g. a different show.
+    [property: JsonIgnore(
+        Condition = JsonIgnoreCondition.WhenWritingNull
+    )] string[]? EligibleSheets = null
 )
 {
     public static RecordingProposal From(
@@ -153,7 +157,8 @@ internal sealed record RecordingProposal(
         var index = vocabulary is { Songs.Count: > 0 } ? vocabulary.Index() : null;
         return new(
             publishTitles ? PublishTitles(playback, index, notes).ToArray() : [],
-            PublishSets(playback, index ?? RecordingTitles.TextOnly)
+            PublishSets(playback, index ?? RecordingTitles.TextOnly),
+            Printed: Setlist
         );
     }
 
@@ -214,12 +219,9 @@ internal sealed record RecordingProposal(
             .Concat(ConfirmedSpellings(playback, reviews, index))
             .DistinctBy(t => t.Position)
             .ToDictionary(t => t.Position, t => t.Title!);
-        var labels =
-            index == null
-                ? []
-                : RecordingLabels
-                    .Clean(playback.Select(t => (t.Position, t.Title)), index)
-                    .ToDictionary(t => t.Position, t => t.Title);
+        var labels = RecordingLabels
+            .Clean(playback.Select(t => (t.Position, t.Title)), index ?? RecordingTitles.TextOnly)
+            .ToDictionary(t => t.Position, t => t.Title);
         var presentation = new RecordingPresentation(index, Setlist, notes);
 
         foreach (var file in playback)
@@ -324,7 +326,10 @@ internal sealed record ArchiveEdits(
     SetStart[] Sets,
     Dictionary<int, string>? PreviousTitles = null,
     bool PreserveExisting = false,
-    HashSet<int>? ProtectedTitles = null
+    HashSet<int>? ProtectedTitles = null,
+    int[]? Placement = null,
+    PrintedSong[]? Printed = null,
+    IReadOnlyList<RecordingText>? Sheets = null
 )
 {
     public static readonly ArchiveEdits None = new([], []);

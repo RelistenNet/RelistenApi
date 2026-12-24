@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Dapper;
@@ -17,6 +18,28 @@ public sealed class CatalogReader(
     CatalogRecordingReader recordings
 )
 {
+    /// <summary>Read cached archive.org text without loading playback or contacting the provider.</summary>
+    public async Task<CatalogTextFile[]?> ReadTextFiles(
+        Guid sourceUuid,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var session = await CatalogReadSession.Open(db, cancellationToken);
+        var json = await session.Connection.QuerySingleOrDefaultAsync<string>(
+            session.Command(
+                """
+                SELECT coalesce(m.text_files::text,'[]')
+                FROM sources s
+                LEFT JOIN source_recording_metadata m ON m.source_uuid=s.uuid
+                WHERE s.uuid=@sourceUuid
+                """,
+                new { sourceUuid },
+                cancellationToken
+            )
+        );
+        return json == null ? null : JsonSerializer.Deserialize<CatalogTextFile[]>(json);
+    }
+
     /// <summary>Returns a complete recording hierarchy, or null when the show is unknown.</summary>
     public async Task<CatalogShow?> ReadShow(
         Guid uuid,
@@ -171,3 +194,5 @@ public sealed class CatalogReader(
             )
         );
 }
+
+public sealed record CatalogTextFile(string Name, string Text);
