@@ -139,10 +139,14 @@ The imported inventory and detail routes, and imported references in the resolve
 remain available for either kind of artist. Embedded imported venues and track titles
 continue to describe the original observations.
 
-Display imported show venue labels and track titles. Link a venue label to its
-canonical venue when one exists; use canonical display metadata only when the
-imported observation is absent. Canonical aliases aid discovery. They are not a
-history from which a client should infer the venue's name on the concert date.
+For a normalized show, use the complete local concert date to select a name
+from `artist_venue.venue.name_periods`. Each period includes `name`, an inclusive
+`valid_from` and an exclusive `valid_to` (YYYY-MM-DD, null for an open end).
+Periods are sorted and never overlap. For a partial date, gap or empty array,
+use the canonical venue's `name`. Use that same name for the venue page title.
+The `names` list supports discovery and includes undated aliases. Boundaries
+can be approximate. Performance results already resolve the venue string.
+Keep imported track titles and use the imported venue when no canonical venue exists.
 
 `GET /api/v4/venues` lists canonical venues across all artists as a `VenueResource[]`,
 ordered by name (ordinal) and then ID. Each surviving venue appears once, including

@@ -165,6 +165,7 @@ public sealed class CatalogVenue
     public double? longitude { get; set; }
     public string? coordinate_precision { get; set; }
     public string? merged_into { get; set; }
+    public IReadOnlyList<CatalogVenueNamePeriod> NamePeriods { get; set; } = [];
     public IReadOnlyList<CatalogVenueName> Names { get; set; } = [];
 }
 
@@ -187,6 +188,13 @@ public sealed class CatalogVenueName
     public string name { get; set; } = null!;
     public string kind { get; set; } = null!;
 }
+
+public sealed record CatalogVenueNamePeriod(
+    string VenueId,
+    string Name,
+    string? ValidFrom,
+    string? ValidTo
+);
 
 public sealed class CatalogPart
 {

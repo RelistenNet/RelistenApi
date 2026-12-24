@@ -408,7 +408,7 @@ public sealed class CatalogPerformances(DbService db, CatalogSongMetadataReader 
                 ), eligible AS MATERIALIZED (
                   -- One row per playable file that matches the filters, with its show and source.
                   SELECT m.song_id, m.show_uuid, m.track_uuid, m.matching_part_ordinals,
-                         sc.date, sc.display_date, sc.venue, s.id AS source_id, s.uuid AS source_uuid, s.is_soundboard,
+                         sc.date, sc.display_date, sc.venue, sc.normalized_venue_id, s.id AS source_id, s.uuid AS source_uuid, s.is_soundboard,
                          s.avg_rating, coalesce(rc.source_review_count,0) AS review_count, t.duration
                   FROM norm.song_recording_matches(
                     @artistUuid, @songIds::text[], coalesce(@showBatch::uuid[], CASE WHEN @useShowScope THEN ARRAY(SELECT uuid FROM show_scope) END)
@@ -447,7 +447,10 @@ public sealed class CatalogPerformances(DbService db, CatalogSongMetadataReader 
                   ORDER BY score DESC,date DESC,show_uuid DESC,song_id DESC LIMIT @size
                 )
                 SELECT p.show_uuid AS ShowUuid, p.song_id AS SongId, song.name AS Song,
-                       p.date::timestamp AS Date, p.display_date AS DisplayDate, p.venue, p.longest_seconds AS LongestSeconds, p.source_count AS SourceCount,
+                       p.date::timestamp AS Date, p.display_date AS DisplayDate,
+                       CASE WHEN m.normalized_venue_id IS NOT NULL AND p.display_date=to_char(p.date,'YYYY-MM-DD')
+                            THEN norm.venue_name_on(m.normalized_venue_id, p.date::date)
+                            ELSE p.venue END AS venue, p.longest_seconds AS LongestSeconds, p.source_count AS SourceCount,
                        p.soundboard, p.rating, p.review_count AS ReviewCount, p.track_uuids AS TrackUuids,
                        p.score, m.source_uuid AS SourceUuid,
                        edge.previous_id AS PreviousId, previous.name AS PreviousSong, edge.segue_from AS SegueFrom,
@@ -517,7 +520,7 @@ public sealed class CatalogPerformances(DbService db, CatalogSongMetadataReader 
         """;
 
     private const string ShowScopeSql = """
-        SELECT sh.id, sh.uuid, sh.date, sh.display_date, coalesce(v.name,iv.name) venue
+        SELECT sh.id, sh.uuid, sh.date, sh.display_date, v.id AS normalized_venue_id, coalesce(v.name,iv.name) venue
         FROM shows sh
         LEFT JOIN tours tour ON tour.id=sh.tour_id
         LEFT JOIN venues iv ON iv.id=sh.venue_id
