@@ -99,6 +99,73 @@ public sealed class TestArtistSearchReindex
     }
 
     [Test]
+    public async Task DailyShowFinderRepairsAFailedReplacementWithoutLosingTheLastGoodBuild()
+    {
+        MigratedTestDatabase.RequireLocalDatabase();
+        await using var connection = await MigratedTestDatabase.OpenAsync();
+        var artist = await SeedArtist(connection);
+        var matched = await SeedShow(connection, artist);
+        await connection.ExecuteAsync(
+            """
+            WITH run AS (
+                INSERT INTO norm.runs (uuid,author_type,author_ref)
+                VALUES (gen_random_uuid(),'importer','daily search') RETURNING uuid
+            ), song AS (
+                INSERT INTO norm.songs (id,artist_uuid,name,slug,kind,author_type,author_ref,run_uuid)
+                SELECT 'song_f00ba400',@Uuid,'Daily song','daily-song','song','importer','daily search',uuid FROM run
+                RETURNING id,run_uuid
+            )
+            INSERT INTO norm.track_songs (track_uuid,part,song_id,text,segue_after,resolved,basis,author_type,author_ref,run_uuid)
+            SELECT @Track,1,id,'Daily song',false,true,'song_name','importer','daily search',run_uuid FROM song
+            """,
+            new { artist.Uuid, matched.Track }
+        );
+
+        Task<int> StoredSeconds() =>
+            connection.QuerySingleAsync<int>(
+                "SELECT longest FROM norm.song_recording_stats WHERE show_uuid=@Show",
+                new { matched.Show }
+            );
+        await using var index = new TestIndex();
+        await index.Build();
+        await connection.ExecuteAsync(
+            "SELECT norm.refresh_song_recording_stats(@Uuid)",
+            new { artist.Uuid }
+        );
+        (await StoredSeconds()).Should().Be(123);
+
+        // Fail the replacement after deleting the old artist rows. The same
+        // daily run should still build the other approved artist.
+        var other = await SeedArtist(connection);
+        await connection.ExecuteAsync(
+            """
+            UPDATE source_tracks SET duration=456 WHERE uuid=@Track;
+            ALTER TABLE norm.song_recording_stats ADD CONSTRAINT fail_replacement
+                CHECK (song_id<>'song_f00ba400' OR longest<>456);
+            """,
+            new { matched.Track }
+        );
+        try
+        {
+            await index.RunScheduledScan();
+            (await StoredSeconds()).Should().Be(123);
+            var ready = await connection.ExecuteScalarAsync<bool>(
+                "SELECT EXISTS (SELECT FROM norm.show_finder_artists WHERE artist_uuid=@Uuid)",
+                new { other.Uuid }
+            );
+            ready.Should().BeTrue();
+        }
+        finally
+        {
+            await connection.ExecuteAsync(
+                "ALTER TABLE norm.song_recording_stats DROP CONSTRAINT fail_replacement"
+            );
+        }
+        await index.RunScheduledScan();
+        (await StoredSeconds()).Should().Be(456);
+    }
+
+    [Test]
     public async Task BuildCatchesUpATrackChangedDuringTheBuildWithAnOldProviderTimestamp()
     {
         MigratedTestDatabase.RequireLocalDatabase();
@@ -242,6 +309,7 @@ public sealed class TestArtistSearchReindex
         private readonly HttpClient http;
         private readonly TypesenseClient client;
         private readonly SearchBuildActivities builds;
+        private readonly ShowFinderActivities finder;
 
         public TestIndex()
         {
@@ -268,6 +336,7 @@ public sealed class TestArtistSearchReindex
                 configuration,
                 NullLogger<ArtistSearchIndexer>.Instance
             );
+            finder = new ShowFinderActivities(db, NullLogger<ShowFinderActivities>.Instance);
             builds = new SearchBuildActivities(
                 db,
                 builder,
@@ -316,7 +385,9 @@ public sealed class TestArtistSearchReindex
             );
             using var database = new TemporalWorker(
                 environment.Client,
-                new TemporalWorkerOptions(IngestionQueues.Database).AddAllActivities(builds)
+                new TemporalWorkerOptions(IngestionQueues.Database)
+                    .AddAllActivities(builds)
+                    .AddAllActivities(finder)
             );
             await workflows.ExecuteAsync(() =>
                 database.ExecuteAsync(() => run(environment.Client))

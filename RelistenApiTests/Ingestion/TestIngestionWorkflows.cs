@@ -241,6 +241,7 @@ public class TestIngestionWorkflows
 
         (await Run(activities, artistId: artist)).Status.Should().Be(ImportStatus.Completed);
         reindexed.Task.IsCompletedSuccessfully.Should().BeTrue();
+        activities.FinderRefreshes.Should().Contain(artist.Value);
     }
 
     [Test, Category("LocalIngestion")]
@@ -914,6 +915,11 @@ public class TestIngestionWorkflows
         public Func<Guid, Task>? RefreshSearch { get; init; }
         public Func<Task>? PersistArchiveItem { get; init; }
         public Func<Guid, Task>? MatchImportedSongs { get; init; }
+
+        public System.Collections.Concurrent.ConcurrentQueue<Guid> FinderRefreshes { get; } = new();
+
+        [Activity(SearchReindexStep.FinderActivity)]
+        public void RefreshFinder(Guid artist) => FinderRefreshes.Enqueue(artist);
 
         [Activity(SearchReindexStep.ActivityName)]
         public Task SearchRefresh(Guid artist) =>

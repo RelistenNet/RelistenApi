@@ -294,6 +294,9 @@ public class TestJerryVenueRepairWorkflow
             return null;
         }
 
+        [Activity(SearchReindexStep.FinderActivity)]
+        public void RefreshFinder(Guid artist) { }
+
         [Activity(SearchReindexStep.ActivityName)]
         public void RefreshSearch(Guid artist) { }
     }

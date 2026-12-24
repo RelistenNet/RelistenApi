@@ -111,6 +111,7 @@ public static class TemporalIngestionRegistration
             .AddScopedActivities<IngestionBatchActivities>()
             .AddScopedActivities<IntakeSyncActivities>()
             .AddScopedActivities<SearchBuildActivities>()
+            .AddScopedActivities<ShowFinderActivities>()
             .ConfigureOptions(o =>
             {
                 o.MaxConcurrentActivities = 10;
