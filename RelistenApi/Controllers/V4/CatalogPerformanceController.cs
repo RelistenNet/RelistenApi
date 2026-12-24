@@ -96,7 +96,6 @@ public sealed class CatalogPerformanceController(
     }
 
     [HttpGet("performances")]
-    [ServiceFilter(typeof(PerformanceConcurrencyLimit))]
     [ProducesResponseType(typeof(CatalogPerformancePage), 200)]
     public async Task<IActionResult> List(
         string artistId,
