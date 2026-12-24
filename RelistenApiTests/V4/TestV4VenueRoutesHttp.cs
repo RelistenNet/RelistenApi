@@ -2,7 +2,6 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Dapper;
 using FluentAssertions;
-using Relisten;
 
 namespace RelistenApiTests.V4;
 
@@ -670,19 +669,12 @@ public sealed partial class TestV4CatalogHttp
             );
         }
 
-        var previous = DbService.ConnStr;
-        try
+        await WithCatalogReadsUnavailable(async () =>
         {
-            DbService.ConnStr =
-                "Host=127.0.0.1;Port=1;Database=unavailable;Username=relisten;Timeout=1";
             using var failed = await http.GetAsync(path);
             failed.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
             failed.Headers.CacheControl!.NoStore.Should().BeTrue();
-        }
-        finally
-        {
-            DbService.ConnStr = previous;
-        }
+        });
         (await GetJson(path))["id"]!.GetValue<string>().Should().Be(CatalogId("source", 24));
     }
 

@@ -408,24 +408,40 @@ public sealed partial class TestV4CatalogHttp
     }
 
     [Test]
-    public async Task Resolver_recovers_after_an_uncached_dependency_failure()
+    public async Task Track_resolution_can_use_the_replica_while_play_reporting_requires_the_writer()
     {
-        var previous = DbService.ConnStr;
+        var writer = DbService.ConnStr;
         try
         {
-            DbService.ConnStr =
-                "Host=127.0.0.1;Port=1;Database=unavailable;Username=relisten;Timeout=1";
+            DbService.ConnStr = UnavailableDatabase;
+            var track = TrackId(4);
+            var result = await Resolve(Reference("track", "v4", track));
+            result["entities"]!["tracks"]![0]!["playable"]!.GetValue<bool>().Should().BeTrue();
+
+            using var play = await http.PostAsJsonAsync(
+                "/api/v4/live/play",
+                new { track_id = track, app_type = "web" }
+            );
+            play.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        }
+        finally
+        {
+            DbService.ConnStr = writer;
+        }
+    }
+
+    [Test]
+    public async Task Resolver_recovers_after_an_uncached_dependency_failure()
+    {
+        await WithCatalogReadsUnavailable(async () =>
+        {
             using var failed = await http.PostAsJsonAsync(
                 ResolvePath,
                 new { references = new[] { Reference("artist", "v4", BrowseArtistId) } }
             );
             failed.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
             failed.Headers.CacheControl!.NoStore.Should().BeTrue();
-        }
-        finally
-        {
-            DbService.ConnStr = previous;
-        }
+        });
         (await Resolve(Reference("artist", "v4", BrowseArtistId)))["references"]![0]![
             "availability"
         ]!

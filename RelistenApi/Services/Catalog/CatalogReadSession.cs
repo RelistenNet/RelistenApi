@@ -9,7 +9,7 @@ using Npgsql;
 namespace Relisten.Catalog;
 
 /// <summary>
-/// Owns a single primary snapshot for a catalog read. Readers must pass this
+/// Owns one repeatable-read snapshot for a catalog read. Readers must pass this
 /// transaction to every command; materialized results may outlive the session.
 /// </summary>
 public sealed class CatalogReadSession : IAsyncDisposable
@@ -47,7 +47,7 @@ public sealed class CatalogReadSession : IAsyncDisposable
         CancellationToken cancellationToken
     )
     {
-        var connection = db.CreateConnection(longTimeout: false, readOnly: false);
+        var connection = db.CreateConnection(longTimeout: false, readOnly: true);
         try
         {
             await connection.OpenAsync(cancellationToken);

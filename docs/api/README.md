@@ -275,8 +275,14 @@ explains refresh ownership and failure recovery.
 
 ## Where changes belong
 
-Ordinary [catalog reads](../../RelistenApi/Services/Catalog/) select data in one primary,
-read-only repeatable-read session. [Resource projections](../../RelistenApi/Models/Api/V4/)
+V4 [catalog reads](../../RelistenApi/Services/Catalog/), including
+`POST /catalog/resolve`, prefer the replica. A recent import or correction can
+take time to appear. If the replica connection is unavailable, the session can
+open on the primary. Once a read-only, repeatable-read snapshot starts, a
+query failure ends the read without replaying it on the primary. Play reports
+write to the primary.
+
+[Resource projections](../../RelistenApi/Models/Api/V4/)
 produce the public representation. Normalization owns canonical links and vocabulary;
 imports own original recording metadata. Keep batch hydration shared across routes.
 Existing v2/v3 readers remain independent for older clients.

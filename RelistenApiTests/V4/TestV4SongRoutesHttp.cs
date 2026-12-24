@@ -2,7 +2,6 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Dapper;
 using FluentAssertions;
-using Relisten;
 
 namespace RelistenApiTests.V4;
 
@@ -990,19 +989,12 @@ public sealed partial class TestV4CatalogHttp
     [Test]
     public async Task Song_dependency_failure_is_not_cached_and_recovers_with_the_same_public_reads()
     {
-        var previous = DbService.ConnStr;
-        try
+        await WithCatalogReadsUnavailable(async () =>
         {
-            DbService.ConnStr =
-                "Host=127.0.0.1;Port=1;Database=unavailable;Username=relisten;Timeout=1";
             using var failed = await http.GetAsync(DiscoverySongPath + "/tracks");
             failed.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
             failed.Headers.CacheControl!.NoStore.Should().BeTrue();
-        }
-        finally
-        {
-            DbService.ConnStr = previous;
-        }
+        });
         (await GetJson(DiscoverySongPath + "/tracks"))["tracks"]!.AsArray().Should().HaveCount(3);
     }
 }
