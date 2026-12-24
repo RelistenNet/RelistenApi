@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json.Linq;
+using Relisten.Import;
 using Relisten.Normalization;
 using Relisten.Normalization.Songs;
 using Relisten.Normalization.Venues;
@@ -550,22 +551,23 @@ public partial class TestIngestionPersistence
         (await FirstTrack()).Should().Be((originalId, (string?)null));
     }
 
-    private Task SeedRecordingSongs()
+    private Task SeedRecordingSongs(params string[] names)
     {
         return db.WithWriteConnection(c =>
             c.ExecuteAsync(
                 """
                 INSERT INTO norm.runs(uuid,author_type,author_ref) VALUES (@run,'importer','fixture');
                 INSERT INTO norm.songs(id,artist_uuid,name,slug,kind,author_type,author_ref,run_uuid)
-                VALUES (@mike,@artistUuid,'Mike''s Song','mikes-song','song','importer','fixture',@run),
-                       (@crosseyed,@artistUuid,'Crosseyed and Painless','crosseyed','song','importer','fixture',@run)
+                SELECT song.id,@artistUuid,song.name,song.slug,'song','importer','fixture',@run
+                FROM unnest(@ids::text[], @names::text[], @slugs::text[]) AS song(id,name,slug)
                 """,
                 new
                 {
                     artistUuid,
                     run = Guid.NewGuid(),
-                    mike = SongId.New().Value,
-                    crosseyed = SongId.New().Value,
+                    names,
+                    slugs = names.Select(SlugUtils.Slugify).ToArray(),
+                    ids = names.Select(_ => SongId.New().Value).ToArray(),
                 }
             )
         );
@@ -575,7 +577,7 @@ public partial class TestIngestionPersistence
     public async Task RecordingNotesCleanNumberedTagsEvenWhenTheSheetAgrees()
     {
         using var settings = EnableNotes("Combined");
-        await SeedRecordingSongs();
+        await SeedRecordingSongs("Mike's Song", "Crosseyed and Painless");
         var data = SheetMetadata();
         var files = (JArray)data["files"]!;
         files.Last!.Remove();
@@ -644,7 +646,7 @@ public partial class TestIngestionPersistence
     public async Task RecordingNotesCorrectCachedFilenamesAndKeepThemThroughAnOutage()
     {
         using var settings = EnableNotes("Combined");
-        await SeedRecordingSongs();
+        await SeedRecordingSongs("Mike's Song", "Crosseyed and Painless");
         var data = SheetMetadata();
         var files = (JArray)data["files"]!;
         files.Last!.Remove();

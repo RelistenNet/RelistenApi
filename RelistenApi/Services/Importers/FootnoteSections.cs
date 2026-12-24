@@ -51,6 +51,55 @@ internal sealed partial class FootnoteSections
         }
     }
 
+    // A taper can use ** twice and put both definitions at the end. Match
+    // by order only when the entire legend repeats the song markers exactly
+    // and another symbol separates the two uses.
+    public void IndexOrderedLegend(
+        Dictionary<string, List<int>> citations,
+        IReadOnlyDictionary<int, int> positions
+    )
+    {
+        if (
+            positions.Count == 0
+            || definitions.Count < 2
+            || !definitions.Values.Any(group => group.Count == 2)
+        )
+        {
+            return;
+        }
+
+        var songs = citations
+            .SelectMany(pair => pair.Value.Select(line => (Marker: pair.Key, Line: line)))
+            .Where(song => positions.ContainsKey(song.Line))
+            .OrderBy(song => song.Line)
+            .ToArray();
+        var legend = definitions
+            .SelectMany(pair => pair.Value.Select(note => (Marker: pair.Key, note.Line, note.Text)))
+            .OrderBy(note => note.Line)
+            .ToArray();
+        if (
+            songs.Length != legend.Length
+            || !songs.Select(s => s.Marker).SequenceEqual(legend.Select(n => n.Marker))
+            || songs[^1].Line >= legend[0].Line
+            || songs.DistinctBy(s => s.Line).Count() != songs.Length
+        )
+        {
+            return;
+        }
+
+        for (int i = 0; i < songs.Length; i++)
+        {
+            var marker = songs[i].Marker;
+            var adjacent =
+                i > 0 && songs[i - 1].Marker == marker
+                || i + 1 < songs.Length && songs[i + 1].Marker == marker;
+            if (!adjacent && definitions[marker].Count == 2)
+            {
+                resolved.TryAdd(songs[i], legend[i].Text);
+            }
+        }
+    }
+
     private void AddTrailing(string body, string marker, int line)
     {
         if (body.StartsWith("- ", StringComparison.Ordinal))

@@ -9,6 +9,109 @@ namespace RelistenApiTests.Ingestion;
 
 public partial class TestIngestionPersistence
 {
+    // Keep the complete notes and track order, including competing definitions.
+    // The HTTP fixture serves the text separately so checksums, decoding, placement
+    // and a cached reimport all run through the same path as an archive.org refresh.
+    [TestCase("um2003-04-18.shnf", 6, "**", "w/Welcome to the Jungle tease")]
+    [TestCase("um2003-04-18.shnf", 19, "**", "first time played, James Brown")]
+    [TestCase("moe1999-10-31.flac16", 6, "^", "With DJ Logic on turntables.")]
+    [TestCase("bnr2011-06-11.housematrix", 12, "$", "with Jesse Barnes on guitar (no Bert)")]
+    [TestCase(
+        "furthur2013-10-05.145804.sbd.flac1644",
+        15,
+        "^",
+        "With Neal Casal",
+        null,
+        "Jonathan Wilson"
+    )]
+    [TestCase("sts9-2002-03-01.shnf", 10, "*", "w/extended drum jam at end")]
+    [TestCase(
+        "ymsb2004-08-06.flacf",
+        13,
+        "***",
+        "w/All members of Bela Fleck And The Flecktones, Yonder Mountain String Band and Keller Williams"
+    )]
+    [TestCase(
+        "gd1973-09-12.163549.aud.lamarre.vernon.sirmick.flac16",
+        15,
+        "*",
+        "Martin Fierro - Saxophone · Joe Ellis - Trumpet"
+    )]
+    [TestCase(
+        "dso2026-05-23.flac24",
+        9,
+        "*",
+        "dark star orchestra2026-05-23nak.300's.Thornville,Oh.txt — w/ Jennifer Hartswick-trombone\narchive.org description — w/ Jennifer Hartswick-trumpet"
+    )]
+    [TestCase("Moe2003-02-18shn", 6, "*", "First time played. (Jimi Hendrix)")]
+    [TestCase("gd1990-07-10.150396.mtx.tobin.flac16", 1, "*", "Bruce Hornsby - Accordion")]
+    [TestCase(
+        "gd1978-09-16.165798.remastered.107305.Cairo-Egypt.sony.ecm280.acetboy.flac16",
+        11,
+        "*",
+        "Hamza El Din - Vocals, Percussion"
+    )]
+    [TestCase(
+        "gd1986-12-30.138870.nak300.damico.flac1644",
+        18,
+        "**",
+        "W members of the Nevelle Brothers.",
+        "Iko Iko"
+    )]
+    public async Task ImportCompleteFootnoteDocuments(
+        string item,
+        int position,
+        string marker,
+        string text,
+        string? song = null,
+        string? otherGuest = null
+    )
+    {
+        using var settings = EnableNotes();
+        if (song != null)
+        {
+            await SeedRecordingSongs(song);
+        }
+
+        var path = Path.Combine(
+            TestContext.CurrentContext.TestDirectory,
+            "Fixtures",
+            "footnotes",
+            item + ".json"
+        );
+        var root = JObject.Parse(await File.ReadAllTextAsync(path));
+        var attachments = (JObject)root["attachments"]!;
+        root.Remove("attachments");
+        upstream.Respond = uri =>
+            uri.Segments[1] switch
+            {
+                "download/" => (string)attachments[Uri.UnescapeDataString(uri.Segments.Last())]!,
+                "metadata/" => root.ToString(),
+                _ => Listing.Replace(RecordingId, item),
+            };
+
+        async Task<TrackFootnote[]> Refresh()
+        {
+            (await Import(item: item)).FailedItems.Should().Be(0);
+            return await db.WithWriteConnection(async c =>
+                (
+                    await c.QuerySingleAsync<SourceTrack>(
+                        "SELECT * FROM source_tracks WHERE artist_id=@artistId AND NOT is_orphaned AND track_position=@position",
+                        new { artistId, position }
+                    )
+                ).TrackFootnotes
+            );
+        }
+
+        var first = await Refresh();
+        first.Should().ContainSingle(n => n.Marker == marker && n.Text == text);
+        if (otherGuest != null)
+        {
+            first.Should().ContainSingle(n => n.Text != null && n.Text.Contains(otherGuest));
+        }
+        (await Refresh()).Should().Equal(first);
+    }
+
     [Test]
     public async Task DoNotRedownloadSheetsExcludedFromThePublicCache()
     {
@@ -96,8 +199,10 @@ public partial class TestIngestionPersistence
         );
         truncated = true;
         (await Refresh()).Should().BeNull();
+        (await ReadFootnotes()).Single().Text.Should().Be("With a guest");
         truncated = false;
         (await Refresh()).Should().BeNull("the missing text has its own retry time");
+        (await ReadFootnotes()).Single().Text.Should().Be("With a guest");
         await QueueRecordings();
         (await Refresh()).Should().Be(sheet);
         (await ReadFootnotes()).Single().Text.Should().Be("With a guest");

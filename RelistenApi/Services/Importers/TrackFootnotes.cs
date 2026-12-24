@@ -19,6 +19,7 @@ internal sealed partial class TrackFootnotes
     private readonly Dictionary<int, List<string>> linked = new();
     private readonly Dictionary<string, List<string>> printed = new();
     private readonly HashSet<(string Song, string Marker)> cited = [];
+    private readonly HashSet<(string Song, string Marker)> listEndings = [];
     private readonly HashSet<(string Song, string Marker)> visible = [];
 
     public TrackFootnotes(
@@ -95,6 +96,13 @@ internal sealed partial class TrackFootnotes
                 if (position == null)
                 {
                     visible.Add(citation);
+                    // A comma can belong to a title. Use the last name in a list only
+                    // to confirm a symbol already printed on the playable track.
+                    var comma = part.Name.LastIndexOf(',');
+                    if (comma > 0)
+                    {
+                        listEndings.Add((Key(part.Name[(comma + 1)..]), reference.Marker));
+                    }
                 }
             }
         }
@@ -153,8 +161,14 @@ internal sealed partial class TrackFootnotes
                 {
                     var parts = titles[i];
                     var key = Name(parts);
-                    var sheet = MatchingLine(track.Position, key, counts[key] == 1);
-                    return Attach(track.Title, parts, sheet, track.Position, occurrences, marked);
+                    return Attach(
+                        track.Title,
+                        parts,
+                        track.Position,
+                        counts[key] == 1 ? key : null,
+                        occurrences,
+                        marked
+                    );
                 }
             )
             .ToArray();
@@ -163,16 +177,25 @@ internal sealed partial class TrackFootnotes
     private TrackFootnote[] Attach(
         string title,
         IReadOnlyList<Part> parts,
-        IReadOnlyList<Part>? sheet,
         int position,
+        string? uniqueTitle,
         Dictionary<string, int> occurrences,
         Dictionary<(string, string), int> marked
     )
     {
+        // A position identifies a repeated song, but a stale position must never
+        // hide a unique title in the description. Match both lines independently.
+        var byTitle =
+            uniqueTitle == null
+                ? null
+                : MatchingLine(printed.GetValueOrDefault(uniqueTitle), uniqueTitle);
+        var byFile = MatchingLine(linked.GetValueOrDefault(position), uniqueTitle ?? Name(parts));
+
         List<TrackFootnote> result = [];
         for (int i = 0; i < parts.Count; i++)
         {
             var part = parts[i];
+            var first = result.Count;
             var song = Key(part.Name);
 
             foreach (var reference in part.References)
@@ -191,21 +214,42 @@ internal sealed partial class TrackFootnotes
                     result.Add(new(marker, explanation, reference.Start, marker.Length));
                 }
             }
-            if (sheet == null)
+
+            var beforeDescription = result.Count;
+            AddMissing(byTitle?[i]);
+            var descriptionContributed = result.Count > beforeDescription;
+            AddMissing(byFile?[i], descriptionContributed ? byTitle?[i] : null);
+
+            void AddMissing(Part? line, Part? primary = null)
             {
-                continue;
-            }
-            foreach (var extra in sheet[i].References)
-            {
-                // Keep every explanation we can place. A notes-only symbol
-                // without an explanation would just add noise to the title.
-                var marker = extra.Marker;
-                if (
-                    !part.References.Any(r => SameSymbol(r.Marker, marker))
-                    && Explain(song, marker, position, occurrences) is { } text
-                )
+                if (line == null)
                 {
-                    result.Add(new(marker, text, part.End, 0));
+                    return;
+                }
+
+                // Compare against earlier documents only. One line can legitimately
+                // assign different credits to * and ** on the same song.
+                var previousEnd = result.Count;
+                foreach (var reference in line.References)
+                {
+                    var marker = reference.Marker;
+                    if (part.References.Any(r => SameSymbol(r.Marker, marker)))
+                    {
+                        continue;
+                    }
+                    if (
+                        primary != null
+                        && !CanSupplement(song, marker, position, occurrences, primary, line)
+                    )
+                    {
+                        continue;
+                    }
+
+                    var text = Explain(song, marker, position, occurrences);
+                    if (text != null && !AlreadyAttached(result, first, previousEnd, marker, text))
+                    {
+                        result.Add(new(marker, text, part.End, 0));
+                    }
                 }
             }
         }
@@ -219,16 +263,57 @@ internal sealed partial class TrackFootnotes
     private static bool SameSymbol(string left, string right) =>
         left == right || (left[0] != '[' && left[0] == right[0]);
 
-    private IReadOnlyList<Part>? MatchingLine(int position, string key, bool unique)
+    // Another list can supply a missing symbol, but it cannot reuse the
+    // description's credit for a different song without its own citation.
+    private bool CanSupplement(
+        string song,
+        string marker,
+        int position,
+        Dictionary<string, int> occurrences,
+        Part primary,
+        Part linkedPart
+    )
     {
-        if (key.Length < 3)
+        if (sheets.Any(s => s.Citation(song, marker, position, occurrences[song] == 1) != null))
         {
-            return null;
+            return true;
         }
         if (
-            !linked.TryGetValue(position, out var lines)
-            && (!unique || !printed.TryGetValue(key, out lines))
+            visible.Any(c =>
+                c.Marker == marker && occurrences.ContainsKey(c.Song) && c.Song != song
+            )
         )
+        {
+            return false;
+        }
+        return primary.References.Any(r => linkedPart.References.Any(l => r.Marker == l.Marker));
+    }
+
+    private static bool AlreadyAttached(
+        List<TrackFootnote> notes,
+        int first,
+        int previousEnd,
+        string marker,
+        string text
+    )
+    {
+        for (var i = first; i < previousEnd; i++)
+        {
+            var note = notes[i];
+            if (
+                SameSymbol(note.Marker, marker)
+                || note.Text is { } existing && FootnoteReadings.SameCredit(existing, text)
+            )
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static IReadOnlyList<Part>? MatchingLine(List<string>? lines, string key)
+    {
+        if (key.Length < 3 || lines == null)
         {
             return null;
         }
@@ -278,6 +363,7 @@ internal sealed partial class TrackFootnotes
             if (
                 direct != null
                 && visible.Any(c => c.Marker == marker && occurrences.ContainsKey(c.Song))
+                && !sheet.Confirms(line, marker, direct.Value.Text)
             )
             {
                 direct = null;
@@ -311,7 +397,12 @@ internal sealed partial class TrackFootnotes
         {
             return direct.Value.Text;
         }
-        return (readings.Empty ? supplemental : readings)?.Choose(multipleMarkers);
+        var chosen = (readings.Empty ? supplemental : readings)?.Choose(multipleMarkers);
+        if (uniqueMarker && direct is { } detail && listEndings.Contains((song, marker)))
+        {
+            return FootnoteReadings.WithDetail(chosen, detail.Text);
+        }
+        return chosen;
 
         bool NamesAnotherSong(string text) =>
             FootnoteLegend.RepairTitle(text) is { } named

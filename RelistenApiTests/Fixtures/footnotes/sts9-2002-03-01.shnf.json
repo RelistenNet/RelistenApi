@@ -1,0 +1,50 @@
+{
+  "metadata": {
+    "identifier": "sts9-2002-03-01.shnf",
+    "collection": [
+      "SoundTribeSector9",
+      "etree"
+    ],
+    "creator": "Sound Tribe Sector 9",
+    "title": "Sound Tribe Sector 9 Live at House of Blues on 2002-03-01",
+    "date": "2002-03-01",
+    "taper": "Unkown",
+    "transferer": "Gordon K.",
+    "source": "Schoeps MK4/CMC6 > Apogee AD-1000 > Tascam DA-P1",
+    "lineage": "Unknown Transfer; CDR > EAC > .shn",
+    "notes": "Source: SchoepsCMC64>AD1000>DAP1\nExtracted using Track Thief on a Macintosh G4 Cube and Shortened by nodrog@continet.com",
+    "description": "Disc One - Set 1\n1. Kamuy->\n2. Circus\n3. Movement\n4. Itzamana\n5. Freq. Funk\n\nDisc Two - Set 2\n1. Satori-> WMIOD*->\n2. Surreality->\n\nDisc Three\n1. Eb->\n2. New DT**->\n3. STS9**\nencore\n4. T.W.E.L.V.E.\n\n*w/extended drum jam at end\n**w/Scott Miller on Didgeridoo",
+    "coverage": "Los Angeles, CA.",
+    "venue": "House of Blues"
+  },
+  "files": [
+    {"name": "sts9-2002-03-01.txt", "source": "original", "format": "Text", "md5": "fa55cd4b5d61ad4316f2f9c9bbdb35fa", "size": "457"},
+    {"name": "sts9_2002-03-01.txt", "source": "original", "format": "Text", "md5": "588a8e6f2714dba4be1cf7a3c12f7d72", "size": "481"},
+    {"name": "sts9_2002-03-01d1t01.mp3", "source": "derivative", "original": "sts9_2002-03-01d1t01.shn", "format": "VBR MP3", "title": "STS", "length": "10:58", "md5": "99198b779b5729421e6b855a7ba30e23", "size": "16300032"},
+    {"name": "sts9_2002-03-01d1t01.shn", "source": "original", "format": "Shorten", "title": "STS", "length": "658.6", "md5": "b7ce4dbdf92ccbdc60d5ec1a3ffa5b1b", "size": "69843049"},
+    {"name": "sts9_2002-03-01d1t02.mp3", "source": "derivative", "original": "sts9_2002-03-01d1t02.shn", "format": "VBR MP3", "title": "circus", "length": "15:20", "md5": "73fdb0edebd78ed27d03fbdfc2430acd", "size": "22386688"},
+    {"name": "sts9_2002-03-01d1t02.shn", "source": "original", "format": "Shorten", "title": "circus", "length": "920.3", "md5": "9d093cbea6ca02065d2b3536797f1a31", "size": "91698293"},
+    {"name": "sts9_2002-03-01d1t03.mp3", "source": "derivative", "original": "sts9_2002-03-01d1t03.shn", "format": "VBR MP3", "title": "improv>freq. funk", "length": "22:49", "md5": "d9b7c976d22b46a64afc21f378618f6a", "size": "33148928"},
+    {"name": "sts9_2002-03-01d1t03.shn", "source": "original", "format": "Shorten", "title": "improv>freq. funk", "length": "1369.3", "md5": "72111f77093a22cedc01125722d092a5", "size": "145274809"},
+    {"name": "sts9_2002-03-01d1t04.mp3", "source": "derivative", "original": "sts9_2002-03-01d1t04.shn", "format": "VBR MP3", "title": "eb>", "length": "15:04", "md5": "c21c0c82bb62767e210a66c6fc98b4dd", "size": "22051840"},
+    {"name": "sts9_2002-03-01d1t04.shn", "source": "original", "format": "Shorten", "title": "eb>", "length": "904.4", "md5": "77753ac14ca65ac9351ccde0d5eee3e3", "size": "96309253"},
+    {"name": "sts9_2002-03-01d1t05.mp3", "source": "derivative", "original": "sts9_2002-03-01d1t05.shn", "format": "VBR MP3", "title": "kamuy>", "length": "13:29", "md5": "5c399ed9533bb1fad95f7456bb8710fc", "size": "20404224"},
+    {"name": "sts9_2002-03-01d1t05.shn", "source": "original", "format": "Shorten", "title": "kamuy>", "length": "809.4", "md5": "9ea8c36be4c24806f553e9d5891bd3c0", "size": "88812657"},
+    {"name": "sts9_2002-03-01d2t01.mp3", "source": "derivative", "original": "sts9_2002-03-01d2t01.shn", "format": "VBR MP3", "title": "itzamana", "length": "21:15", "md5": "c5a612a137412923f9f0012153092530", "size": "31594496"},
+    {"name": "sts9_2002-03-01d2t01.shn", "source": "original", "format": "Shorten", "title": "itzamana", "length": "1275.1", "md5": "3ea82664f093cc37ee078016c25e78de", "size": "134252013"},
+    {"name": "sts9_2002-03-01d2t02.mp3", "source": "derivative", "original": "sts9_2002-03-01d2t02.shn", "format": "VBR MP3", "title": "surreality", "length": "26:08", "md5": "1d85183d38526c39b4b1847672bb9c81", "size": "38080512"},
+    {"name": "sts9_2002-03-01d2t02.shn", "source": "original", "format": "Shorten", "title": "surreality", "length": "1568.7", "md5": "f5e0e6de3eb99d459be02c0d11842675", "size": "151841681"},
+    {"name": "sts9_2002-03-01d3t01.mp3", "source": "derivative", "original": "sts9_2002-03-01d3t01.shn", "format": "VBR MP3", "title": "T.W.E.L.V.E", "length": "13:20", "md5": "305d243908a8c718dae2edcbce2dd141", "size": "19698688"},
+    {"name": "sts9_2002-03-01d3t01.shn", "source": "original", "format": "Shorten", "title": "T.W.E.L.V.E", "length": "799.7", "md5": "510834eb6afeac05c9b5072ac221a92d", "size": "87323633"},
+    {"name": "sts9_2002-03-01d3t02.mp3", "source": "derivative", "original": "sts9_2002-03-01d3t02.shn", "format": "VBR MP3", "title": "movement", "length": "08:09", "md5": "2ea61c77cb0eacc598bf7ad407086057", "size": "11604992"},
+    {"name": "sts9_2002-03-01d3t02.shn", "source": "original", "format": "Shorten", "title": "movement", "length": "489.5", "md5": "1914af5bc4d7dc57b2d053373bd08930", "size": "45032021"},
+    {"name": "sts9_2002-03-01d3t03.mp3", "source": "derivative", "original": "sts9_2002-03-01d3t03.shn", "format": "VBR MP3", "title": "satori>WMIOD>", "length": "11:41", "md5": "81532cd864b4aabc5f5edcec81f0c69c", "size": "17338368"},
+    {"name": "sts9_2002-03-01d3t03.shn", "source": "original", "format": "Shorten", "title": "satori>WMIOD>", "length": "701.6", "md5": "8163779c8f39742dde4b1e879a8ec4ae", "size": "70802433"},
+    {"name": "sts9_2002-03-01d3t04.mp3", "source": "derivative", "original": "sts9_2002-03-01d3t04.shn", "format": "VBR MP3", "title": "new DT", "length": "13:36", "md5": "54a53b854b96089e465538160f528cfe", "size": "19865088"},
+    {"name": "sts9_2002-03-01d3t04.shn", "source": "original", "format": "Shorten", "title": "new DT", "length": "816.4", "md5": "f610088bf8be0eb57f53918d827a4f80", "size": "88211053"}
+  ],
+  "attachments": {
+    "sts9-2002-03-01.txt": "Sound Tribe Sector 9 - 03/01/02\r\nHouse of Blues - Los Angeles, CA.\r\n\r\nSource:   Schoeps CMC6/MK4>AD1000>DAP-1 in front of the board approx centered.\r\n\r\nEAC>SHN and seeded by Brian Horn \r\n\r\nSeeded 3/20/02\r\n\r\nDisc 1\r\nSet I\r\nKamuy>Circus\r\nMovement\r\nItzamana\r\nImprov>Frequency Funk\r\n\r\nDisc 2\r\nSet II\r\nSatori>We'll Meet in Our Dreams>Surreality>\r\n\r\nDisc 3\r\nEB>New Down Tempo*\r\n\r\nSTS9*\r\nEncore: T.W.E.L.V.E.\r\n* w/ Scott Miller on didg.\r\n* w/ Scott Miller on didg.",
+    "sts9_2002-03-01.txt": "Sound Tribe Sector Nine\r\nMarch 1, 2002\r\nHouse of Blues: West Hollywood, California\r\n\r\nSource: SchoepsCMC64>AD1000>DAP1\r\nExtracted using Track Thief on a Macintosh G4 Cube and Shortened by nodrog@continet.com\r\n\r\nDisc One\r\n1. kamuy>\r\n2. circus\r\n3. movement\r\n4. itzamana\r\n5. improv>freq. funk\r\n\r\nDisc Two\r\n1. satori>WMIOD>\r\n2. surreality\r\n\r\nDisc Three\r\n1. eb>\r\n2. new DT*\r\n3. STS9*\r\n4. T.W.E.L.V.E.\r\n\r\n*w/Scott Miller on Didgeridoo\r\nNote: I'm not sure I have tracks correctly labeled."
+  }
+}

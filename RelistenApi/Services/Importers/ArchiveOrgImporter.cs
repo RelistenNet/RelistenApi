@@ -509,9 +509,15 @@ namespace Relisten.Import
             ).Count();
 
             stats.Created += await SavePlaybackAsync(artist, dbSource, meta, playback, saved.Edits);
-            // A rolled-back metadata write has no reliable sheet inputs.
-            // Keep the last good notes. Title changes invalidate their own ranges.
-            if (!saved.Edits.PreserveExisting)
+
+            // A cached placement without its verified sheet can borrow the wrong
+            // definition from the description. Preserve the last reading during
+            // download retries. Title changes invalidate their own ranges.
+            var missingOriginals =
+                previous != null
+                && provider.Attachments is { Length: > 0 }
+                && saved.Edits.Sheets == null;
+            if (!saved.Edits.PreserveExisting && !missingOriginals)
             {
                 await TrackFootnoteStore.RefreshAsync(
                     db,

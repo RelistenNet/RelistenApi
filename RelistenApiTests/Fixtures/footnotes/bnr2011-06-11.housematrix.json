@@ -1,0 +1,41 @@
+{
+  "metadata": {
+    "identifier": "bnr2011-06-11.housematrix",
+    "collection": [
+      "Bonerama",
+      "etree"
+    ],
+    "creator": "Bonerama",
+    "title": "Bonerama Live at Sullivan Hall on 2011-06-11",
+    "date": "2011-06-11",
+    "taper": "Victor Coronette",
+    "source": "Sullivan Hall 8 channel in-house matrix",
+    "lineage": "Sullivan Hall matrix > iMac > WAV > mp3",
+    "notes": "- Stooges Brass Band opened (Stooges > Bonerama)\n- billed at \"Boneroux\" (along with 6/10 show)\n- The Radiators were playing \"The Last Watusi\" at Tipitina's in New Orleans simultaneously, so many Radiators tunes were played in tribute including some teases not listed here, ya heard me?\n^ Radiators song\n* first time played\n# with Stooges Brass Band and Ned Goold on sax\n+ with Zach Deputy on add'l guitar and Ned Goold on sax\n% with Scott Bourgeois on sax\n@ with Hook Herrera on harmonica\n~ with Walter Hart\n$ with Jesse Barnes on guitar (no Bert)\n\nFor more information, please visit http://BoneramaMusic.com\n\nThanks: Victor Coronette, Howie Schnee, Sullivan Hall & staff, CEG Presents & staff, NOLAfunk.com, Scott Bernstein, Highsteppin' Productions, Stooges Brass Band, Zach Deputy, Ned Goold, Hook Herrera, Jesse Barnes, Scott Bourgeois, Walter Hart, Dino Perruci.",
+    "description": "1.  Cocktail Music^* > Turtle Walk > A Certain Girl\n2.  Big Fine Woman#\n3.  What You See#\n4.  Hero\n5.  Let The Four Winds Blow+\n6.  When The Levee Breaks+%@\n7.  I Don't Wanna Play Guitar+\n8.  Cabbage Alley+@\n9.  Soul On Fire^+\n10. The Other One+ > Dark Star+ > Drums > Dark Star+ > Other One+\n11. Redemption Song+\n12. Shake Your Rugalator+~ > Confidential+^~ > Rugalator+~ > Mardi Gras In New Orleans+~ > Rugalator+~\n13. I'm In Love Again$\n14. Folly+\n15. By Athenish\n16. When The Saints Go Marching In",
+    "coverage": "New York, NY",
+    "venue": "Sullivan Hall"
+  },
+  "files": [
+    {"name": "bnr2011-06-11_housematrix.txt", "source": "original", "format": "Text", "title": "Info file", "md5": "e92619ad85d590c7fdb67df6f3d89884", "size": "1475"},
+    {"name": "bnr2011-06-11t01_CocktailMusic_TurtleWalk_ACertainGirl.mp3", "source": "original", "format": "VBR MP3", "title": "Cocktail Music > Turtle Walk > A Certain Girl", "track": "1/16", "length": "820.11", "md5": "af0ab5e482d4c2b6cbef1c2af2682234", "size": "19682763"},
+    {"name": "bnr2011-06-11t02_BigFineWoman.mp3", "source": "original", "format": "VBR MP3", "title": "Big Fine Woman", "track": "2/16", "length": "543.26", "md5": "c6c9c43b2dea3234e04f5e4b7872aeaf", "size": "13038466"},
+    {"name": "bnr2011-06-11t03_WhatYouSee.mp3", "source": "original", "format": "VBR MP3", "title": "What You See", "track": "3/16", "length": "495.38", "md5": "0b055ece8ded84124b244526b2052bed", "size": "11889287"},
+    {"name": "bnr2011-06-11t04_Hero.mp3", "source": "original", "format": "VBR MP3", "title": "Hero", "track": "4/16", "length": "496.43", "md5": "c4bef566351e6b7e460037af4014874d", "size": "11914364"},
+    {"name": "bnr2011-06-11t05_LetTheFourWindsBlow.mp3", "source": "original", "format": "VBR MP3", "title": "Let The Four Winds Blow", "track": "5/16", "length": "341.94", "md5": "43ecc03eb53c455d8e1ddeccd4a67684", "size": "8206648"},
+    {"name": "bnr2011-06-11t06_WhenTheLeveeBreaks.mp3", "source": "original", "format": "VBR MP3", "title": "When The Levee Breaks", "track": "6/16", "length": "787.77", "md5": "f57f350e2cc0f833b70a7e321d70e1fd", "size": "18906613"},
+    {"name": "bnr2011-06-11t07_IDontWannaPlayGuitar.mp3", "source": "original", "format": "VBR MP3", "title": "I Don't Wanna Play Guitar", "track": "7/16", "length": "341.68", "md5": "46ead5fb72e2141ba9e5878aaaf81d4d", "size": "8200379"},
+    {"name": "bnr2011-06-11t08_CabbageAlley.mp3", "source": "original", "format": "VBR MP3", "title": "Cabbage Alley", "track": "8/16", "length": "463.9", "md5": "7c864f5c827141ecb03d4ddf8b088ba4", "size": "11133825"},
+    {"name": "bnr2011-06-11t09_SoulOnFire.mp3", "source": "original", "format": "VBR MP3", "title": "Soul On Fire", "track": "9/16", "length": "622.55", "md5": "b4b03728e01163a92ce83d2cbfa261af", "size": "14941225"},
+    {"name": "bnr2011-06-11t10_TheOtherOne_DarkStar_Drums_DarkStar_TheOtherOne.mp3", "source": "original", "format": "VBR MP3", "title": "The Other One > Dark Star > Drums > Dark Star > The Other One", "track": "10/16", "length": "1332.87", "md5": "610ac3d51b2412e69648a00d91620ad2", "size": "31988945"},
+    {"name": "bnr2011-06-11t11_RedemptionSong.mp3", "source": "original", "format": "VBR MP3", "title": "Redemption Song", "track": "11/16", "length": "403.98", "md5": "41ef797bbdefd84663a574654a2911be", "size": "9695629"},
+    {"name": "bnr2011-06-11t12_ShakeYourRugalator_Confidential_Rugalator_MardiGrasInNewOrleans_Rugalator.mp3", "source": "original", "format": "VBR MP3", "title": "Shake Your Rugalator > Confidential > Rugalator > Mardi Gras In New Orleans > Rugalator", "track": "12/16", "length": "719.17", "md5": "d6fc0ecc05bcbbc80c2278337abb635f", "size": "17260272"},
+    {"name": "bnr2011-06-11t13_ImInLoveAgain.mp3", "source": "original", "format": "VBR MP3", "title": "I'm In Love Again", "track": "13/16", "length": "377.18", "md5": "ab13fcb920ef07f1d425ccbbc7483339", "size": "9052390"},
+    {"name": "bnr2011-06-11t14_Folly.mp3", "source": "original", "format": "VBR MP3", "title": "Folly", "track": "14/16", "length": "621.42", "md5": "d7a2e7e87b94b4c6614c7914929e7818", "size": "14914267"},
+    {"name": "bnr2011-06-11t15_ByAthenish.mp3", "source": "original", "format": "VBR MP3", "title": "By Athenish", "track": "15/16", "length": "381.36", "md5": "93f61a95d028d6374a42168501d8c09f", "size": "9152700"},
+    {"name": "bnr2011-06-11t16_WhenTheSaintsGoMarchingIn.mp3", "source": "original", "format": "VBR MP3", "title": "When The Saints Go Marching In", "track": "16/16", "length": "489.32", "md5": "ecb7e7dae67134bdf93fea4722403d56", "size": "11743838"}
+  ],
+  "attachments": {
+    "bnr2011-06-11_housematrix.txt": "Bonerama\nSullivan Hall\nNew York, NY\n6/11/2011\n\nRecorded by: Victor Coronette\nUploaded by: fUNKYbret\n\nSource: Sullivan Hall 8 channel in-house matrix\n\nOne Set:\n1.  Cocktail Music^* > Turtle Walk > A Certain Girl\n2.  Big Fine Woman#\n3.  What You See#\n4.  Hero\n5.  Let The Four Winds Blow+\n6.  When The Levee Breaks+%\n7.  I Don't Wanna Play Guitar+\n8.  Cabbage Alley+\n9.  Soul On Fire^+\n10. The Other One > Dark Star > Drums > Dark Star > Other One+\n11. Redemption Song+\n12. Shake Your Rugalator > Confidential^ > Rugalator > Mardi Gras In New Orleans > Rugalator$\n13. I'm In Love Again\n14. Folly\n15. By Athenish\n16. When The Saints Go Marching In\n\nNotes:\n- Stooges Brass Band opened (Stooges > Bonerama)\n- billed at \"Boneroux\" (along with 6/10 show)\n- The Radiators were playing \"The Last Watusi\" at Tipitina's in New Orleans simultaneously, so many Radiators tunes were played in tribute including some teases not listed here, ya heard me?\n^ Radiators song\n* first time played\n# with Stooges Brass Band and Ned Goold on sax\n+ with Zach Deputy on add'l guitar and Ned Goold on sax\n% with Scott Bourgeois on sax\n@ with Hook Herera on harmonica\n$ with Jesse Barnes on guitar (no Bert)\n\nFor more information, please visit http://BoneramaMusic.com\n\nThanks: Victor Coronette, Howie Schnee, Sullivan Hall & staff, CEG Presents & staff, NOLAfunk.com, Scott Bernstein, Highsteppin' Productions, Stooges Brass Band, Zach Deputy, Hook Herera, Jesse Barnes, Scott Bourgeois, Dino Perruci."
+  }
+}
