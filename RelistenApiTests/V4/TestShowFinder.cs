@@ -261,6 +261,79 @@ public sealed partial class TestV4CatalogHttp
         """;
 
     [Test]
+    public async Task ShowFinderIgnoresFillerForRequiredAndExcludedSongs()
+    {
+        await using var db = await MigratedTestDatabase.OpenAsync();
+        await ChangeNormalization(db, TwoTapes);
+        try
+        {
+            await ChangeNormalization(
+                db,
+                """
+                UPDATE source_sets SET name=' FILLER ' WHERE id IN (910011,910012);
+                SELECT norm.refresh_song_recording_stats('00000000-0000-0000-0000-000000000014');
+                """
+            );
+            var required = await SearchShows(
+                new { songs = new[] { new { key = "s", song_id = "song_00000003" } } }
+            );
+            var excluded = await SearchShows(new { exclude_song_ids = new[] { "song_00000003" } });
+            required["items"]!.AsArray().Should().ContainSingle();
+            excluded["items"]!.AsArray().Should().ContainSingle().Subject!["show"]!["id"]!
+                .GetValue<string>()
+                .Should()
+                .Be(ShowId(10));
+        }
+        finally
+        {
+            await ChangeNormalization(db, RemoveTapes);
+        }
+    }
+
+    [Test]
+    public async Task ShowFinderKeepsPresenceButDoesNotTimeASplitAcrossNoise()
+    {
+        await using var db = await MigratedTestDatabase.OpenAsync();
+        await ChangeNormalization(db, TwoTapes);
+        try
+        {
+            await ChangeNormalization(
+                db,
+                """
+                UPDATE norm.track_songs SET song_id='song_00000003'
+                WHERE track_uuid IN (SELECT uuid FROM source_tracks WHERE id IN (920002,920005));
+                INSERT INTO norm.track_songs (track_uuid,part,text,resolved,basis,author_type,author_ref,run_uuid)
+                SELECT uuid,2,'Jam',true,'noise','importer','v4-review','00000000-0000-0000-0000-000000000099'
+                FROM source_tracks WHERE id IN (920001,920002,920004,920005);
+                SELECT norm.refresh_song_recording_stats('00000000-0000-0000-0000-000000000014');
+                """
+            );
+            var page = await SearchShows(
+                new
+                {
+                    songs = new[]
+                    {
+                        new
+                        {
+                            key = "s",
+                            song_id = "song_00000003",
+                            set = new { number = 2 },
+                        },
+                    },
+                }
+            );
+            var song = page["items"]![0]!["matched_songs"]![0]!;
+            song["occurrence_count"].Should().BeNull();
+            song["longest_seconds"].Should().BeNull();
+            song["total_seconds"].Should().BeNull();
+        }
+        finally
+        {
+            await ChangeNormalization(db, RemoveTapes);
+        }
+    }
+
+    [Test]
     public async Task ShowFinderReturnsAreMeasuredPerTapeAndPlaylistFlagsFollowLiveAudio()
     {
         await using var connection = await MigratedTestDatabase.OpenAsync();

@@ -77,7 +77,7 @@ LANGUAGE sql STABLE SET search_path=pg_catalog,norm AS $$
         WINDOW w AS (PARTITION BY t.source_set_id ORDER BY t.track_position,t.uuid)
     ), edges AS (
         SELECT m.*,e.ordinal,prev.song_id AS prior_song,nxt.song_id AS following_song,
-               e.previous_track,e.next_track,e.segue_from,e.segue_into,
+               e.segue_from,e.segue_into,
                -- A return needs a different identified song in between.
                -- Segues still require physical adjacency.
                lag(m.song_id) OVER file_parts=m.song_id AS continuation,
@@ -95,9 +95,7 @@ LANGUAGE sql STABLE SET search_path=pg_catalog,norm AS $$
         SELECT track_uuid,song_id,show_uuid,source_uuid,track_position,matching_part_ordinals,
                min(ordinal) AS ordinal,max(ordinal) AS last_part,
                max(prior_song) FILTER (WHERE continuation IS NOT TRUE AND segue_from) AS incoming,
-               max(following_song) FILTER (WHERE continues IS NOT TRUE AND segue_into) AS outgoing,
-               bool_or((prior_song=song_id AND previous_track<>track_uuid)
-                    OR (following_song=song_id AND next_track<>track_uuid)) IS TRUE AS ambiguous
+               max(following_song) FILTER (WHERE continues IS NOT TRUE AND segue_into) AS outgoing
         FROM runs
         GROUP BY track_uuid,song_id,show_uuid,source_uuid,track_position,matching_part_ordinals,appearance
     )
@@ -106,12 +104,18 @@ LANGUAGE sql STABLE SET search_path=pg_catalog,norm AS $$
            coalesce(ss.is_encore,false),f.seq=1 AND a.ordinal=f.first_part,
            f.seq=f.n AND a.last_part=f.last_part,a.incoming,a.outgoing,
            t.uuid,t.track_position,a.ordinal,t.title,t.duration::integer,
-           f.unresolved OR NOT f.song_parts <@ a.matching_part_ordinals,a.ambiguous,nullif(t.mp3_url,'') IS NOT NULL
+           f.unresolved OR NOT f.song_parts <@ a.matching_part_ordinals,
+           -- A trailing noise part can hide a split from physical segue neighbors.
+           -- Compare identified appearances across adjacent files in this set.
+           ((lag(a.song_id) OVER concert=a.song_id AND lag(f.seq) OVER concert=f.seq-1)
+             OR (lead(a.song_id) OVER concert=a.song_id AND lead(f.seq) OVER concert=f.seq+1)) IS TRUE,
+           nullif(t.mp3_url,'') IS NOT NULL
     FROM appearances a
     JOIN files f ON f.uuid=a.track_uuid
     JOIN public.source_tracks t ON t.uuid=a.track_uuid
     JOIN public.source_sets ss ON ss.id=t.source_set_id
-    WHERE coalesce(ss.name,'') !~* '(sound[ -]?check|pre[ -]?show)'
+    WHERE trim(coalesce(ss.name,'')) !~* '(sound[ -]?check|pre[ -]?show|^filler$)'
+    WINDOW concert AS (PARTITION BY f.source_set_id ORDER BY f.seq,a.ordinal)
 $$;
 
 -- Group by the joint facts. Combining two independent arrays of segue
