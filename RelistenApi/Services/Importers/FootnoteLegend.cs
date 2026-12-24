@@ -66,6 +66,21 @@ internal sealed partial class FootnoteLegend
         return note != null && IsTrackNote(note, song) ? new Reading(note, true) : null;
     }
 
+    // Unlinked returns and inline pairs need an actual performance credit.
+    // A repair or a reference to another date is ambiguous in those layouts.
+    public static bool DescribesPerformance(string text) =>
+        PerformanceCredit().IsMatch(text) && !OtherDate().IsMatch(text);
+
+    public static bool DescribesTrack(string text) =>
+        Performance().IsMatch(text) || Repair().IsMatch(text) || DescribesPerformance(text);
+
+    public static Reading? Scoped(string song, string? text)
+    {
+        return text != null && IsTrackNote(text, song) && !Boilerplate().IsMatch(text)
+            ? new Reading(text, true)
+            : null;
+    }
+
     private static Reading? Explicit(Dictionary<string, int> entries, string song, int? citation)
     {
         var text = entries.Count == 1 ? entries.Keys.Single() : NamedRepair(entries.Keys, song);
@@ -132,7 +147,8 @@ internal sealed partial class FootnoteLegend
     public void Read(
         string[] source,
         IReadOnlyDictionary<string, (int First, int Last)> citations,
-        bool expanded
+        bool expanded,
+        Action<string, int, string>? recordDefinition = null
     )
     {
         roster.Read(source, citations);
@@ -194,7 +210,7 @@ internal sealed partial class FootnoteLegend
             }
 
             var range = expanded ? citations.GetValueOrDefault(marker) : default;
-            Store(marker, definition, lines[i].Number, range, repaired);
+            Store(marker, definition, lines[i].Number, range, repaired, recordDefinition);
         }
     }
 
@@ -203,7 +219,8 @@ internal sealed partial class FootnoteLegend
         string text,
         int line,
         (int First, int Last) range,
-        bool repaired
+        bool repaired,
+        Action<string, int, string>? recordDefinition
     )
     {
         // A song number like "1]" is a possible definition only below all
@@ -221,6 +238,7 @@ internal sealed partial class FootnoteLegend
         }
         else
         {
+            recordDefinition?.Invoke(marker, line, text);
             AddDefinition(marker, text, line);
         }
     }
@@ -377,7 +395,7 @@ internal sealed partial class FootnoteLegend
         RegexOptions.None,
         250
     )]
-    private static partial Regex Definition();
+    internal static partial Regex Definition();
 
     [GeneratedRegex(
         @"^(?i:w/|with\s+)\s*(?!(?i:special guests?\b))(?:the )?\p{Lu}[\p{L}’.'-]+\s+\p{Lu}",
@@ -483,4 +501,14 @@ internal sealed partial class FootnoteLegend
         250
     )]
     private static partial Regex Performance();
+
+    [GeneratedRegex(@"\b(?:last|first) .{2,40}\d+/\d+/\d+", RegexOptions.IgnoreCase, 250)]
+    private static partial Regex OtherDate();
+
+    [GeneratedRegex(
+        @"^(?:with |w/|w/out |without |first time played|debut|unfinished)|\b(?:tease[s]?|on (?:bass|guitar|drums|saxophone)|acoustic|solo|vocals|special guests)\b",
+        RegexOptions.IgnoreCase,
+        250
+    )]
+    private static partial Regex PerformanceCredit();
 }

@@ -11,17 +11,17 @@ namespace Relisten.Import;
 // symbol for different guests, even in documents on a single recording.
 internal sealed class FootnoteSheet
 {
+    public string Source { get; }
     public IReadOnlyDictionary<string, (int First, int Last)> Ranges { get; }
+    private readonly FootnoteSections sections = new();
+
     private readonly FootnoteLegend legend = new();
     private readonly Dictionary<(string Song, string Marker), HashSet<int>> lines = new();
     private readonly Dictionary<int, int> positions = new();
 
-    public FootnoteSheet(
-        string[] text,
-        string? source = null,
-        IEnumerable<PrintedSong>? printed = null
-    )
+    public FootnoteSheet(string[] text, string source, IEnumerable<PrintedSong>? printed = null)
     {
+        Source = source;
         foreach (var entry in printed ?? [])
         {
             var evidence = entry.Evidence;
@@ -37,7 +37,7 @@ internal sealed class FootnoteSheet
             }
         }
 
-        var ranges = new Dictionary<string, (int First, int Last)>();
+        var references = new Dictionary<string, List<int>>();
         for (int i = 0; i < text.Length; i++)
         {
             if (!FootnoteLines.HasMarker(text[i]))
@@ -50,9 +50,14 @@ internal sealed class FootnoteSheet
                 foreach (var reference in part.References)
                 {
                     var marker = reference.Marker;
-                    ranges[marker] = ranges.TryGetValue(marker, out var previous)
-                        ? (previous.First, i + 1)
-                        : (i + 1, i + 1);
+                    if (!references.TryGetValue(marker, out var marked))
+                    {
+                        references[marker] = marked = [];
+                    }
+                    if (marked.Count == 0 || marked[^1] != i + 1)
+                    {
+                        marked.Add(i + 1);
+                    }
                     var key = (TitleNormalizer.Normalize(part.Name, false), reference.Marker);
                     if (!lines.TryGetValue(key, out var citations))
                     {
@@ -63,12 +68,42 @@ internal sealed class FootnoteSheet
             }
         }
 
-        Ranges = ranges;
-        legend.Read(text, ranges, expanded: true);
+        Ranges = references.ToDictionary(k => k.Key, k => (k.Value[0], k.Value[^1]));
+        legend.Read(text, Ranges, expanded: true, sections.Define);
+        sections.Index(text, references);
     }
 
-    public FootnoteLegend.Reading? Explain(string song, string marker, int line) =>
-        legend.Explain(marker, song, line);
+    // Infer a reading for a repeated song only if its marker singles out
+    // one return. A linked file still wins over the unique-marker shortcut.
+    public (FootnoteLegend.Reading? Reading, bool Inferred) Read(
+        string song,
+        string marker,
+        int line,
+        int position,
+        bool uniqueSong,
+        bool uniqueMarker
+    )
+    {
+        var reading = legend.Explain(marker, song, line);
+        bool unlinkedReturn = !uniqueSong && positions.GetValueOrDefault(line) != position;
+        if (!unlinkedReturn && reading != null)
+        {
+            return (reading, false);
+        }
+        // A unique song or a linked line can locate a section even when
+        // the final title has no symbol. Only an unlinked return needs one.
+        if (unlinkedReturn && !uniqueMarker)
+        {
+            return default;
+        }
+        reading ??= FootnoteLegend.Scoped(song, sections.Explain(marker, line));
+        return
+            unlinkedReturn
+            && reading is { } credit
+            && !FootnoteLegend.DescribesPerformance(credit.Text)
+            ? default
+            : (reading, true);
+    }
 
     public int? Citation(string song, string marker, int position, bool unique)
     {

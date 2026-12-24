@@ -10,6 +10,103 @@ namespace RelistenApiTests.Importers.ArchiveOrg;
 internal class TestTrackFootnotes
 {
     [Test]
+    public void CreditBothMusiciansOnceWhenTheSheetReversesTheRoster()
+    {
+        var reader = new TrackFootnotes(
+            "Blues Away *\nMartin Fierro - Saxophone *\nJoe Ellis - Trumpet *",
+            "- Joe Ellis - trumpet and Martin Fierro - saxophone *",
+            [],
+            [new("show.txt", "Blues Away *\n- Joe Ellis - trumpet and Martin Fierro - saxophone *")]
+        );
+        reader
+            .Read([(1, "Blues Away *")])
+            .Single()
+            .Single()
+            .Text.Should()
+            .Be("Martin Fierro - Saxophone · Joe Ellis - Trumpet");
+    }
+
+    [Test]
+    public void DoNotInferAgreementFromSimilarNamesOrIdenticalInstruments()
+    {
+        var reader = new TrackFootnotes(
+            "Scarlet *",
+            null,
+            [],
+            [
+                new("show.txt", "Scarlet *\n* With Rolf Witt on mandolin"),
+                new("other.txt", "Scarlet *\n* With Ralph Witt on mandolin"),
+            ]
+        );
+        reader
+            .Read([(1, "Scarlet *")])
+            .Single()
+            .Should()
+            .Equal(
+                new TrackFootnote(
+                    "*",
+                    "show.txt — With Rolf Witt on mandolin\nother.txt — With Ralph Witt on mandolin",
+                    8,
+                    1
+                )
+            );
+    }
+
+    [Test]
+    public void MatchRepeatedSymbolsWithinEachPrintedSet()
+    {
+        const string sheet =
+            "Set 1\nDisease *\n* Unfinished.\nSet 2\nPossum *\n* With a blues tease\nSet 3\nJam *\n* Unfinished.";
+        var reader = new TrackFootnotes(sheet, null, []);
+        reader
+            .Read([(1, "Disease *"), (2, "Possum"), (3, "Jam *")])
+            .SelectMany(n => n)
+            .Select(n => n.Text)
+            .Should()
+            .Equal("Unfinished.", "With a blues tease", "Unfinished.");
+    }
+
+    [Test]
+    public void OnlyTheMarkedReturnGetsTheGuestList()
+    {
+        const string sheet = "Jam\nCassidy > Jam *\n* with Evan on trombone\n* with Jon on trumpet";
+        var reader = new TrackFootnotes(null, null, [], [new("show.txt", sheet)]);
+        var notes = reader.Read([(1, "Jam"), (2, "Cassidy > Jam *")]);
+        notes[0].Should().BeEmpty();
+        notes[1].Single().Text.Should().Be("with Evan on trombone · with Jon on trumpet");
+    }
+
+    [Test]
+    public void SeparateTwoTeasesOnOneLineOnlyWhenBothSymbolsAreCited()
+    {
+        var reader = new TrackFootnotes(
+            "Jam*^ >\n*TYS tease Jimmy Herring, ^ Coconut tease DA Schools",
+            null,
+            []
+        );
+        reader
+            .Read([(1, "Jam*^ >")])
+            .Single()
+            .Select(n => n.Text)
+            .Should()
+            .Equal("TYS tease Jimmy Herring", "Coconut tease DA Schools");
+    }
+
+    [Test]
+    public void ReadSpliceBeforeTheSongsAndBulletWithATrailingMarker()
+    {
+        const string sheet =
+            "* Last 5:47 spliced in from Nak 700\nFire *\nPolka %\n- Played during a tech problem. %";
+        var reader = new TrackFootnotes(sheet, null, []);
+        reader
+            .Read([(1, "Fire *"), (2, "Polka %")])
+            .SelectMany(n => n)
+            .Select(n => n.Text)
+            .Should()
+            .Equal("Last 5:47 spliced in from Nak 700", "Played during a tech problem.");
+    }
+
+    [Test]
     public void MatchEachGuestByTheMarkerBetweenNameAndInstruments()
     {
         var reader = new TrackFootnotes(
@@ -396,7 +493,30 @@ internal class TestTrackFootnotes
     }
 
     [Test]
-    public void LeaveConflictingSheetsUnresolvedAndKeepExplicitCredits()
+    public void PreferAReviewedCreditOnlyWhileBothReadingsMatch()
+    {
+        string? Explain(string version)
+        {
+            var reader = new TrackFootnotes(
+                null,
+                null,
+                [],
+                [
+                    new("show.txt", "Drums *\n* Matthew Kelly - Harmonica"),
+                    new("alt.txt", $"Drums *\n* {version}"),
+                ]
+            );
+            return reader.Read([(1, "Drums *")]).Single().Single().Text;
+        }
+
+        Explain("With Matt Kelly on harmonica").Should().Be("Matthew Kelly - Harmonica");
+        Explain("With Matt Kelly on guitar")
+            .Should()
+            .Be("show.txt — Matthew Kelly - Harmonica\nalt.txt — With Matt Kelly on guitar");
+    }
+
+    [Test]
+    public void AttributeCompetingReadingsOnceAndKeepExplicitCredits()
     {
         var reader = new TrackFootnotes(
             "Drums * @\n@ With Airto",
@@ -412,7 +532,7 @@ internal class TestTrackFootnotes
             .Single()
             .Select(n => n.Text)
             .Should()
-            .Equal(null, "With Airto");
+            .Equal("first.txt — Acoustic\nsecond.txt — Debut", "With Airto");
     }
 
     [Test]

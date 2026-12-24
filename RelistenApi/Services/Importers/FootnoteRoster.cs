@@ -125,6 +125,12 @@ internal sealed partial class FootnoteRoster
         @"(?<name>\p{Lu}[\p{L}.’'-]+(?: (?:\p{Lu}[\p{L}.’'-]+|de|van)){1,4}(?: \((?:aka|also known as) [^()]{1,64}\))?)";
     private const string Role =
         @"(?i:(?:(?:lead|backing|harmony|acoustic|electric|bass|baritone|alto|tenor|upright|slide|pedal steel) )?(?:vocals?|vox|singer|bass|drums?|guitars?|gtr|keys|keyboards?|piano|sax(?:ophone)?|banjo|fiddle|trumpet|trombone|harmonica|harp|mandolin|percussion|pedal steel|accordion|violin|flute|cello|congas?|organ|hammond b-?3|cow ?bell|tamb?ourine|shakers?))";
+
+    public static bool IsRole(string text) => SingleRole().IsMatch(text);
+
+    [GeneratedRegex("^" + Role + "$", RegexOptions.None, 250)]
+    private static partial Regex SingleRole();
+
     private const string Roles = @"(?<roles>" + Role + @"(?: *(?:,|/|&| and ) *" + Role + @")*)";
     private const string Symbol = @"(?<symbol>[*#@^$%+])\k<symbol>*";
     private const string Markers = @"(?<markers>" + Symbol + "(?: " + Symbol + ")*)";

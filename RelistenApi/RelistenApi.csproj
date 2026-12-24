@@ -58,6 +58,11 @@
     <PackageReference Include="Swashbuckle.AspNetCore.Newtonsoft" Version="10.2.3" />
   </ItemGroup>
   <ItemGroup>
+    <Content Remove="Services/Importers/ReviewedCredits.json" />
+    <EmbeddedResource
+      Include="Services/Importers/ReviewedCredits.json"
+      LogicalName="ReviewedCredits.json"
+    />
     <EmbeddedResource Include="Migrations\Sql\*.sql" />
     <EmbeddedResource
       Include="Services/Search/Data/reviewed-place-aliases.json"
