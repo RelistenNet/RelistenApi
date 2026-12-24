@@ -11,6 +11,7 @@ namespace Relisten.Import;
 internal sealed partial class FootnoteReadings
 {
     private readonly Dictionary<string, string> sources = new(StringComparer.OrdinalIgnoreCase);
+    private string? metadataCredit;
     private string? specific;
     private string? lastExplicit;
     public bool Empty => sources.Count == 0;
@@ -37,6 +38,7 @@ internal sealed partial class FootnoteReadings
 
     public void AddMetadata(FootnoteLegend.Reading credit)
     {
+        metadataCredit = credit.Text;
         sources.TryAdd(credit.Text, "Recording metadata");
     }
 
@@ -44,6 +46,12 @@ internal sealed partial class FootnoteReadings
     {
         if (sources.Count < 2)
         {
+            // An explicit sheet entry can replace a roster spelling. Retain
+            // the reviewed form only while both exact variants are present.
+            if (lastExplicit != null && metadataCredit != null)
+            {
+                return ReviewedCredits.Preferred([metadataCredit, lastExplicit]) ?? lastExplicit;
+            }
             return lastExplicit ?? sources.Keys.FirstOrDefault();
         }
 
@@ -89,6 +97,23 @@ internal sealed partial class FootnoteReadings
         return string.Join("\n", distinct.Select(pair => $"{pair.Value} — {pair.Key}"));
     }
 
+    // A comma can be part of a title. The last name on a comma-separated
+    // line can expand "First time played" to "First time played. (Jimi Hendrix)"
+    // only when the track and sheet already agree on the marker and explanation.
+    public static string? WithDetail(string? chosen, string detail)
+    {
+        var suffix = detail.IndexOf(" (", StringComparison.Ordinal);
+        if (chosen == null || suffix <= 0 || !detail.EndsWith(')'))
+        {
+            return chosen;
+        }
+        return detail[..suffix]
+            .TrimEnd('.')
+            .Equals(chosen.TrimEnd('.'), StringComparison.OrdinalIgnoreCase)
+            ? detail
+            : chosen;
+    }
+
     private static bool Continues(string text, string longest)
     {
         if (text == longest)
@@ -116,7 +141,7 @@ internal sealed partial class FootnoteReadings
             && FootnoteRoster.IsRole(full[(part.Length + 1)..]);
     }
 
-    private static bool SameCredit(string left, string right)
+    public static bool SameCredit(string left, string right)
     {
         static string Expand(string text) => WithPrefix().Replace(text, "with ").TrimEnd('.');
         return string.Equals(Expand(left), Expand(right), StringComparison.OrdinalIgnoreCase);

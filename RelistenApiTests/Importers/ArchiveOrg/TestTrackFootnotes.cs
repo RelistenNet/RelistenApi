@@ -10,6 +10,38 @@ namespace RelistenApiTests.Importers.ArchiveOrg;
 internal class TestTrackFootnotes
 {
     [Test]
+    public void KeepTheLiteralMarkerWhenAnotherListGivesTheSameCredit()
+    {
+        var reader = new TrackFootnotes(
+            "Bird Song *\n* With Airto",
+            null,
+            [new PrintedSong("Bird Song", 1, null, new Evidence("show.txt", 1, "Bird Song @"))],
+            [new("show.txt", "Bird Song @\n@ w/ Airto")]
+        );
+        reader
+            .Read([(1, "Bird Song @")])
+            .Single()
+            .Should()
+            .Equal(new TrackFootnote("@", "w/ Airto", 10, 1));
+    }
+
+    [Test]
+    public void AnUndefinedDescriptionMarkerDoesNotHideTheLinkedSheetsCredit()
+    {
+        var reader = new TrackFootnotes(
+            "Bird Song *",
+            null,
+            [new PrintedSong("Bird Song", 1, null, new Evidence("show.txt", 1, "Bird Song @"))],
+            [new("show.txt", "Bird Song @\n@ Acoustic")]
+        );
+        reader
+            .Read([(1, "Bird Song")])
+            .Single()
+            .Should()
+            .Equal(new TrackFootnote("@", "Acoustic", 9, 0));
+    }
+
+    [Test]
     public void CreditBothMusiciansOnceWhenTheSheetReversesTheRoster()
     {
         var reader = new TrackFootnotes(
@@ -437,6 +469,7 @@ internal class TestTrackFootnotes
 
     [TestCase("\n* Acoustic", "Acoustic")]
     [TestCase("", null)]
+    [TestCase("\n* Acoustic # Solo\nSet 2\nDrums *\n* With Airto # Solo", null)]
     public void ALinkedSongUsesItsOwnSheetWhenMetadataMarksAnotherSong(
         string definition,
         string? expected

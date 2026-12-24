@@ -13,6 +13,7 @@ internal sealed class FootnoteSheet
 {
     public string Source { get; }
     public IReadOnlyDictionary<string, (int First, int Last)> Ranges { get; }
+    private readonly string[] body;
     private readonly FootnoteSections sections = new();
 
     private readonly FootnoteLegend legend = new();
@@ -22,6 +23,7 @@ internal sealed class FootnoteSheet
     public FootnoteSheet(string[] text, string source, IEnumerable<PrintedSong>? printed = null)
     {
         Source = source;
+        body = text;
         foreach (var entry in printed ?? [])
         {
             var evidence = entry.Evidence;
@@ -71,6 +73,7 @@ internal sealed class FootnoteSheet
         Ranges = references.ToDictionary(k => k.Key, k => (k.Value[0], k.Value[^1]));
         legend.Read(text, Ranges, expanded: true, sections.Define);
         sections.Index(text, references);
+        sections.IndexOrderedLegend(references, positions);
     }
 
     // Infer a reading for a repeated song only if its marker singles out
@@ -103,6 +106,37 @@ internal sealed class FootnoteSheet
             && !FootnoteLegend.DescribesPerformance(credit.Text)
             ? default
             : (reading, true);
+    }
+
+    // Some files put several definitions on one line. Check an independently
+    // known marker and its exact text without guessing where to split the line.
+    public bool Confirms(int citation, string marker, string explanation)
+    {
+        for (int i = citation; i < body.Length; i++)
+        {
+            var line = body[i];
+            var start = line.IndexOf(marker, StringComparison.Ordinal);
+            if (start < 0 || start > 0 && line[start - 1] != ' ')
+            {
+                continue;
+            }
+
+            // A later set can redefine the symbol. Stop at the first legend
+            // that defines it, even if a later legend would match.
+            var entry = FootnoteLegend.Definition().Match(line);
+            if (!entry.Success)
+            {
+                continue;
+            }
+            var definition = line.AsSpan(start + marker.Length).TrimStart();
+            if (!definition.StartsWith(explanation, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            var rest = definition[explanation.Length..].TrimStart(", ");
+            return rest.IsEmpty || FootnoteLines.HasMarker(rest[..1].ToString());
+        }
+        return false;
     }
 
     public int? Citation(string song, string marker, int position, bool unique)

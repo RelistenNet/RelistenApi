@@ -1,0 +1,57 @@
+{
+  "metadata": {
+    "identifier": "furthur2013-10-05.145804.sbd.flac1644",
+    "collection": [
+      "Furthur",
+      "etree",
+      "stream_only"
+    ],
+    "creator": "Furthur",
+    "title": "Furthur Live at Greek Theater on 2013-10-05",
+    "date": "2013-10-05",
+    "source": "Soundboard",
+    "description": "<div>\n<div class=\"b1 set\">\n<b>Set I</b>\n    <div class=\"set_info\">\n        Feel Like A Stranger<br />\nFriend of the Devil<br />\nBig Bad Blues<br />\nBertha*<br />\nWest LA Fadeaway*<br />\nNew Speedway Boogie*<br />\nJohnny B. Goode*<span title=\"Click to edit\" style=\"background-color:rgb(255,255,153);\"><br /></span>\n    </div>\n</div>\n\n<div class=\"b2 set\">\n<b>Set II</b>\n    <div class=\"set_info\">\n        <span title=\"Click to edit\" style=\"background-image:none;\">Scarlet Begonias^<br />\nUncle John's band<br />\nLet It Ride<br />\nJust A Little Light<br />\nAcross The Universe^<br />\nLet It Grow<br />\nTerrapin Station<br />\nFire On The Mountain^<br />\nDonor Rap<br />\nI Know You Rider*^<br /></span></div>\n</div>\n\n<div class=\"b1 set\">\n<br /><div class=\"set_info\">\n        <span title=\"Click to edit\"><br /></span></div>\n</div>\n\n<div class=\"b2 set\">\n<b>Comment</b>\n    <div class=\"set_info\">\n        <span title=\"Click to edit\">* With johnathon Wilson<br />\n^ With Neal Casal</span>\n    </div>\n</div>\n\n</div>",
+    "coverage": "Los Angeles, CA",
+    "venue": "Greek Theater"
+  },
+  "files": [
+    {"name": "01 Feel Like A Stranger.flac", "source": "original", "format": "Flac", "title": "Feel Like A Stranger", "track": "1", "length": "849.19", "md5": "a5c720177caf8d3b4358126861c00f69", "size": "82132924"},
+    {"name": "01 Feel Like A Stranger.mp3", "source": "derivative", "original": "01 Feel Like A Stranger.flac", "format": "VBR MP3", "title": "Feel Like A Stranger", "track": "1", "length": "14:09", "md5": "c9378e2c91dd140664ea23f4d5ae9ad7", "size": "17695696"},
+    {"name": "02 Friend Of The Devil.flac", "source": "original", "format": "Flac", "title": "Friend Of The Devil", "track": "2", "length": "505.43", "md5": "e79de7b8980baed23f47ddca0751818b", "size": "46685450"},
+    {"name": "02 Friend Of The Devil.mp3", "source": "derivative", "original": "02 Friend Of The Devil.flac", "format": "VBR MP3", "title": "Friend Of The Devil", "track": "2", "length": "08:25", "md5": "168a34be9b332685303e7d237dc26a20", "size": "10665497"},
+    {"name": "03 Big Bad Blues.flac", "source": "original", "format": "Flac", "title": "Big Bad Blues", "track": "3", "length": "617.6", "md5": "a553cd39011444dcda65abed66928e41", "size": "58651982"},
+    {"name": "03 Big Bad Blues.mp3", "source": "derivative", "original": "03 Big Bad Blues.flac", "format": "VBR MP3", "title": "Big Bad Blues", "track": "3", "length": "10:17", "md5": "fbf9af1e5899b5fe34a0862a7aa10230", "size": "13143332"},
+    {"name": "04 Bertha.flac", "source": "original", "format": "Flac", "title": "Bertha", "track": "4", "length": "599.36", "md5": "376636b6f9ffac76b52c2838e3c6f581", "size": "60041387"},
+    {"name": "04 Bertha.mp3", "source": "derivative", "original": "04 Bertha.flac", "format": "VBR MP3", "title": "Bertha", "track": "4", "length": "09:59", "md5": "677746f22611d7a74b8ea2c481cc54e5", "size": "12353722"},
+    {"name": "05 West LA Fadeaway.flac", "source": "original", "format": "Flac", "title": "West LA Fadeaway", "track": "5", "length": "749.8", "md5": "0bdef4d76371d1a38add699f02615e49", "size": "69369367"},
+    {"name": "05 West LA Fadeaway.mp3", "source": "derivative", "original": "05 West LA Fadeaway.flac", "format": "VBR MP3", "title": "West LA Fadeaway", "track": "5", "length": "12:29", "md5": "1afcba5039183d0d526351cfac33f75a", "size": "15984370"},
+    {"name": "06 New Speedway Boogie.flac", "source": "original", "format": "Flac", "title": "New Speedway Boogie", "track": "6", "length": "593", "md5": "c6334ca756cc375502f715e0f9c31b1a", "size": "56098648"},
+    {"name": "06 New Speedway Boogie.mp3", "source": "derivative", "original": "06 New Speedway Boogie.flac", "format": "VBR MP3", "title": "New Speedway Boogie", "track": "6", "length": "09:53", "md5": "9e577d03d471ab8e0329f1c55ab541bf", "size": "12236582"},
+    {"name": "07 Johnny B. Goode.flac", "source": "original", "format": "Flac", "title": "Johnny B. Goode", "track": "7", "length": "297.96", "md5": "f23a054c7df0d8cf7b56949707512877", "size": "30075260"},
+    {"name": "07 Johnny B. Goode.mp3", "source": "derivative", "original": "07 Johnny B. Goode.flac", "format": "VBR MP3", "title": "Johnny B. Goode", "track": "7", "length": "04:58", "md5": "39aec6e3755e7be70972c952fdd9296d", "size": "6221730"},
+    {"name": "08 Scarlet Begonias.flac", "source": "original", "format": "Flac", "title": "Scarlet Begonias >", "track": "8", "length": "802.43", "md5": "c317ca98e2d2769d9ce3769fdcb295ac", "size": "76422359"},
+    {"name": "08 Scarlet Begonias.mp3", "source": "derivative", "original": "08 Scarlet Begonias.flac", "format": "VBR MP3", "title": "Scarlet Begonias >", "track": "8", "length": "13:22", "md5": "9b65e57d0ab42b74000dde8aeee8b196", "size": "16757894"},
+    {"name": "09 Uncle John's Band.flac", "source": "original", "format": "Flac", "title": "Uncle John's Band >", "track": "9", "length": "862.36", "md5": "bde4a4652a78a0a7cc6b1d760b0e4068", "size": "86345811"},
+    {"name": "09 Uncle John's Band.mp3", "source": "derivative", "original": "09 Uncle John's Band.flac", "format": "VBR MP3", "title": "Uncle John's Band >", "track": "9", "length": "14:22", "md5": "d08c19622ecd32e3b444f94988a5849b", "size": "17823232"},
+    {"name": "10 Let It Ride.flac", "source": "original", "format": "Flac", "title": "Let It Ride >", "track": "10", "length": "453.12", "md5": "0c1fe68519fd800ee398994f790354b7", "size": "44158588"},
+    {"name": "10 Let It Ride.mp3", "source": "derivative", "original": "10 Let It Ride.flac", "format": "VBR MP3", "title": "Let It Ride >", "track": "10", "length": "07:33", "md5": "c613a01a93869d688ac8655c5bfd3511", "size": "9333957"},
+    {"name": "11  Just A Little Light.flac", "source": "original", "format": "Flac", "title": "Just A Little Light >", "track": "11", "length": "591.36", "md5": "dab4af5fdb222202fbaacb6d96a8b1b6", "size": "56793160"},
+    {"name": "11  Just A Little Light.mp3", "source": "derivative", "original": "11  Just A Little Light.flac", "format": "VBR MP3", "title": "Just A Little Light >", "track": "11", "length": "09:51", "md5": "8846a4614e1b664969ba5b2672ed5086", "size": "12231674"},
+    {"name": "12 Across The Universe.flac", "source": "original", "format": "Flac", "title": "Across The Universe >", "track": "12", "length": "325.8", "md5": "ecd4d8cef90f91c324b637975c5260fb", "size": "31861440"},
+    {"name": "12 Across The Universe.mp3", "source": "derivative", "original": "12 Across The Universe.flac", "format": "VBR MP3", "title": "Across The Universe >", "track": "12", "length": "05:25", "md5": "a6a07cc61f3e88daec457c1be6171b39", "size": "6701174"},
+    {"name": "13 Let It Grow.flac", "source": "original", "format": "Flac", "title": "Let It Grow >", "track": "13", "length": "880.87", "md5": "2f71bfb98169f80ca78facb9422f9bd9", "size": "85192311"},
+    {"name": "13 Let It Grow.mp3", "source": "derivative", "original": "13 Let It Grow.flac", "format": "VBR MP3", "title": "Let It Grow >", "track": "13", "length": "14:40", "md5": "bf68014489e9d62734e26cdff4c269c4", "size": "18138013"},
+    {"name": "14 Terrapin Station.flac", "source": "original", "format": "Flac", "title": "Terrapin Station >", "track": "14", "length": "1321.51", "md5": "bf8bbb58fc4411dc252cf503da724b6c", "size": "128200720"},
+    {"name": "14 Terrapin Station.mp3", "source": "derivative", "original": "14 Terrapin Station.flac", "format": "VBR MP3", "title": "Terrapin Station >", "track": "14", "length": "22:01", "md5": "fd4619b175e0c032b6b8cc0de19dd608", "size": "27562648"},
+    {"name": "15 Fire On The Mountain.flac", "source": "original", "format": "Flac", "title": "Fire On The Mountain", "track": "15", "length": "545.41", "md5": "b6057aedda275c01edf7ad61ef2374fc", "size": "54210832"},
+    {"name": "15 Fire On The Mountain.mp3", "source": "derivative", "original": "15 Fire On The Mountain.flac", "format": "VBR MP3", "title": "Fire On The Mountain", "track": "15", "length": "09:05", "md5": "1b849653a86a208a7eb63c882e45cddc", "size": "11743580"},
+    {"name": "16 Donor Rap.flac", "source": "original", "format": "Flac", "title": "Donor Rap", "track": "16", "length": "82.84", "md5": "8014652bfbc3f59d28935ee3c5589fcb", "size": "6769897"},
+    {"name": "16 Donor Rap.mp3", "source": "derivative", "original": "16 Donor Rap.flac", "format": "VBR MP3", "title": "Donor Rap", "track": "16", "length": "01:22", "md5": "617c128b9c22d87f428b0a13c3566253", "size": "2103979"},
+    {"name": "17 I Know You Rider.flac", "source": "original", "format": "Flac", "title": "I Know You Rider", "track": "17", "length": "488.23", "md5": "2d9aaabfdd2ba860c455a2c67c8c2b52", "size": "49545473"},
+    {"name": "17 I Know You Rider.mp3", "source": "derivative", "original": "17 I Know You Rider.flac", "format": "VBR MP3", "title": "I Know You Rider", "track": "17", "length": "08:08", "md5": "7e53757b80bedfb88118c6b02d39dbe5", "size": "10105608"},
+    {"name": "furthur2013-10-05.145804.txt", "source": "original", "format": "Text", "md5": "058637ac45348c7ab222776df29eac3e", "size": "937"}
+  ],
+  "attachments": {
+    "furthur2013-10-05.145804.txt": "Furthur\nDate 2013-10-05\nThe Greek Theatre\nLos Angeles, CA\n\nOFFiCiAL Gnomes & Hobbits FLAC Download\n\n\nSet I\nDisc I\n\n01. Feel Like A Stranger 13:59\n02. Friend of the Devil 8:25\n03. Big Bad Blues 10:17\n04. Bertha* 9:59\n05. West LA Fadeaway* 12:29\n06. New Speedway Boogie 9:53\n07. Johnny B. Goode 4:58\n\nSet II\nDisc II\n\n\n08. Scarlet Begonias# > 13:14\n09. Uncle John's Band# > 14:22\n10. Let it Ride# > 7:33\n11. Just A Little Light > 9:51\n12. Across the Universe# > 5:25\n13. Let It Grow > 14:48\n\nDisc III\n\n14. Terrapin Station > 22:01\n15. Fire on the Mountain*# 9:05\n\n\nEncore\n\n16. Donor Rap 1:22\n17. I Know You Rider*# 7:59\n\nNotes:\n\n* with Jonathan Wilson (Lead Vocals On both songs, but also split With Bob Weir)\n# with Neal Casal (Lead Vocals On Scarlet Begonias, Across The Universe, Fire On The Mountain\n\nThe PDF incorrectly or more precisely inadequately lists the songs the guests played on\n\nFiles Exactly as Downloaded (SBE's NOT fixed)\n"
+  }
+}

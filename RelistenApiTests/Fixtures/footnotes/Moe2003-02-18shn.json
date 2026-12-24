@@ -1,0 +1,58 @@
+{
+  "metadata": {
+    "identifier": "Moe2003-02-18shn",
+    "collection": [
+      "moe",
+      "etree"
+    ],
+    "creator": "moe.",
+    "title": "moe. Live at EMP Sky Church on 2003-02-18",
+    "date": "2003-02-18",
+    "taper": "Kevin Davis",
+    "source": "Audio Technica 943s -> SP-SPSB-7(w/ Bass Rolloff @ 69 Hz )",
+    "notes": "* First time played. (Jimi Hendrix) \n** With \"Havah Negilah\" (traditional) tease. \n^ First time played. (Nirvana) \n",
+    "description": "Captain America, Waiting For The Punchline, Gone, New York City, Manic Depression* > Recreational Chemistry \n Not Coming Down > Wormwood > St. Augustine > Understand, Akimbo, So Long** > Rebubula \nE: All Apologies^ ",
+    "coverage": "Seattle, WA",
+    "venue": "EMP Sky Church"
+  },
+  "files": [
+    {"name": "moe2003-02-18.txt", "source": "original", "format": "Text", "md5": "432e840c7f88f46c7ad0cc7b8221af6a", "size": "1461"},
+    {"name": "moe2003-02-18d1t01.mp3", "source": "derivative", "original": "moe2003-02-18d1t01.shn", "format": "VBR MP3", "title": "Intro", "length": "00:59", "md5": "3f99b808deb653fa23a13b64a01a40ef", "size": "1311744"},
+    {"name": "moe2003-02-18d1t01.shn", "source": "original", "format": "Shorten", "title": "Intro", "length": "59.7", "md5": "b148fcc9c2ed9bb4a9a37bd6fae7906b", "size": "4634001"},
+    {"name": "moe2003-02-18d1t02.mp3", "source": "derivative", "original": "moe2003-02-18d1t02.shn", "format": "VBR MP3", "title": "Captain America", "length": "05:24", "md5": "b585efe8b0690109f38b8d3d84adc4cb", "size": "7381504"},
+    {"name": "moe2003-02-18d1t02.shn", "source": "original", "format": "Shorten", "title": "Captain America", "length": "324.6", "md5": "4befd7c287aa550fa39da36e9b1f004e", "size": "35874953"},
+    {"name": "moe2003-02-18d1t03.mp3", "source": "derivative", "original": "moe2003-02-18d1t03.shn", "format": "VBR MP3", "title": "Waiting for the Punchline", "length": "14:44", "md5": "bd690fd8342fbc806ba49ee73c467321", "size": "19802112"},
+    {"name": "moe2003-02-18d1t03.shn", "source": "original", "format": "Shorten", "title": "Waiting for the Punchline", "length": "884.5", "md5": "1b9489ab80d28e60ab37f9985e56f5ba", "size": "97034005"},
+    {"name": "moe2003-02-18d1t04.mp3", "source": "derivative", "original": "moe2003-02-18d1t04.shn", "format": "VBR MP3", "title": "Gone", "length": "06:51", "md5": "7a246efecf5209049f24cf55da17d054", "size": "9249280"},
+    {"name": "moe2003-02-18d1t04.shn", "source": "original", "format": "Shorten", "title": "Gone", "length": "411.6", "md5": "5c964723ece69da390dc61a8c430f002", "size": "44290297"},
+    {"name": "moe2003-02-18d1t05.mp3", "source": "derivative", "original": "moe2003-02-18d1t05.shn", "format": "VBR MP3", "title": "New York City", "length": "05:30", "md5": "0c33fac8c267f9b23143d6a6d0d87120", "size": "7365120"},
+    {"name": "moe2003-02-18d1t05.shn", "source": "original", "format": "Shorten", "title": "New York City", "length": "330.1", "md5": "836a0616e1d6c49ee7c17a2131200e75", "size": "35059453"},
+    {"name": "moe2003-02-18d1t06.mp3", "source": "derivative", "original": "moe2003-02-18d1t06.shn", "format": "VBR MP3", "title": "Manic Depression", "length": "07:59", "md5": "de2b2815c4322932f5fd8063ccf4ad1a", "size": "10724864"},
+    {"name": "moe2003-02-18d1t06.shn", "source": "original", "format": "Shorten", "title": "Manic Depression", "length": "479.6", "md5": "c0ce85a41a2c519c45bbf07fc91b3caf", "size": "53472669"},
+    {"name": "moe2003-02-18d1t07.mp3", "source": "derivative", "original": "moe2003-02-18d1t07.shn", "format": "VBR MP3", "title": "Recreational Chemistry", "length": "29:38", "md5": "0d33d9ccb601137690253bbb9b2f18ad", "size": "40141312"},
+    {"name": "moe2003-02-18d1t07.shn", "source": "original", "format": "Shorten", "title": "Recreational Chemistry", "length": "1778.4", "md5": "883dc6f46ee084ee4d2b433720712c9b", "size": "197532533"},
+    {"name": "moe2003-02-18d2t01.mp3", "source": "derivative", "original": "moe2003-02-18d2t01.shn", "format": "VBR MP3", "title": "Intro", "length": "00:58", "md5": "7924766a6dbde426fbf6b805922a8669", "size": "1252864"},
+    {"name": "moe2003-02-18d2t01.shn", "source": "original", "format": "Shorten", "title": "Intro", "length": "58", "md5": "998ef4842c6ad63e7c5e384cac690a1d", "size": "4197765"},
+    {"name": "moe2003-02-18d2t02.mp3", "source": "derivative", "original": "moe2003-02-18d2t02.shn", "format": "VBR MP3", "title": "Not Coming Down", "length": "03:47", "md5": "e75ef8a84623588c667a7d830a15e039", "size": "5166080"},
+    {"name": "moe2003-02-18d2t02.shn", "source": "original", "format": "Shorten", "title": "Not Coming Down", "length": "227.3", "md5": "4e807b0e9e214ce03b7273176dde756c", "size": "26845653"},
+    {"name": "moe2003-02-18d2t03.mp3", "source": "derivative", "original": "moe2003-02-18d2t03.shn", "format": "VBR MP3", "title": "Wormwood", "length": "01:15", "md5": "9718a3e3aff2ebacec8c36e3b23c5fa9", "size": "1675776"},
+    {"name": "moe2003-02-18d2t03.shn", "source": "original", "format": "Shorten", "title": "Wormwood", "length": "75.5", "md5": "61ec137506897927124582989f4f5283", "size": "7256177"},
+    {"name": "moe2003-02-18d2t04.mp3", "source": "derivative", "original": "moe2003-02-18d2t04.shn", "format": "VBR MP3", "title": "St. Augustine", "length": "11:38", "md5": "75210e2f5d9aa69e43a200728aa6b5dc", "size": "15699456"},
+    {"name": "moe2003-02-18d2t04.shn", "source": "original", "format": "Shorten", "title": "St. Augustine", "length": "698.4", "md5": "2ab043c76e417fdfb6413dd1a075c0a1", "size": "77262949"},
+    {"name": "moe2003-02-18d2t05.mp3", "source": "derivative", "original": "moe2003-02-18d2t05.shn", "format": "VBR MP3", "title": "Understand", "length": "20:34", "md5": "990854d5b31e487ecaafdfd35bc738b6", "size": "28035072"},
+    {"name": "moe2003-02-18d2t05.shn", "source": "original", "format": "Shorten", "title": "Understand", "length": "1234.6", "md5": "940538e0b9d01148ac0bf980ac89c84f", "size": "135288173"},
+    {"name": "moe2003-02-18d2t06.mp3", "source": "derivative", "original": "moe2003-02-18d2t06.shn", "format": "VBR MP3", "title": "Akimbo", "length": "09:32", "md5": "50b1dff1967d42d831a9db4a7405ddf0", "size": "12787712"},
+    {"name": "moe2003-02-18d2t06.shn", "source": "original", "format": "Shorten", "title": "Akimbo", "length": "572.7", "md5": "90b293c44517618f03d23eff0fadc6f4", "size": "62124885"},
+    {"name": "moe2003-02-18d3t01.mp3", "source": "derivative", "original": "moe2003-02-18d3t01.shn", "format": "VBR MP3", "title": "So Long", "length": "18:22", "md5": "7498be23d9eaa6adb465f0db254e4d0c", "size": "24626688"},
+    {"name": "moe2003-02-18d3t01.shn", "source": "original", "format": "Shorten", "title": "So Long", "length": "1102", "md5": "7aab9e29524e46d7e9e3d0df1c8f3dad", "size": "110162261"},
+    {"name": "moe2003-02-18d3t02.mp3", "source": "derivative", "original": "moe2003-02-18d3t02.shn", "format": "VBR MP3", "title": "Rebubula", "length": "25:38", "md5": "14b59db51cf9a6d3be3a41c2d2f0ece3", "size": "34565120"},
+    {"name": "moe2003-02-18d3t02.shn", "source": "original", "format": "Shorten", "title": "Rebubula", "length": "1537.7", "md5": "3cc62b51e73425ca82c31aaf5b66adc4", "size": "160660997"},
+    {"name": "moe2003-02-18d3t03.mp3", "source": "derivative", "original": "moe2003-02-18d3t03.shn", "format": "VBR MP3", "title": "Bantor", "length": "00:49", "md5": "dc0a876c7c6e560b9ed1e032bb372b32", "size": "1081344"},
+    {"name": "moe2003-02-18d3t03.shn", "source": "original", "format": "Shorten", "title": "Bantor", "length": "49.1", "md5": "2048b248ad7f4d55fc62a44b42937f29", "size": "4039189"},
+    {"name": "moe2003-02-18d3t04.mp3", "source": "derivative", "original": "moe2003-02-18d3t04.shn", "format": "VBR MP3", "title": "All Apologies", "length": "04:32", "md5": "20e6f55c2ab1b0892cd3913620ab83d4", "size": "6007296"},
+    {"name": "moe2003-02-18d3t04.shn", "source": "original", "format": "Shorten", "title": "All Apologies", "length": "272.7", "md5": "2f193388f5150731d8b56a1bf83bae9f", "size": "25706197"}
+  ],
+  "attachments": {
+    "moe2003-02-18.txt": "moe.\nSky Church @ Experience Music Project\nSeattle, WA\nFebruary 18, 2003\n\n\nTaper: Kevin Davis (blu666z@hotmail.com)\nSource: Audio Technica 943s -> SP-SPSB-7(w/ Bass Rolloff @ 69 Hz ) -> Sharp MD-SR60  \nLocation: 10' Right of Board, 20' from Right Stack, Mics @ 15'\n\nConversion: MD Masters -> Sony MDS-JE510 -> Creative SB Extigy -> Soundforge 6.0 -> shntool 1.2.2 -> shortn32 3.1 -> .shn\t\nEditing: Soundforge 6.0\nTracking: CD Wave v1.73\nSeek Tables Appended\n\n==========================================\n| PLEASE DO NOT CONVERT THIS SHOW TO MP3 |\n==========================================\n\n\n\n-Disc 1-\n\nSet 1\n\n01: Intro \t\t\t\t\t00:59.68\n02: Captain America\t\t\t\t05:24.60\n03: Waiting for the Punchline\t\t\t14:44.47\n04: Gone\t\t\t\t\t06:51.63\n05: New York City\t\t\t\t05:30.13\n06: Manic Depression * ->\t\t\t07:59.56\n07: Recreational Chemistry\t\t\t29:38.38\n\nTotal:\t\t\t\t\t\t71:09.45\n\n\n\n-Disc 2-\n\nSet 2\n\n01: Intro\t\t\t\t\t00:58.01\n02: Not Coming Down ->\t\t\t\t03:47.25\n03: Wormwood ->\t\t\t\t\t01:15.50\n04: St. Augustine ->\t\t\t\t11:38.39\n05: Understand ->\t\t\t\t20:34.60\n06: Akimbo\t\t\t\t\t09:32.69\n\nTotal:\t\t\t\t\t\t47:47.19\n\n\n\n-Disc 3 -\n\n01: So Long ->\t\t\t\t\t18:22.02\n02: Rebubula\t\t\t\t\t25:37.73\nEncore:\n03: Bantor ->\t\t\t\t\t00:49.08\n04: All Apologies *\t\t\t\t04:32.68\n\t\nTotal:\t\t\t\t\t\t49:22.01\t\t\n\n\n\n-Notes-\n\n* First Time Played\nFade Out/In at 11:57/12:03 in Rebubula.  Missed about 7 seconds due to disc change.  Bad timing on my part. :(\nThe Sky Church a great sounding room!!\n\nCompiled by blu666z@hotmail.com (March 19, 2003)"
+  }
+}
