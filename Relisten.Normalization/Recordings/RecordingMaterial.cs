@@ -45,22 +45,6 @@ internal sealed partial class RecordingMaterial
         SourceKind = input.Source == null ? null : RecordingSignal.Kind(input.Source);
         Titles = titles ?? RecordingTitles.TextOnly;
         Lines = ReadLines(input.Documents);
-        // A patch can include a complete second track sheet. Its credits belong
-        // to that transfer, even many lines after the heading.
-        var secondary = false;
-        for (int i = 0; i < Lines.Count; i++)
-        {
-            var line = Lines[i];
-            if (i == 0 || line.Evidence.Source != Lines[i - 1].Evidence.Source)
-            {
-                secondary = false;
-            }
-            secondary |= OtherTransfer().IsMatch(line.Text);
-            if (secondary)
-            {
-                Lines[i] = line with { Secondary = true };
-            }
-        }
         Header = ConcertHeader.Read(input, Lines).ToArray();
 
         var repeated = RepeatedTitles(input);
@@ -587,7 +571,7 @@ internal sealed partial class RecordingMaterial
             && shorter.Equals(longer[..^8] + ".mp3", StringComparison.Ordinal);
     }
 
-    private static List<RecordingLine> ReadLines(IReadOnlyList<RecordingText> documents)
+    internal static List<RecordingLine> ReadLines(IReadOnlyList<RecordingText> documents)
     {
         var result = new List<RecordingLine>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -606,6 +590,9 @@ internal sealed partial class RecordingMaterial
                 continue;
             }
 
+            // A patch can include a complete second track sheet. Its credits
+            // belong to that transfer, even many lines after the heading.
+            var secondary = false;
             var lines = document.Text.ReplaceLineEndings("\n").Split('\n');
             var notes = lines
                 .Select(l => Footnote().Match(l))
@@ -632,12 +619,10 @@ internal sealed partial class RecordingMaterial
                 }
                 // Pasting several lists into one description can leave
                 // a byte order mark in front of a track number mid-file.
+                words = words.TrimStart('\uFEFF', '\u200B').TrimStart();
+                secondary |= OtherTransfer().IsMatch(words);
                 result.Add(
-                    new RecordingLine(
-                        result.Count + 1,
-                        evidence,
-                        words.TrimStart('\uFEFF', '\u200B').TrimStart()
-                    )
+                    new RecordingLine(result.Count + 1, evidence, words) { Secondary = secondary }
                 );
             }
         }

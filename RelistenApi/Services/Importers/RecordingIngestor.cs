@@ -48,7 +48,17 @@ internal sealed record RecordingCache(
         }
 
         var saved = JsonSerializer.Deserialize<RecordingProposal>(Result);
-        return Waiting || !Failed && saved is { Complete: true, RetryModel: false } ? saved : null;
+        if (Waiting)
+        {
+            return saved;
+        }
+
+        return
+            !Failed
+            && saved is { Complete: true, RetryModel: false }
+            && !RecordingEvidence.NeedsSetEvidence(saved.Recording, saved.Review)
+            ? saved
+            : null;
     }
 }
 

@@ -59,11 +59,30 @@ Each switch defaults to off. Prefix a field below with `RecordingMetadata__Publi
 | Venue, Location | For archive.org artists with per-source venues, fill blanks and Unknown values. A venue identical to coverage also counts as missing. The importer looks up or creates the ordinary artist venue. |
 | Titles | On archive.org, publish supported song placements, clean up file labels and restore the taper’s notation as described below. Keep curator rulings and existing song links. |
 | Sets | On archive.org, publish divisions supported by the recording. The printed setlist stays in the proposal. |
-| RecordingType | Expose SBD, AUD, FM, Matrix or unknown. |
+| RecordingType | Show SBD, AUD, FM, Matrix or unknown. A positive Phish.in soundboard tag fills a missing badge. An archive.org filename hint alone cannot fill it. |
 | Soundboard | SBD and FM set the flag. FM keeps its broadcast type. AUD clears the flag. A Matrix with a board feed sets it, an audience-only mix clears it and an unspecified mix retains the provider flag. |
 | Equipment, MicPosition, Mix, Issues | Store each detail with its citation. The API returns plain values and issue descriptions from the notes without list markers. |
 
 Phish.in owns its venues, titles and sets. A show uses a known venue in preference to Unknown. Curator rulings, Phish.in and setlist venues take precedence over a tape majority. Mapped spellings vote together for artists with venue matching. Otherwise each name and location pair gets one vote per tape. Ties favor a location, then the current venue, then the lowest venue ID.
+
+### How the recording badge and soundboard filter work together
+
+A listener can find a tape under soundboard and still see **FM** or **Matrix** on the player. The badge describes the recording. The filter includes recordings with a board feed.
+
+| What the taper recorded | Badge | Soundboard filter |
+| --- | --- | --- |
+| `FM(SBD)>Sony WM-FX50>Sony D8` on Phish.in, August 17, 1997 | FM | Yes |
+| A pre-FM master, before the radio transmission | SBD | Yes |
+| Set I from the board and Set II from the audience | SBD | Yes |
+| FM and audience microphones mixed together | Matrix | Yes |
+| Audience microphones with a short board repair | AUD | No |
+| `Rightside of the SBD>MK41VS>CMC1K>M2D2>P4` in Savannah, July 15, 2026 | AUD | No |
+
+The Savannah taper used “Rightside of the SBD” to describe microphone placement. “Behind FOH mix position” and “between the soundboard and the stage” also locate the microphones. A separate board input such as `Ch 1&2: SBD > XLR` still counts even when the taper also describes where the microphones stood.
+
+A board set counts even when another set has a different feed. A short repair leaves the main recording’s badge intact. For surround recordings, the importer requires a cited mix and evidence of both inputs. Set I from the board and Set II from the audience still earn SBD on a 5.1 transfer. Mixing the two feeds for the same set earns Matrix.
+
+If Phish.in flags a recording as soundboard and the notes identify an audience rig, the importer looks for a separate board or broadcast feed on that recording. Without one, the badge stays AUD and the tape stays out of soundboard search. The importer applies these rules to complete proposals, including cache hits. Use the existing `RecordingType` and `Soundboard` switches together to keep badges and search consistent.
 
 ### How archive.org titles reach listeners
 

@@ -320,6 +320,9 @@ internal static partial class RecordingSignal
                     "The sources describe different recording types.",
                     other.Evidence
                 )
+                {
+                    CurrentEvidence = preferred.Evidence,
+                }
             );
             disputed = true;
         }
@@ -359,7 +362,7 @@ internal static partial class RecordingSignal
         {
             return null;
         }
-        if (HasBoardFeed(feed))
+        if (HasBoardFeed(feed) || IsBroadcastMix(text))
         {
             return true;
         }
@@ -452,7 +455,7 @@ internal static partial class RecordingSignal
 
     private static Conflict? ConflictingSections(RecordingMaterial material)
     {
-        var first = (string?)null;
+        DetailClaim? first = null;
         var tag = material.Input.Source ?? "";
         foreach (
             var line in material
@@ -479,17 +482,20 @@ internal static partial class RecordingSignal
 
             foreach (var type in SectionFeeds(source, heading).OfType<string>())
             {
-                first ??= type;
-                if (first != type)
+                first ??= new("kind", type, line);
+                if (first.Value != type)
                 {
                     return new(
                         "kind",
                         null,
-                        first,
+                        first.Value,
                         type,
                         "The notes give different feeds for different sets or versions.",
                         line
-                    );
+                    )
+                    {
+                        CurrentEvidence = first.Evidence,
+                    };
                 }
             }
         }
@@ -521,14 +527,19 @@ internal static partial class RecordingSignal
 
     [GeneratedRegex(
         @"(?:@|\b(?:
-            at|by|near|behind|above|below|beside|inside|outside|next\ to|
+            at|by|near|behind|above|below|beside|inside|outside|next\ to|resting\ on|
             (?:front|rear|side|back|left|right|corner)\ of|under|left|right|
+            (?:left|right|front|back|rear)[ -]?side(?:\s+of)?|
             (?:feet|ft|meters?)\ from|adjacent\ to|atop|between(?:\s+\w+){1,5}\s+and|
             (?:dina?|ortf|dfc|xy|nos)\s*[,/](?=\s*(?:sbd|sb|soundboard)\s*[\])])|
             (?:mic\s*stand|clamped|mounted)[,\s]+(?:sl|sr|stage\s+(?:left|right))
         ))\s*(?:the\s+)?(?:"
             + BoardName
-            + @"|board|sb)\b
+            + @"|board|sb|foh\s+(?:desk|console))\b
+        |\bfoh\s+mix\s+(?:position|location)\b
+        |\bbetween\s+(?:the\s+)?"
+            + BoardName
+            + @"(?:\s+platform)?\s+and\s+(?:the\s+)?stage\b
         |\b(?:"
             + BoardName
             + @"|sb)\s+(?:cage|area|section|rail|position|location|booth|clamp(?:ed)?|(?:left|right|rear|front)\s+corner)\b",
