@@ -121,7 +121,13 @@ public sealed record Conflict(
     string Reason,
     Evidence Evidence,
     string? OtherIdentifier = null
-);
+)
+{
+    // Older conflicts kept only the proposed reading. Both citations are
+    // needed when separate lines identify the sets covered by each feed.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Evidence? CurrentEvidence { get; init; }
+}
 
 [JsonConverter(typeof(JsonStringEnumConverter<Confidence>))]
 public enum Confidence

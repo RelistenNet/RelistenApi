@@ -42,7 +42,7 @@ internal static partial class CaptureHardware
     // preamps (CA-9xxx). Only the microphones establish a room feed.
     [GeneratedRegex(
         @"\b(?:
-            pzm | schoeps\w* | neumann\w* | sennheiser | csb | giant\ squids? |
+            m[ -]audio\s+pulsar | pzm | schoeps\w* | neumann\w* | sennheiser | csb | giant\ squids? |
             adk\s+tl | behringer\s+[bc]-?[123]s? | blue\s+mikey | sanken\s+cos |
             marantz\s+em-\d+ | sp-spsm\d+ | cos-\d+(?:pt)? | audix\s+mikes? |
             oktava | mbho\w* | audio[ -]?technica | microtech\s+gefell |
