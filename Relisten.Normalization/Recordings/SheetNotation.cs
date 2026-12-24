@@ -282,6 +282,41 @@ internal static partial class SheetNotation
             );
     }
 
+    internal static Evidence? OpenerHeading(PrintedSong opener, string label, Evidence citation)
+    {
+        // Older proposals only kept the heading in the printed row or the jump's citation.
+        var row = opener.Evidence;
+        var heading = opener.Heading ?? (SupportsSection(row.Quote, label) ? row : citation);
+        if (
+            heading.Line <= 0
+            || heading.Source != row.Source
+            || heading.Line > row.Line
+            || !SupportsSection(heading.Quote, label)
+            || IsUnknownRow(row.Quote, opener.Title)
+        )
+        {
+            return null;
+        }
+
+        // An unidentified song or soundcheck may have been omitted from the
+        // parsed list. Check the first slot before word normalization drops "???".
+        var text = heading.Quote.Trim();
+        var marker = ReadHeading(text) ?? ReadHeading(text[Numbered().Match(text).Length..].Trim());
+        if (marker is { Remainder.Length: > 0 } inline)
+        {
+            var first = InlineList().Split(inline.Remainder, 2)[0];
+            if (
+                IsUnidentifiedSlot(first)
+                || !EvidenceText.StartsWithWords(inline.Remainder, opener.Title)
+            )
+            {
+                return null;
+            }
+        }
+
+        return heading;
+    }
+
     internal static bool SupportsSection(string text, string label)
     {
         text = text.Trim().Trim('{', '}');

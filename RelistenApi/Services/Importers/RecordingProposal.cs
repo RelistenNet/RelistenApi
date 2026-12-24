@@ -150,38 +150,58 @@ internal sealed record RecordingProposal(
             return ArchiveEdits.None;
         }
 
-        // SetPlacement removes unresolved ties. A review entry can describe
-        // the losing reading of a heading that still has a supported placement.
-        var valid =
-            Sets.Length > 1
-            && Sets[0].StartTrack == 1
-            && Sets.Select(s => s.StartTrack)
-                .SequenceEqual(Sets.Select(s => s.StartTrack).Distinct().Order())
-            && Sets.Skip(1)
-                .All(s =>
-                    s.StartTrack <= playback.Length
-                    && s.HeadingMatch
-                        is HeadingMatch.Duration
-                            or HeadingMatch.FileCode
-                            or HeadingMatch.NumberedSequence
-                            or HeadingMatch.ExistingTitle
-                            or HeadingMatch.Model
-                    && s.Support is { OtherIdentifier: null }
-                );
+        var index = vocabulary is { Songs.Count: > 0 } ? vocabulary.Index() : null;
         return new(
-            publishTitles ? PublishTitles(playback, vocabulary, notes).ToArray() : [],
-            valid ? Sets : []
+            publishTitles ? PublishTitles(playback, index, notes).ToArray() : [],
+            PublishSets(playback, index ?? RecordingTitles.TextOnly)
         );
+    }
+
+    private SetStart[] PublishSets(ArchivePlayback[] playback, RecordingTitles titles)
+    {
+        if (Sets.Length < 2 || Sets[0].StartTrack != 1)
+        {
+            return [];
+        }
+
+        // Older proposals kept the printed order separately from the inferred
+        // jump. Check the upstream title before applying any title edits.
+        var sets = Sets.ToArray();
+        for (var i = 1; i < sets.Length; i++)
+        {
+            var position = sets[i].StartTrack;
+            if (position <= sets[i - 1].StartTrack || position > playback.Length)
+            {
+                return [];
+            }
+
+            sets[i] = titles.ConfirmHeading(sets[i], Setlist, playback[position - 1].Title);
+            if (
+                sets[i].Support is not { OtherIdentifier: null }
+                || sets[i].HeadingMatch
+                    is not (
+                        HeadingMatch.Duration
+                        or HeadingMatch.FileCode
+                        or HeadingMatch.NumberedSequence
+                        or HeadingMatch.ExistingTitle
+                        or HeadingMatch.Model
+                    )
+            )
+            {
+                return [];
+            }
+        }
+
+        return sets;
     }
 
     private IEnumerable<PublishedTitle> PublishTitles(
         ArchivePlayback[] playback,
-        SongVocabulary? vocabulary,
+        RecordingTitles? index,
         string notes
     )
     {
         var reviews = Review.ToLookup(c => c.Track);
-        var index = vocabulary is { Songs.Count: > 0 } ? vocabulary.Index() : null;
         var confirmed = Titles
             .Where(t =>
                 t.Position >= 1

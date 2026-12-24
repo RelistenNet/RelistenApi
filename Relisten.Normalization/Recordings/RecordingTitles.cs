@@ -144,6 +144,52 @@ public sealed class RecordingTitles(SongLookup? catalogue = null, bool phishArch
         return Parts(parsed).FirstOrDefault()?.Title;
     }
 
+    /// An inferred jump can agree with a printed opener even when the sheet
+    /// omits the preceding soundcheck. Confirm the chosen file, never move it.
+    public SetStart ConfirmHeading(
+        SetStart start,
+        IReadOnlyList<PrintedSong> list,
+        string originalTitle
+    )
+    {
+        if (
+            start.StartTrack <= 1
+            || start.HeadingMatch != null
+            || start.Support is not { OtherIdentifier: null } support
+        )
+        {
+            return start;
+        }
+
+        // Only the first printed entry can confirm an opener. A later song
+        // may have a file link even when the real opener has none.
+        var opener = list.FirstOrDefault(song => song.Section == start.Label);
+        if (opener?.Track != start.StartTrack || opener.Evidence.Line <= 0)
+        {
+            return start;
+        }
+
+        var heading = SheetNotation.OpenerHeading(opener, start.Label, support.Evidence);
+        if (
+            heading == null
+            || OpeningSong(opener.Title) == null
+            || !SameSongs(
+                TitleParser.Parse(opener.Title),
+                TitleParser.Parse(originalTitle, start.StartTrack)
+            )
+        )
+        {
+            return start;
+        }
+
+        var link = new FileLink(start.StartTrack, LinkBasis.TaggedTitle);
+        return start with
+        {
+            HeadingMatch = link.Basis.OpeningFileMatch(),
+            Support = link.Explain(heading),
+        };
+    }
+
     // Two sheets can agree on a file's timing but disagree on its name.
     // Keep both the printed order and the final decision to leave a gap.
     internal IReadOnlyList<PrintedSong> AttachKnownFiles(

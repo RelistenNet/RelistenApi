@@ -101,10 +101,20 @@ public static partial class RecordingExtractor
             .ToArray();
         FillRepeatedAudio(tracks, material.Titles, review);
 
+        var printed = material.Titles.AttachKnownFiles(list, tracks);
         var starts = primary
             .Starts.Concat(extra?.Starts ?? [])
             .Select(s => LocateHeading(s, primary.Names, material.Titles));
-        var sets = new SetPlacement(tracks, review).Resolve(starts);
+        var sets = new SetPlacement(tracks, review)
+            .Resolve(starts)
+            .Select(start =>
+                material.Titles.ConfirmHeading(
+                    start,
+                    printed,
+                    tracks[start.StartTrack - 1].OriginalTitle
+                )
+            )
+            .ToArray();
         var (venue, location, details) = RecordingFacts.Resolve(
             material,
             [.. primary.Details, .. extra?.Details ?? []],
@@ -120,7 +130,7 @@ public static partial class RecordingExtractor
             details,
             sets,
             tracks,
-            material.Titles.AttachKnownFiles(list, tracks),
+            printed,
             review.DistinctBy(r => (r.Field, r.Track, r.Proposed)).ToArray()
         )
         {
