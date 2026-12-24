@@ -96,7 +96,21 @@ For remaining tags, the importer can remove an audio extension when the artist�
 
 The artist’s song catalog supplies spelling. An exact match can restore the case of an all-caps name or expand an abbreviation like `BOAF` to `Birds of a Feather`. The importer edits the song words in place and checks that the ordered songs, notes, qualifiers and transitions survive. An alias can identify a song without being safe to display. For example, `Axilla II` keeps its version number even when it links to `Axilla`.
 
-The recording supplies the notation, including for artists without a song catalog. A transition in a joined filename survives even when the notes omit it. To add a missing transition, a single printed entry linked to this track must agree with the title and cite the transition. If the taper wrote `OH KEE PA >`, the [reviewed Phish aliases](../../tools/ImportSongAliases/README.md) let listeners see `The Oh Kee Pa Ceremony >`. Display titles omit footnote markers such as `[2]` and `*` at song boundaries. Inline credits, versions and musical sharps stay visible. The original notes remain available on the recording.
+The recording supplies the notation, including for artists without a song catalog. A transition in a joined filename survives even when the notes omit it. To add a missing transition, a single printed entry linked to this track must agree with the title and cite the transition. If the taper wrote `OH KEE PA >`, the [reviewed Phish aliases](../../tools/ImportSongAliases/README.md) let listeners see `The Oh Kee Pa Ceremony >`. Display titles keep the taper’s markers, inline credits, versions and musical sharps.
+
+### Track footnotes
+
+After playback is saved, both importers match the recording’s own notes to the final track titles. For archive.org, linked track sheet lines can also locate markers. Phish.in supplies its native titles and taper notes. Another recording can never supply an explanation.
+
+The v3, v4 and GraphQL track field `footnotes` is an array, empty when no references can be identified. For a title of `Fee[2] >`, a reference can look like this.
+
+```json
+{ "marker": "[2]", "text": "Trey on megaphone", "start": 3, "length": 3 }
+```
+
+Read `start` and `length` as zero-based UTF-16 code units in the exact returned title. Walk the ranges in order, before normalizing or trimming the title. For compact playback, skip only the covered characters. A zero length marks where to insert an explained symbol found only on the sheet. Keep array order for simultaneous insertions. A null `text` preserves a marker printed with the song when its explanation is missing, conflicting or unsafe to display. Other references on that track still stand.
+
+Migration 40 adds nullable `source_tracks.footnotes`. A title edit clears the ranges immediately. Reimport recomputes them even when only the notes changed. A failed refresh rolls back its own writes and logs the source. Existing ranges can remain until a successful refresh if the title stayed the same. There is no separate publication setting or withdrawal step.
 
 The importer runs these checks on cached proposals. After changing an artist’s aliases, rematch that artist first. A display cleanup cannot change the ordered IDs of an already linked track. Mark affected recordings due with `retry_at`. A refresh fetches archive.org metadata. Changes to the vocabulary can invalidate a cached proposal even when the files are unchanged.
 

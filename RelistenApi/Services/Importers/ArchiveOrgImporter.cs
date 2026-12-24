@@ -509,6 +509,7 @@ namespace Relisten.Import
             ).Count();
 
             stats.Created += await SavePlaybackAsync(artist, dbSource, meta, playback, saved.Edits);
+            await TrackFootnoteStore.RefreshAsync(db, dbSource, saved.Edits.Printed ?? [], log);
             return stats;
         }
 

@@ -845,8 +845,16 @@ namespace Relisten.Import
                 );
             }
 
+            var notesChanged = await TrackFootnoteStore.RefreshAsync(
+                recordingDb,
+                dbSource,
+                [],
+                log,
+                includeDescription: false
+            );
             var changed =
-                refresh
+                notesChanged
+                || refresh
                 || !ReferenceEquals(previous, dbSource)
                 || oldType != dbSource.recording_type
                 || oldDetails != dbSource.recording_details;
