@@ -89,7 +89,6 @@ public sealed class CatalogPerformances(DbService db, CatalogSongMetadataReader 
     // The overall budget bounds their sum; the per-statement timeout stops one slow
     // statement before it uses the whole budget. Both report the same timeout.
     private static readonly TimeSpan ReadBudget = TimeSpan.FromSeconds(3);
-    private const string StatementTimeout = "2s";
 
     public async Task<CatalogPerformancePage?> Read(
         Guid artistUuid,
@@ -101,7 +100,12 @@ public sealed class CatalogPerformances(DbService db, CatalogSongMetadataReader 
         budget.CancelAfter(ReadBudget);
         try
         {
-            return await ReadWithinBudget(artistUuid, query, budget.Token);
+            return await CatalogReadSession.RunSearch(
+                db,
+                budget.Token,
+                session => ReadPage(session, artistUuid, query, budget.Token),
+                statementTimeoutSeconds: 2
+            );
         }
         catch (Exception exception)
             when (!cancellationToken.IsCancellationRequested
@@ -115,21 +119,13 @@ public sealed class CatalogPerformances(DbService db, CatalogSongMetadataReader 
         }
     }
 
-    private async Task<CatalogPerformancePage?> ReadWithinBudget(
+    private async Task<CatalogPerformancePage?> ReadPage(
+        CatalogReadSession session,
         Guid artistUuid,
         CatalogPerformanceQuery query,
         CancellationToken cancellationToken
     )
     {
-        await using var session = await CatalogReadSession.Open(db, cancellationToken);
-        await session.Connection.ExecuteAsync(
-            session.Command(
-                $"SET LOCAL statement_timeout = '{StatementTimeout}'",
-                null,
-                cancellationToken
-            )
-        );
-
         var artist = await ReadArtist(session, artistUuid, cancellationToken);
         if (artist is null)
         {

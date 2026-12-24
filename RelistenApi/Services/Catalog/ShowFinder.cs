@@ -14,7 +14,7 @@ public sealed class CatalogShowFinder(
     ShowFinderPage pages
 )
 {
-    public async Task<ShowSearchPageResource?> Read(
+    public Task<ShowSearchPageResource?> Read(
         Guid artistUuid,
         ShowSearchQuery query,
         CancellationToken token
@@ -23,7 +23,22 @@ public sealed class CatalogShowFinder(
         ShowFinderQuery.Validate(query);
         var fingerprint = FinderCursor.Fingerprint(artistUuid, query);
         var after = FinderCursor.Decode(query.Cursor, fingerprint);
-        await using var session = await CatalogReadSession.Open(db, token);
+        return CatalogReadSession.RunSearch(
+            db,
+            token,
+            session => ReadPage(session, artistUuid, query, after, fingerprint, token)
+        );
+    }
+
+    private async Task<ShowSearchPageResource?> ReadPage(
+        CatalogReadSession session,
+        Guid artistUuid,
+        ShowSearchQuery query,
+        FinderPosition? after,
+        string fingerprint,
+        CancellationToken token
+    )
+    {
         var artist = await CatalogPerformances.ReadArtist(session, artistUuid, token);
         if (artist == null)
         {

@@ -387,12 +387,18 @@ public sealed partial class TestV4CatalogHttp
     private const string UnavailableDatabase =
         "Host=127.0.0.1;Port=1;Database=unavailable;Username=relisten;Timeout=1";
 
-    private static async Task WithCatalogReadsUnavailable(Func<Task> exercise)
+    private static Task WithCatalogReadsUnavailable(Func<Task> exercise) =>
+        WithCatalogReadConnection(UnavailableDatabase, exercise);
+
+    private static async Task WithCatalogReadConnection(
+        string connectionString,
+        Func<Task> exercise
+    )
     {
         var previous = DbService.ReadOnlyConnStr;
         try
         {
-            DbService.ReadOnlyConnStr = UnavailableDatabase;
+            DbService.ReadOnlyConnStr = connectionString;
             await exercise();
         }
         finally

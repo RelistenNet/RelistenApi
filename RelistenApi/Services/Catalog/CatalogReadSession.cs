@@ -75,6 +75,40 @@ public sealed class CatalogReadSession : IAsyncDisposable
         }
     }
 
+    internal static async Task<T> RunSearch<T>(
+        DbService db,
+        CancellationToken token,
+        Func<CatalogReadSession, Task<T>> search,
+        int? statementTimeoutSeconds = null
+    )
+    {
+        await using var session = await Open(db, token);
+        try
+        {
+            if (statementTimeoutSeconds is { } seconds)
+            {
+                await session.Connection.ExecuteAsync(
+                    session.Command($"SET LOCAL statement_timeout = '{seconds}s'", null, token)
+                );
+            }
+
+            return await search(session);
+        }
+        catch (Exception error)
+            when (session.Connection.State == ConnectionState.Open
+                && error
+                    is OperationCanceledException
+                        or PostgresException { SqlState: PostgresErrorCodes.QueryCanceled }
+            )
+        {
+            // A timeout during auto-prepare can leave this connector missing result
+            // metadata (npgsql/npgsql#6391). Reset its statements before reuse.
+            await session.Transaction.RollbackAsync();
+            session.Connection.UnprepareAll();
+            throw;
+        }
+    }
+
     public CommandDefinition Command(
         string sql,
         object? parameters,
