@@ -84,6 +84,7 @@ public sealed class CatalogSet : CatalogTimestamps
 
 public sealed class CatalogTrack : CatalogTimestamps
 {
+    public string? footnotes { get; set; }
     public int? short_id { get; set; }
     public string? upstream_title { get; set; }
     public string? UpstreamSlug { get; set; }

@@ -143,6 +143,7 @@ public static partial class V4CatalogProjection
             TrackPosition = value.track_position,
             Duration = value.duration,
             Title = value.title,
+            Footnotes = TrackFootnote.Read(value.footnotes),
             Slug = value.slug,
             Playable =
                 !value.is_orphaned
