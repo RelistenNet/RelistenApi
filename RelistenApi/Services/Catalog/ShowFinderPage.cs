@@ -122,7 +122,7 @@ public sealed class ShowFinderPage(
         var shows = await CatalogEntityReader.ReadShows(session, ids, token);
         await metadata.Apply(session, shows, token);
         var summaries = shows.ToDictionary(s => s.uuid, V4CatalogProjection.ShowSummary);
-        if (!query.HasSongRules)
+        if (!query.HasSongRules())
         {
             var sources = await ReadShowSources(session, ids, query.SoundboardOnly, token);
             return ids.Select(id =>

@@ -6,7 +6,7 @@ using Newtonsoft.Json.Serialization;
 
 namespace Relisten.Search;
 
-// The API reads Newtonsoft JSON. MCP generates its input schema with System.Text.Json.
+// OpenAPI uses the Newtonsoft contract. Finder reads requests and generates MCP schemas with System.Text.Json.
 [JsonObject(
     NamingStrategyType = typeof(SnakeCaseNamingStrategy),
     MissingMemberHandling = MissingMemberHandling.Error
@@ -14,8 +14,7 @@ namespace Relisten.Search;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ShowSearchQuery
 {
-    [Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore]
-    public bool HasSongRules => Songs is { Length: > 0 } || LongJams != null;
+    public bool HasSongRules() => Songs is { Length: > 0 } || LongJams != null;
 
     [Description("Inclusive year range with min and/or max.")]
     public FinderRange? Years { get; init; }

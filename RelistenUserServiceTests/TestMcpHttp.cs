@@ -348,6 +348,18 @@ public sealed partial class TestMcpHttp
         catalog.ShowQueries.Last().GetProperty("limit").GetInt32().Should().Be(12);
     }
 
+    [TestCase("songs")]
+    [TestCase("exclude_song_ids")]
+    public async Task FinderRejectsNullArraysInsteadOfDroppingFilters(string field)
+    {
+        await StartApp();
+        var artist = new Relisten.Identifiers.ArtistId(Guid.NewGuid()).ToString();
+        var query = new Dictionary<string, object?> { [field] = null };
+        var reply = await Call("search_shows", new { artist, query });
+        ErrorText(reply).Should().Contain("array");
+        catalog.ShowQueries.Should().BeEmpty();
+    }
+
     [TestCase(422, "cursor")]
     [TestCase(429, "7 seconds")]
     public async Task FinderReportsHowToRecoverFromCatalogErrors(int status, string guidance)

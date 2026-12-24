@@ -51,7 +51,7 @@ public sealed class CatalogShowFinder(
 
         query = await ShowFinderQuery.Canonicalize(session, songs, artistUuid, query, token);
         if (
-            (query.HasSongRules || query.ExcludeSongIds.Length > 0)
+            (query.HasSongRules() || query.ExcludeSongIds.Length > 0)
             && !await session.Connection.ExecuteScalarAsync<bool>(
                 session.Command(
                     "SELECT EXISTS(SELECT FROM norm.show_finder_artists WHERE artist_uuid=@artistUuid)",

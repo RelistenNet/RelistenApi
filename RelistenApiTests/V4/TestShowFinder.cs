@@ -100,14 +100,11 @@ public sealed partial class TestV4CatalogHttp
             .Be("invalid_cursor");
     }
 
-    [Test]
-    public async Task ShowFinderRejectsTruncatedJsonAsMalformed()
+    [TestCase("""{"songs":[""")]
+    [TestCase("{month:4}")]
+    public async Task ShowFinderRejectsMalformedJson(string json)
     {
-        using var body = new StringContent(
-            """{"songs":[""",
-            System.Text.Encoding.UTF8,
-            "application/json"
-        );
+        using var body = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         using var response = await http.PostAsync(McpArtistPath("/shows/search"), body);
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
@@ -116,8 +113,12 @@ public sealed partial class TestV4CatalogHttp
         """{"songs":[{"key":"s","song_id":"song_00000003","set":{"number":1,"encore":true}}]}"""
     )]
     [TestCase("""{"sort":{"by":"total_seconds","key":"missing"}}""")]
+    [TestCase("""{"has_song_rules":true}""")]
     [TestCase("""{"set_count":2}""")]
     [TestCase("""{"songs":null}""")]
+    [TestCase("""{"month":4.6}""")]
+    [TestCase("""{"soundboard_only":2}""")]
+    [TestCase("""{"long_jams":{"min_songs":1,"min_seconds":300.1}}""")]
     [TestCase("""{"limit":1208925819614629174706176}""")]
     [TestCase("""{"$ref":"1"}""")]
     [TestCase("""{"date_from":"2021-10-25","date_to":"2021-10-24"}""")]

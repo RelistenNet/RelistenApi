@@ -31,6 +31,14 @@ internal sealed class McpCatalogClient(HttpClient client, McpReviewSearchBudget 
             throw new McpCatalogException("Use find to resolve a v4 artist ID.");
         }
 
+        // Null properties are omitted on the wire, where missing lists mean no filter.
+        if (query.Songs is null || query.ExcludeSongIds is null)
+        {
+            throw new McpCatalogException(
+                "Use arrays for songs and exclude_song_ids or omit them."
+            );
+        }
+
         return Send(
             new(HttpMethod.Post, $"api/v4/artists/{Segment(artist)}/shows/search")
             {

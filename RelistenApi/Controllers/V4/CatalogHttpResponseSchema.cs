@@ -36,13 +36,16 @@ internal sealed class CatalogHttpResponseSchema : IOperationFilter
         if (
             context.MethodInfo.DeclaringType == typeof(CatalogPerformanceController)
             && context.MethodInfo.Name == nameof(CatalogPerformanceController.SearchShows)
-            && operation.RequestBody is OpenApiRequestBody body
         )
         {
-            body.Required = true;
+            var json = new OpenApiMediaType();
+            operation.RequestBody = new OpenApiRequestBody
+            {
+                Required = true,
+                Content = new Dictionary<string, OpenApiMediaType> { ["application/json"] = json },
+            };
             operation.Summary =
                 "Find concerts using median song durations and counts across recordings.";
-            var json = body.Content!["application/json"];
             json.Schema = context.SchemaGenerator.GenerateSchema(
                 typeof(ShowSearchQuery),
                 context.SchemaRepository

@@ -244,7 +244,7 @@ internal static class ShowFinderMatches
                     minSongs = q.LongJams?.MinSongs,
                     onlyBoards = q.SoundboardOnly,
                     q.Month,
-                    soundboardOnly = q.SoundboardOnly && !q.HasSongRules,
+                    soundboardOnly = q.SoundboardOnly && !q.HasSongRules(),
                     q.City,
                     q.Region,
                     q.Country,
@@ -299,7 +299,7 @@ internal static class ShowFinderMatches
         CancellationToken token
     )
     {
-        if (!query.HasSongRules)
+        if (!query.HasSongRules())
         {
             return Array.Empty<FinderMatch>().ToLookup(_ => Guid.Empty);
         }

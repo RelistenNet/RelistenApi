@@ -2,12 +2,11 @@ using System;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using Npgsql;
 using Relisten.Api.Models.Api.V4;
 using Relisten.Catalog;
@@ -99,6 +98,11 @@ public sealed class CatalogPerformanceController(
         public string Code { get; } = code;
     }
 
+    private static readonly JsonSerializerOptions FinderJson = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+    };
+
     /// <summary>Find concerts by median song lengths, appearances and set context. Returns at most one recommended recording per show.</summary>
     [HttpPost("shows/search")]
     [Consumes("application/json")]
@@ -112,14 +116,26 @@ public sealed class CatalogPerformanceController(
     [ProducesResponseType(typeof(ShowSearchPageResource), 200)]
     public async Task<IActionResult> SearchShows(
         string artistId,
-        [FromBody] JObject? body,
         [FromServices] CatalogShowFinder finder,
         CancellationToken cancellationToken
     )
     {
-        // MVC reports both truncated JSON and unknown fields against the same
-        // property path. Parse the object before distinguishing invalid filters.
-        if (body == null || !ModelState.IsValid)
+        // Separate malformed JSON (400) from valid JSON with invalid filters (422).
+        // Reading the body here avoids MVC rounding fractional bounds before validation.
+        JsonElement body;
+        try
+        {
+            body = await JsonSerializer.DeserializeAsync<JsonElement>(
+                Request.Body,
+                cancellationToken: cancellationToken
+            );
+        }
+        catch (JsonException)
+        {
+            return Failure(400, "invalid_json", "Send a JSON search object.");
+        }
+
+        if (body.ValueKind != JsonValueKind.Object)
         {
             return Failure(400, "invalid_json", "Send a JSON search object.");
         }
@@ -127,14 +143,9 @@ public sealed class CatalogPerformanceController(
         ShowSearchQuery query;
         try
         {
-            // Treat JSON metadata such as $ref as unknown filters.
-            var serializer = new JsonSerializer
-            {
-                MetadataPropertyHandling = MetadataPropertyHandling.Ignore,
-            };
-            query = body.ToObject<ShowSearchQuery>(serializer)!;
+            query = body.Deserialize<ShowSearchQuery>(FinderJson)!;
         }
-        catch (Exception error) when (error is JsonException or OverflowException)
+        catch (JsonException)
         {
             return Failure(422, "invalid_query", "Check the filter names and values.");
         }
