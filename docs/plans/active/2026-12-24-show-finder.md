@@ -61,9 +61,9 @@ Defer both `set_count` and `complete_only` until we can distinguish complete rec
 
 ## How a concert qualifies
 
-1. **Scope the evidence first.** Start with live, visible shows and recordings using the merge, invalid-file and orphan rules of `norm.song_recording_matches`. Exclusions inspect the entire concert because a missing song on one tape cannot establish absence. Apply recording restrictions such as soundboard to the positive rules before measurement.
+1. **Scope the evidence first.** Ignore sets explicitly labeled Filler because bonus tracks may belong to another concert. Start with live, visible shows and recordings using the merge, invalid-file and orphan rules of `norm.song_recording_matches`. Exclusions inspect the entire concert because a missing song on one tape cannot establish absence. Apply recording restrictions such as soundboard to the positive rules before measurement.
 2. **Require one appearance to satisfy all its musical conditions.** Apply set, position and both segue directions together. If Tweezer opens the set and a later Tweezer leads into YEM, neither proves that the opener led into YEM. The [appearance function](#derive-appearances-from-existing-recording-matches) defines these boundaries for both matching and playback.
-3. **Count appearances independently of files.** Within a file, collapse consecutive matches for the same canonical song, even when noise separates them. Otherwise one file can contribute its full duration twice. A return after another identified song counts again. A separately identified reprise keeps its own ID. Use resolved catalog matches, including those tagged as teases. A title substring alone cannot prove an appearance. When consecutive files could be a split, preserve presence and mark count and timing unknown because a file boundary alone cannot prove a return.
+3. **Count appearances independently of files.** Within a file, collapse consecutive matches for the same canonical song, even when noise separates them. Otherwise one file can contribute its full duration twice. A return after another identified song counts again. A separately identified reprise keeps its own ID. Use resolved catalog matches, including those tagged as teases. A title substring alone cannot prove an appearance. Compare the last identified song of a file with the first of the next file in that set, ignoring noise parts. When consecutive files could be a split, preserve presence and mark count and timing unknown because a file boundary alone cannot prove a return.
 
    **1993-03-16, Set 2.** One tape has a 715-second Tweezer. Another labels parts 1 and 3 of a 714-second file as Tweezer around Sweet Emotion Jam. Counts 1 and 2 yield a median of 1.5, which fails a minimum of two. Only the 715-second standalone file supplies timing. The shared file proves two appearances without telling us how long either lasted.
 
@@ -229,9 +229,12 @@ A valid cursor continues after a catalog or popularity refresh. Each page sees t
 
 ## Backfill after migration 40
 
-Apply migration 41 after #189 lands. Deploy the migration before the API because `/performances` also uses the new edge function. The migration creates empty tables. Run `ScheduledSearchBuildWorkflow` once with the upgraded workers to backfill all approved artists. The manual `--search-build` command runs a different workflow and skips Finder.
+1. Run the new ingestion worker image once with `--migrate` against catalog migration 40. Verify migration 41 on the replica before serving API traffic because `/performances` also uses the new segue function. The migration creates empty tables.
+2. Deploy the ingestion worker and API components from the same revision. The default `./deploy` updates the API and Hangfire worker only.
+3. Trigger the backfill with `temporal schedule trigger --namespace relisten --schedule-id relisten-search-build`. The manual `--search-build` command skips Finder.
+4. Run the query below on the replica. A successful workflow can still have failed artists. Release User Service and mobile only after this query returns no rows and the API smoke tests pass. Both clients expose Finder immediately for artists with normalized catalogs.
 
-Enable MCP and mobile only when this query returns no rows. Until the first successful build for an artist, song filters, exclusions and jam searches for that artist return 503. A successful build with zero matches counts as ready. Show-only browsing remains available.
+Until an artist’s first successful build, song filters, exclusions and jam searches return 503. Show-only browsing remains available. A successful build with zero matches counts as ready.
 
 ```sql
 SELECT a.slug
@@ -240,7 +243,7 @@ LEFT JOIN norm.show_finder_artists built ON built.artist_uuid=a.uuid
 WHERE f.norm_catalogue AND built.artist_uuid IS NULL;
 ```
 
-For a failed artist, rerun `SELECT norm.refresh_song_recording_stats(uuid) FROM artists WHERE slug = 'phish'` with the affected slug. The stats, discovery medians and `refreshed_at` commit together. On failure the previous build remains readable. If the application rolls back, leave migration 41 in place.
+For a failed artist, run `SELECT norm.refresh_song_recording_stats(uuid) FROM artists WHERE slug = 'phish'` on the primary with the affected slug, then repeat the replica check. The stats, discovery medians and `refreshed_at` commit together. On failure the previous build remains readable. Keep migration 41 in the rollback build. An older API image can fail startup when the database is ahead of its migrations.
 
 ## Release checks
 
@@ -251,9 +254,9 @@ For a failed artist, rerun `SELECT norm.refresh_song_recording_stats(uuid) FROM 
    Run the HTTP segue tests in `RelistenApiTests/V4/TestMcpCatalogHttp.cs` before and after extracting `norm.song_segue_edges`. The incoming filter must still find Fire on the Mountain after Scarlet Begonias. The outgoing filter must report Fire as Scarlet’s next song and stop matching when only the segue flag is cleared.
 
 2. **Measure the full request.** On a production-sized copy compare observations with direct reads. Exercise named intersections and broad discovery across dense and sparse artists, set and soundboard filters, year ranges and deep pages. Include all three distributions, evidence filtering, year bins, totals, popularity ordering, page recommendations, projection and serialization. Record cold and warm p50/p95, response bytes, commands and `EXPLAIN (ANALYZE, BUFFERS)` including spills. Inspect the page plan on a many-tape artist. Confirm the matcher stays within the page’s shows even when it reads all their tapes. Check for an artist-wide scan, repeated matcher calls and per-show round trips. Repeat during thin and full refreshes. Measure rebuild time, WAL, lock waits and pool pressure. Measure concurrent Finder and performance searches alongside ordinary catalog traffic. Check cancellation and recovery at deployment replica count.
-3. **Gate expensive searches.** Proposed targets at intended concurrency are warm HTTP p95 below 500 ms for 25 results and at most 5% regression in unrelated catalog p95 against identical traffic. Keep broad discovery disabled if it misses. Never fall back to unrestricted live matching.
+3. **Check performance.** Target warm HTTP p95 below 500 ms for 25 results and at most 5% regression in unrelated catalog p95 against identical traffic. Never fall back to unrestricted live matching.
 4. **Verify MCP separately.** Extend `RelistenUserServiceTests/TestMcpHttp.cs` inventory and schema coverage. Call anonymously and linked against a recording stub. Check one credential-free POST, omitted and explicit limits, page parity, serialized size, invalid cursor, throttling and cancellation. In a disposable account verify preview makes no writes, an oversized edit leaves the playlist untouched and retrying an approved edit creates no duplicates.
-5. **Deploy additively.** Backfill before enabling search. Probe the route from User Service before advertising the tool. Release mobile and MCP independently. Withdraw a failing tool or disable the affected search mode while retaining the route and rows for installed clients. Pause faulty refreshes and rerun affected artists after repair.
+5. **Deploy additively.** After backfill, verify a song intersection, long jams and performance segues from User Service before advertising the tool. Release mobile and MCP independently. Retain the route and rows for installed clients. Pause faulty refreshes and rerun affected artists after repair.
 
 ## Follow-up to align /performances
 
