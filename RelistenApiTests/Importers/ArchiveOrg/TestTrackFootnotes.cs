@@ -9,6 +9,127 @@ namespace RelistenApiTests.Importers.ArchiveOrg;
 [TestFixture]
 internal class TestTrackFootnotes
 {
+    [TestCase("Acoustic, without microphones.")]
+    [TestCase("Originally recorded by The Pixies.")]
+    [TestCase("Acoustic off-stage, source is SP-CMC-4 > CA-BB > Tascam DR-07")]
+    [TestCase("Soundboard technical difficulty @ 6:08 on d1tr02")]
+    public void KeepTheTapersExplanationEvenWhenItDescribesTheRecording(string note)
+    {
+        var reader = new TrackFootnotes($"Hot Water ^\n^ {note}", null, []);
+        reader.Read([(1, "Hot Water ^")]).Single().Single().Text.Should().Be(note);
+    }
+
+    [TestCase(null, "Originally recorded by The Pixies.")]
+    [TestCase("Fee *\n* Tape flip at 2:31", "Tape flip at 2:31")]
+    public void FillFromASeparateCreditWithoutDisplacingARepair(string? sheet, string expected)
+    {
+        var reader = new TrackFootnotes(
+            "Fee *",
+            "* Originally recorded by The Pixies.",
+            [],
+            sheet == null ? [] : [new("show.txt", sheet)]
+        );
+        reader.Read([(1, "Fee *")]).Single().Single().Text.Should().Be(expected);
+    }
+
+    [Test]
+    public void DistinguishAMarkedSongFromAnEarlierTransferStep()
+    {
+        var reader = new TrackFootnotes(
+            "Ricky Marten * >",
+            null,
+            [],
+            [
+                new(
+                    "show.txt",
+                    "Transfer: DAT > WaveLab * > WAV\n* WaveLab 6.0, both channels boosted\nRicky Marten * >\n* with a Brent Black jam"
+                ),
+            ]
+        );
+        reader
+            .Read([(1, "Ricky Marten * >")])
+            .Single()
+            .Single()
+            .Text.Should()
+            .Be("with a Brent Black jam");
+    }
+
+    [Test]
+    public void ReadNumberedGuestCreditsAboveTheSongsButIgnoreRecordingComments()
+    {
+        var reader = new TrackFootnotes(
+            "Wang Dang Doodle [1] *",
+            null,
+            [],
+            [
+                new(
+                    "show.txt",
+                    "-- [1] w/Clarence Clemons on sax\n* With permission from the band\nWang Dang Doodle [1] *"
+                ),
+            ]
+        );
+        reader
+            .Read([(1, "Wang Dang Doodle [1] *")])
+            .Single()
+            .Select(n => n.Text)
+            .Should()
+            .Equal("w/Clarence Clemons on sax", null);
+    }
+
+    [Test]
+    public void KeepANamedGroupCreditWhenTheRosterContinuesBelow()
+    {
+        var reader = new TrackFootnotes(
+            "Julius *\n* w/ The Cosmic Country Horns:\nCarl Gerhard - trumpet\nMichael Ray - trumpet",
+            null,
+            []
+        );
+        reader
+            .Read([(1, "Julius *")])
+            .Single()
+            .Single()
+            .Text.Should()
+            .Be("w/ The Cosmic Country Horns");
+    }
+
+    [Test]
+    public void OnlyReadAnUnpairedClosingBracketBelowItsReferenceAndExcludePlayableSongs()
+    {
+        var reader = new TrackFootnotes(
+            "1] With Jane Doe\nTube [1]\nWilson [2]\nFee [3]\n2] Jo Lampert as Errand Wolfe\n3] Sample in a Jar",
+            null,
+            []
+        );
+        reader
+            .Read([(1, "Tube [1]"), (2, "Wilson [2]"), (3, "Fee [3]"), (4, "Sample in a Jar")])
+            .SelectMany(n => n)
+            .Select(n => n.Text)
+            .Should()
+            .Equal(null, "Jo Lampert as Errand Wolfe", null);
+    }
+
+    [Test]
+    public void PreferAnExplicitCreditAndNeverCarryItIntoALaterSet()
+    {
+        var reader = new TrackFootnotes(
+            "Bird Song *\nDeal *",
+            null,
+            [],
+            [
+                new(
+                    "show.txt",
+                    "* With Jane Doe\nSet 1\nBird Song *\n* w/ Jane Doe on vocals\nSet 2\nDeal *"
+                ),
+            ]
+        );
+        reader
+            .Read([(1, "Bird Song *"), (2, "Deal *")])
+            .SelectMany(n => n)
+            .Select(n => n.Text)
+            .Should()
+            .Equal("w/ Jane Doe on vocals", null);
+    }
+
     [Test]
     public void DoNotReplaceAGuestCreditWithAHeaderAboutTheWholeRecording()
     {

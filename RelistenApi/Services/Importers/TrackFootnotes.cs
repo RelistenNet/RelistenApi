@@ -241,12 +241,20 @@ internal sealed partial class TrackFootnotes
         // Prefer a direct definition for a visibly marked song. If the
         // citation exists only on a sheet, check that sheet's legend first.
         var direct = cited.Contains((song, marker)) ? metadata.Explain(marker, song) : null;
-        if (direct != null && visible.Contains((song, marker)))
+        var visibleHere = visible.Contains((song, marker));
+        if (visibleHere && direct is { IsFallback: false } known)
         {
-            return direct;
+            return known.Text;
         }
 
         string? explanation = null;
+        HashSet<string>? fallbacks = null;
+        if (visibleHere && direct is { IsFallback: true } credit)
+        {
+            fallbacks = new(StringComparer.OrdinalIgnoreCase) { credit.Text };
+            direct = null;
+        }
+
         foreach (var sheet in sheets)
         {
             if (sheet.Citation(song, marker, position, occurrences[song] == 1) is not int line)
@@ -267,16 +275,26 @@ internal sealed partial class TrackFootnotes
             {
                 continue;
             }
+            if (reading.IsFallback)
+            {
+                if (marker.StartsWith('[') && occurrences.ContainsKey(Key(reading.Text)))
+                {
+                    continue;
+                }
+                fallbacks ??= new(StringComparer.OrdinalIgnoreCase);
+                fallbacks.Add(reading.Text);
+                continue;
+            }
             if (
                 explanation != null
-                && !string.Equals(explanation, reading, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(explanation, reading.Text, StringComparison.OrdinalIgnoreCase)
             )
             {
                 return null;
             }
-            explanation = reading;
+            explanation = reading.Text;
         }
-        return explanation ?? direct;
+        return explanation ?? direct?.Text ?? (fallbacks?.Count == 1 ? fallbacks.Single() : null);
     }
 
     private bool IsReference(string title, Part part, Reference reference, string? explanation)

@@ -12,40 +12,80 @@ namespace Relisten.Import;
 internal sealed partial class FootnoteLegend
 {
     private readonly Dictionary<string, Dictionary<string, int>> definitions = new();
+    private readonly Dictionary<string, HashSet<string>> fallbacks = new();
 
-    public string? Explain(string marker, string song, int? citation = null)
+    public readonly record struct Reading(string Text, bool IsFallback = false);
+
+    public Reading? Explain(string marker, string song, int? citation = null)
     {
         if (!definitions.TryGetValue(marker, out var entries))
+        {
+            return
+                fallbacks.TryGetValue(marker, out var options)
+                && options.Count == 1
+                && MatchesSong(options.Single(), song)
+                ? new Reading(options.Single(), true)
+                : null;
+        }
+
+        var direct = Explicit(entries, song, citation);
+        if (direct != null || citation == null)
+        {
+            return direct;
+        }
+
+        // An asterisk in a transfer chain can have a separate definition
+        // above the songs. Only consider notes following this citation.
+        if (entries.Any(e => e.Value < citation && Performance().IsMatch(e.Key)))
         {
             return null;
         }
 
+        var notes = entries
+            .Where(e => e.Value > citation && !Boilerplate().IsMatch(e.Key))
+            .Select(e => e.Key)
+            .Take(2)
+            .ToArray();
+        return notes.Length == 1 && IsTrackNote(notes[0], song)
+            ? new Reading(notes[0], true)
+            : null;
+    }
+
+    private static Reading? Explicit(Dictionary<string, int> entries, string song, int? citation)
+    {
         var text = entries.Count == 1 ? entries.Keys.Single() : NamedRepair(entries.Keys, song);
         if (text == null || !Usable(text))
         {
             return null;
         }
 
-        if (citation == null)
-        {
-            return Timestamp().IsMatch(text) ? null : text;
-        }
-        if (
-            entries[text] <= citation
-            || Wrapped().IsMatch(text)
-            || EmbeddedMarker().IsMatch(text)
-            || text.EndsWith(" -", StringComparison.Ordinal)
-            || text.Contains("---", StringComparison.Ordinal)
-            || Equipment().IsMatch(text)
-        )
+        // A performance credit must never displace a song-specific note
+        // from another document (a patch or a missing intro, for example).
+        var performance =
+            text.Contains("originally recorded by", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("without microphones", StringComparison.OrdinalIgnoreCase);
+        if (performance && (!CompleteCredit(text) || !MatchesSong(text, song)))
         {
             return null;
         }
 
+        if (citation == null)
+        {
+            return Timestamp().IsMatch(text) ? null : new Reading(text, performance);
+        }
+
+        if (entries[text] <= citation || !Standalone(text) || Equipment().IsMatch(text))
+        {
+            return null;
+        }
+
+        return MatchesSong(text, song) ? new Reading(text, performance) : null;
+    }
+
+    private static bool MatchesSong(string text, string song)
+    {
         var only = OnlySong().Match(text);
-        return only.Success && TitleNormalizer.Normalize(only.Groups[1].Value, false) != song
-            ? null
-            : text;
+        return !only.Success || TitleNormalizer.Normalize(only.Groups[1].Value, false) == song;
     }
 
     // "Bird Song - clipping at 1:28" names the affected song. A phrase
@@ -64,8 +104,12 @@ internal sealed partial class FootnoteLegend
         return matches.Length == 1 ? matches[0] : null;
     }
 
-    public void Read(string[] source, bool expanded = false)
+    public void Read(
+        string[] source,
+        IReadOnlyDictionary<string, (int First, int Last)>? citations = null
+    )
     {
+        var expanded = citations != null;
         var lines = source
             .SelectMany(
                 (line, i) =>
@@ -82,7 +126,8 @@ internal sealed partial class FootnoteLegend
                 continue;
             }
 
-            var match = Definition().Match(line);
+            var repaired = expanded && FootnoteLines.MissingBracket().IsMatch(line);
+            var match = Definition().Match(repaired ? "[" + line : line);
             if (!match.Success)
             {
                 match = Credit().Match(line);
@@ -106,18 +151,98 @@ internal sealed partial class FootnoteLegend
                 continue;
             }
 
-            if (!definitions.TryGetValue(marker, out var entries))
-            {
-                definitions[marker] = entries = new(StringComparer.OrdinalIgnoreCase);
-            }
-            // Prefer the spelling in the last copy, usually the taper notes.
-            entries.Remove(definition);
-            entries[definition] = lines[i].Number;
+            var range = citations?.GetValueOrDefault(marker) ?? default;
+            Store(marker, definition, lines[i].Number, range, repaired);
         }
+    }
+
+    private void Store(
+        string marker,
+        string text,
+        int line,
+        (int First, int Last) range,
+        bool repaired
+    )
+    {
+        // A song number like "1]" is a possible definition only below all
+        // matching [1] references. A guest list belongs above the first one.
+        if (repaired)
+        {
+            if (range.Last > 0 && range.Last < line)
+            {
+                AddFallback(marker, text);
+            }
+        }
+        else if (line < range.First && IsGuestCredit(text))
+        {
+            AddFallback(marker, text);
+        }
+        else
+        {
+            AddDefinition(marker, text, line);
+        }
+    }
+
+    // A timestamp or equipment chain can explain exactly what happened on
+    // a marked track. Require the complete note on the song's own sheet.
+    private static bool IsTrackNote(string text, string song) =>
+        text.Length is >= 2 and <= 1024
+        && CompleteCredit(text)
+        && IsComplete(text)
+        && Standalone(text)
+        && !OtherMarker().IsMatch(text)
+        && !text.Contains("[removed]", StringComparison.Ordinal)
+        && MatchesSong(text, song)
+        && RecordingTextFilter.Filter(text) == text;
+
+    private static bool Standalone(string text) =>
+        !Wrapped().IsMatch(text)
+        && !EmbeddedMarker().IsMatch(text)
+        && !text.EndsWith(" -", StringComparison.Ordinal)
+        && !text.Contains("---", StringComparison.Ordinal);
+
+    private static bool CompleteCredit(string text) =>
+        !text.Contains(" = ", StringComparison.Ordinal)
+        && !text.EndsWith('~')
+        && (
+            !text.Contains(". ", StringComparison.Ordinal)
+            || !char.IsDigit(text[^1])
+            || Timestamp().IsMatch(text)
+        );
+
+    private void AddFallback(string marker, string text)
+    {
+        if (!Usable(text) || !CompleteCredit(text))
+        {
+            return;
+        }
+        if (!fallbacks.TryGetValue(marker, out var options))
+        {
+            fallbacks[marker] = options = new(StringComparer.OrdinalIgnoreCase);
+        }
+        options.Add(text);
+    }
+
+    private void AddDefinition(string marker, string text, int number)
+    {
+        if (!definitions.TryGetValue(marker, out var entries))
+        {
+            definitions[marker] = entries = new(StringComparer.OrdinalIgnoreCase);
+        }
+        // Prefer the spelling in the last copy, usually the taper notes.
+        entries.Remove(text);
+        entries[text] = number;
     }
 
     private static string? Complete(string marker, string text, string next, bool expanded)
     {
+        // A named ensemble is a complete credit. Leave the roster on the
+        // sheet instead of guessing how many lines belong to it.
+        if (expanded && text.EndsWith(':') && Musician().IsMatch(next))
+        {
+            return IsGuestCredit(text) ? text[..^1] : null;
+        }
+
         if (text.EndsWith(marker, StringComparison.Ordinal))
         {
             // "* First time played *" is a note. "* 24 bit recording *"
@@ -158,13 +283,24 @@ internal sealed partial class FootnoteLegend
         return text;
     }
 
-    private static bool Usable(string text) =>
-        text.Length is >= 3 and <= 260
-        && text.Count(c => c == '(') == text.Count(c => c == ')')
+    // A second sentence can indicate a credit for an earlier set. A
+    // second "on" can limit an instrument credit to a particular song.
+    private static bool IsGuestCredit(string text) =>
+        GuestCredit().IsMatch(text)
+        && !text.Contains(". ", StringComparison.Ordinal)
+        && text.IndexOf(" on ", StringComparison.OrdinalIgnoreCase)
+            == text.LastIndexOf(" on ", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsComplete(string text) =>
+        text.Count(c => c == '(') == text.Count(c => c == ')')
         // A heading like "Featuring guest vocalists:" needs the list
         // below it. A heading alone cannot explain a track.
         && !text.EndsWith(':')
-        && !Continues().IsMatch(text)
+        && !Continues().IsMatch(text);
+
+    private static bool Usable(string text) =>
+        text.Length is >= 3 and <= 260
+        && IsComplete(text)
         && !Heading().IsMatch(text)
         && !Noise().IsMatch(text)
         && (!Timestamp().IsMatch(text) || Repair().IsMatch(text))
@@ -185,24 +321,57 @@ internal sealed partial class FootnoteLegend
     private static partial Regex Credit();
 
     [GeneratedRegex(
+        @"^(?i:w/|with\s+)\s*(?!(?i:special guests?\b))(?:the )?\p{Lu}[\p{L}’.'-]+\s+\p{Lu}",
+        RegexOptions.None,
+        250
+    )]
+    private static partial Regex GuestCredit();
+
+    [GeneratedRegex(
+        @"^[\p{L}.'’ -]{2,46}(?: [-–] | on |, | \()(?:alto |tenor |baritone )?(?:trumpet|sax(?:ophone)?|trombone|guitar|bass|drums|vocals?)\b",
+        RegexOptions.IgnoreCase,
+        250
+    )]
+    private static partial Regex Musician();
+
+    [GeneratedRegex(
         @"(?:[,/&+(]|\b(?:and|with|the|on|or|at|to|as|of|through|a|in|into|by|from|during|an|featuring|including|but|his|her|for|until|than))$",
         RegexOptions.IgnoreCase,
         250
     )]
     private static partial Regex Continues();
 
-    [GeneratedRegex(@"\b(?:were|was|that)$", RegexOptions.IgnoreCase, 250)]
+    [GeneratedRegex(@"\b(?:were|was|that|so|also)$", RegexOptions.IgnoreCase, 250)]
     private static partial Regex Wrapped();
 
+    private const string Header =
+        @"^(?:\d+[.):]\s|(?:notes?|lineage|transferred?|set\s*\d|disc|thanks|please|uploaded|equipment|metadata)\b)";
+    private const string BoilerplateWords =
+        @"\b(?:download|seeding|tracker|setlist|please|do not sell)\b";
+
     [GeneratedRegex(
-        @"^(?:\d+[.):]\s|(?:notes?|source|lineage|taped?(?! flip)|transferred?|set\s*\d|disc|recording|thanks|please|uploaded|equipment|metadata)\b)",
+        Header + @"|^(?:source|taped?(?! flip)|recording)\b",
         RegexOptions.IgnoreCase,
         250
     )]
     private static partial Regex Heading();
 
     [GeneratedRegex(
-        @"[<>]|\b(?:flac|shn|md5|kbps|khz|bit|download|seeding|tracker|recorded by|taped by|taper|microphones|transfer|setlist|copyright|please|do not sell)\b|\[removed\]|[*#@†‡^$]+\s*\w",
+        Header
+            + "|"
+            + BoilerplateWords
+            + @"|^(?:source(?![, :]+tracks?\b)|recorded by|recorded and transferred|taped by)\b|total run time",
+        RegexOptions.IgnoreCase,
+        250
+    )]
+    private static partial Regex Boilerplate();
+
+    [GeneratedRegex(@"[*#†‡^$]+\s*\w|@+\s*\p{L}", RegexOptions.None, 250)]
+    private static partial Regex OtherMarker();
+
+    [GeneratedRegex(
+        BoilerplateWords
+            + @"|[<>]|\b(?:flac|shn|md5|kbps|khz|bit|(?<!originally )recorded by|taped by|taper|(?<!without )microphones|transfer|copyright)\b|\[removed\]|[*#@†‡^$]+\s*\w",
         RegexOptions.IgnoreCase,
         250
     )]

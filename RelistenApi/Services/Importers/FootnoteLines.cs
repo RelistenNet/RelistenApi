@@ -18,7 +18,9 @@ internal static partial class FootnoteLines
     // legend separately, e.g. "Notes: * debut ** acoustic *** with guests".
     public static IEnumerable<string> Definitions(string line)
     {
-        var body = Header().Replace(line, "");
+        var body = line.StartsWith("-- ", StringComparison.Ordinal)
+            ? line[3..]
+            : Header().Replace(line, "");
         body = Parenthetical().Replace(body, "$1 ");
         body = Player().Replace(body, "$2 $1");
         if (!body.StartsWith('*'))
@@ -47,11 +49,14 @@ internal static partial class FootnoteLines
     private static partial Regex Spaces();
 
     [GeneratedRegex(
-        @"^(?:(?:comments?|notes?|footnotes?)\s*[:-]\s*|--\s+|/|[^*]*?\s+(?=\*+w(?:ith\b|/|\s+)[^*]*\*\*))(?=[*#@^])",
+        @"^(?:(?:comments?|notes?|footnotes?)\s*[:-]\s*|/|[^*]*?\s+(?=\*+w(?:ith\b|/|\s+)[^*]*\*\*))(?=[*#@^])",
         RegexOptions.IgnoreCase,
         250
     )]
     private static partial Regex Header();
+
+    [GeneratedRegex(@"^[1-9]\d?\]\s+", RegexOptions.None, 250)]
+    public static partial Regex MissingBracket();
 
     [GeneratedRegex(@"^\(([*@#^]+)\)\s+", RegexOptions.None, 250)]
     private static partial Regex Parenthetical();

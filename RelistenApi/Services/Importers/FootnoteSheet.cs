@@ -21,7 +21,6 @@ internal sealed class FootnoteSheet
         IEnumerable<PrintedSong>? printed = null
     )
     {
-        legend.Read(text, expanded: true);
         foreach (var entry in printed ?? [])
         {
             var evidence = entry.Evidence;
@@ -37,6 +36,7 @@ internal sealed class FootnoteSheet
             }
         }
 
+        var ranges = new Dictionary<string, (int First, int Last)>();
         for (int i = 0; i < text.Length; i++)
         {
             if (!FootnoteLines.HasMarker(text[i]))
@@ -48,6 +48,10 @@ internal sealed class FootnoteSheet
             {
                 foreach (var reference in part.References)
                 {
+                    var marker = reference.Marker;
+                    ranges[marker] = ranges.TryGetValue(marker, out var previous)
+                        ? (previous.First, i + 1)
+                        : (i + 1, i + 1);
                     var key = (TitleNormalizer.Normalize(part.Name, false), reference.Marker);
                     if (!lines.TryGetValue(key, out var citations))
                     {
@@ -57,11 +61,11 @@ internal sealed class FootnoteSheet
                 }
             }
         }
+
+        legend.Read(text, ranges);
     }
 
-    // A starred comment above the track list may describe the entire
-    // recording. Only a definition below the printed song can explain it.
-    public string? Explain(string song, string marker, int line) =>
+    public FootnoteLegend.Reading? Explain(string song, string marker, int line) =>
         legend.Explain(marker, song, line);
 
     public int? Citation(string song, string marker, int position, bool unique)
