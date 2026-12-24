@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Hangfire;
 using Microsoft.AspNetCore.Mvc;
@@ -18,14 +19,19 @@ public abstract class CatalogControllerBase(ILogger logger, PopularityRefreshReq
         string id,
         string prefix,
         Func<Guid, Task<T?>> read,
-        bool cacheable = true
+        bool cacheable = true,
+        CancellationToken? budget = null
     )
         where T : class =>
         UuidTypeId.TryParse(id, prefix, out var uuid)
-            ? Execute(() => read(uuid), cacheable)
+            ? Execute(() => read(uuid), cacheable, budget)
             : Task.FromResult<IActionResult>(InvalidId(prefix));
 
-    protected async Task<IActionResult> Execute<T>(Func<Task<T?>> read, bool cacheable = true)
+    protected async Task<IActionResult> Execute<T>(
+        Func<Task<T?>> read,
+        bool cacheable = true,
+        CancellationToken? budget = null
+    )
         where T : class
     {
         if (!ModelState.IsValid)
@@ -42,7 +48,7 @@ public abstract class CatalogControllerBase(ILogger logger, PopularityRefreshReq
             }
             // Readers have disposed their snapshots. Freshness never changes the
             // represented data; queue one batch before publishing its validator.
-            await refresh.EnqueueStale(HttpContext.RequestAborted);
+            await refresh.EnqueueStale(budget ?? HttpContext.RequestAborted);
             return new CatalogJsonResult(resource, cacheable);
         }
         catch (CatalogRetiredResourceException)

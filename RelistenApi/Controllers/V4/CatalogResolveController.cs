@@ -23,7 +23,7 @@ public sealed class CatalogResolveController(
     [HttpPost("resolve")]
     [Consumes("application/json")]
     [RequestSizeLimit(CatalogResolveValidation.MaxBodyBytes)]
-    [CatalogResolveBodyLimit]
+    [CatalogBodyLimit("Resolver requests may contain at most 128 KiB.")]
     [ProducesResponseType(typeof(CatalogResolveResource), 200)]
     [ProducesResponseType(typeof(ProblemDetails), 400)]
     [ProducesResponseType(typeof(ProblemDetails), 413)]

@@ -46,6 +46,18 @@ internal static class CatalogBrowseMembership
             : "NOT EXISTS (SELECT 1 FROM mappings m WHERE m.setlist_song_uuid=raw.uuid)")}}
         """;
 
+    // The outer query supplies the surviving venue v. Browse uses ILIKE
+    // and Finder checks literal tokens against the same names.
+    internal const string VenueNames = """
+        WITH RECURSIVE names AS (
+          SELECT v.id,v.name,ARRAY[v.id] path
+          UNION ALL
+          SELECT old.id,old.name,n.path || old.id FROM names n
+          JOIN norm.venues old ON old.merged_into=n.id
+          WHERE cardinality(n.path)<32 AND NOT old.id=ANY(n.path)
+        ) SELECT 1 FROM names n LEFT JOIN norm.venue_names alias ON alias.venue_id=n.id
+        """;
+
     internal static string Venues(CatalogCollection collection) =>
         $$"""
             WITH RECURSIVE assignments AS (
@@ -74,14 +86,8 @@ internal static class CatalogBrowseMembership
             WHERE av.artist_show_count>0 AND {{ArtistScope(collection)}}
               AND (r.search IS NULL OR v.city ILIKE r.search OR v.region ILIKE r.search OR v.country ILIKE r.search
                 OR EXISTS (
-                  WITH RECURSIVE names AS (
-                    SELECT v.id,v.name,ARRAY[v.id] path
-                    UNION ALL
-                    SELECT old.id,old.name,n.path || old.id FROM names n
-                    JOIN norm.venues old ON old.merged_into=n.id
-                    WHERE cardinality(n.path)<32 AND NOT old.id=ANY(n.path)
-                  ) SELECT 1 FROM names n LEFT JOIN norm.venue_names alias ON alias.venue_id=n.id
-                    WHERE n.name ILIKE r.search OR alias.name ILIKE r.search
+                  {{VenueNames}}
+                  WHERE n.name ILIKE r.search OR alias.name ILIKE r.search
                 ) OR EXISTS (
                   SELECT 1 FROM resolved ass JOIN venues raw ON raw.id=ass.imported_id
                   WHERE ass.artist_venue_id=av.id

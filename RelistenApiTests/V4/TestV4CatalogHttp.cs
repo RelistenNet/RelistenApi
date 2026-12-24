@@ -326,6 +326,12 @@ public sealed partial class TestV4CatalogHttp
                 .GetValue<string>()
                 .Should()
                 .Be("Imported Civic Center");
+            // The spelling alias exists only on the retired venue.
+            var found = await SearchShows(new { q = "Areena" });
+            found["items"]!
+                .AsArray()
+                .Should()
+                .Contain(item => item!["show"]!["id"]!.GetValue<string>() == ShowId(4));
             var transition = show["artist_venue"]!["venue"]!["name_periods"]![2]!;
             transition["name"]!.GetValue<string>().Should().Be("Survivor Official");
             transition["valid_from"]!.GetValue<string>().Should().Be("1996-01-01");

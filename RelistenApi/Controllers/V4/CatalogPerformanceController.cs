@@ -6,10 +6,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Npgsql;
+using Relisten.Api.Models.Api.V4;
 using Relisten.Catalog;
 using Relisten.Identifiers;
 using Relisten.Normalization;
+using Relisten.Search;
 using Relisten.Services.Popularity;
 
 namespace Relisten.Controllers.V4;
@@ -93,6 +97,72 @@ public sealed class CatalogPerformanceController(
     private sealed class ReviewQueryRejected(string code, string message) : Exception(message)
     {
         public string Code { get; } = code;
+    }
+
+    /// <summary>Find concerts by median song lengths, appearances and set context. Returns at most one recommended recording per show.</summary>
+    [HttpPost("shows/search")]
+    [Consumes("application/json")]
+    [RequestSizeLimit(32768)]
+    [CatalogBodyLimit("Show Finder requests may contain at most 32 KiB.")]
+    [ProducesResponseType(typeof(ProblemDetails), 400)]
+    [ProducesResponseType(typeof(ProblemDetails), 404)]
+    [ProducesResponseType(typeof(ProblemDetails), 413)]
+    [ProducesResponseType(typeof(ProblemDetails), 422)]
+    [ProducesResponseType(typeof(ProblemDetails), 503)]
+    [ProducesResponseType(typeof(ShowSearchPageResource), 200)]
+    public async Task<IActionResult> SearchShows(
+        string artistId,
+        [FromBody] JObject? body,
+        [FromServices] CatalogShowFinder finder,
+        CancellationToken cancellationToken
+    )
+    {
+        // MVC reports both truncated JSON and unknown fields against the same
+        // property path. Parse the object before distinguishing invalid filters.
+        if (body == null || !ModelState.IsValid)
+        {
+            return Failure(400, "invalid_json", "Send a JSON search object.");
+        }
+
+        ShowSearchQuery query;
+        try
+        {
+            // Treat JSON metadata such as $ref as unknown filters.
+            var serializer = new JsonSerializer
+            {
+                MetadataPropertyHandling = MetadataPropertyHandling.Ignore,
+            };
+            query = body.ToObject<ShowSearchQuery>(serializer)!;
+        }
+        catch (Exception error) when (error is JsonException or OverflowException)
+        {
+            return Failure(422, "invalid_query", "Check the filter names and values.");
+        }
+
+        if (query.VenueId != null && !IsVenue(query.VenueId))
+        {
+            return InvalidId("venue");
+        }
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(TimeSpan.FromSeconds(15));
+        try
+        {
+            return await Read(
+                artistId,
+                ArtistId.Prefix,
+                uuid => finder.Read(uuid, query, budget.Token),
+                cacheable: false,
+                budget: budget.Token
+            );
+        }
+        catch (FinderInputException error)
+        {
+            return Failure(422, error.Code, error.Message);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return Failure(503, "finder_timeout", "Search timed out. Try a narrower query.");
+        }
     }
 
     [HttpGet("performances")]
