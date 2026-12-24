@@ -213,7 +213,12 @@ public sealed partial class TestMcpHttp
             .GetProperty("tools")
             .EnumerateArray()
             .ToDictionary(tool => tool.GetProperty("name").GetString()!);
-        tools.Should().HaveCount(14);
+        tools.Should().HaveCount(15);
+        tools["search_shows"]
+            .GetProperty("inputSchema")
+            .GetRawText()
+            .Should()
+            .Contain("min_seconds");
         tools["find"]
             .GetProperty("_meta")
             .GetProperty("securitySchemes")[0]
@@ -297,6 +302,73 @@ public sealed partial class TestMcpHttp
             .GetString()
             .Should()
             .Contain("tastes");
+    }
+
+    [Test]
+    public async Task FinderPostsOneTypedQueryAndPreservesTheCatalogPage()
+    {
+        await StartApp(catalogResponse: _ => new
+        {
+            items = new[] { new { recommended = new { source_id = "source_example" } } },
+            next_cursor = "next",
+        });
+        var artist = new Relisten.Identifiers.ArtistId(Guid.NewGuid()).ToString();
+        var query = new
+        {
+            songs = new[]
+            {
+                new
+                {
+                    key = "tw",
+                    song_id = "song_example",
+                    duration = new { measure = "longest", min_seconds = 1200 },
+                },
+            },
+        };
+        var response = await Call("search_shows", new { artist, query });
+        var page = response.GetProperty("structuredContent");
+        page.GetProperty("next_cursor").GetString().Should().Be("next");
+        page.GetProperty("items")[0]
+            .GetProperty("recommended")
+            .GetProperty("source_id")
+            .GetString()
+            .Should()
+            .Be("source_example");
+        catalog.LastRequest!.AbsolutePath.Should().Be($"/api/v4/artists/{artist}/shows/search");
+        catalog.ShowQueries.Should().ContainSingle();
+        var body = catalog.ShowQueries.Single();
+        body.GetProperty("limit").GetInt32().Should().Be(5);
+        body.GetProperty("songs")[0]
+            .GetProperty("duration")
+            .GetProperty("min_seconds")
+            .GetInt32()
+            .Should()
+            .Be(1200);
+        await Call("search_shows", new { artist, query = new { limit = 12, cursor = "next" } });
+        catalog.ShowQueries.Last().GetProperty("limit").GetInt32().Should().Be(12);
+    }
+
+    [TestCase(422, "cursor")]
+    [TestCase(429, "7 seconds")]
+    public async Task FinderReportsHowToRecoverFromCatalogErrors(int status, string guidance)
+    {
+        await StartApp(catalogResponse: _ => new HttpResponseMessage((HttpStatusCode)status)
+        {
+            Headers =
+            {
+                RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(
+                    TimeSpan.FromSeconds(7)
+                ),
+            },
+            Content = JsonContent.Create(
+                new { code = "invalid_cursor" },
+                new System.Net.Http.Headers.MediaTypeHeaderValue("application/problem+json")
+            ),
+        });
+        var artist = new Relisten.Identifiers.ArtistId(Guid.NewGuid()).ToString();
+        var reply = await Call("search_shows", new { artist, query = new { cursor = "stale" } });
+        ErrorText(reply).Should().Contain(guidance);
+        catalog.ShowQueries.Should().ContainSingle();
     }
 
     [Test]
@@ -1389,6 +1461,7 @@ public sealed partial class TestMcpHttp
     {
         public Uri? LastRequest { get; private set; }
         public int AuthorizedReviewRequests { get; private set; }
+        public List<JsonElement> ShowQueries { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
@@ -1397,6 +1470,15 @@ public sealed partial class TestMcpHttp
         {
             request.Headers.Authorization.Should().BeNull();
             LastRequest = request.RequestUri;
+            if (LastRequest!.AbsolutePath.EndsWith("/shows/search"))
+            {
+                request.Method.Should().Be(HttpMethod.Post);
+                ShowQueries.Add(
+                    JsonSerializer.Deserialize<JsonElement>(
+                        request.Content!.ReadAsStream(cancellationToken)
+                    )
+                );
+            }
             if (request.Headers.TryGetValues("X-Relisten-Mcp-Review-Key", out var credentials))
             {
                 request.RequestUri!.AbsolutePath.Should().EndWith("/reviews/search");
@@ -1421,6 +1503,10 @@ public sealed partial class TestMcpHttp
                 )
                 : respond(request.RequestUri!);
 
+            if (body is HttpResponseMessage response)
+            {
+                return Task.FromResult(response);
+            }
             return Task.FromResult(
                 body is null
                     ? new HttpResponseMessage(HttpStatusCode.NotFound)

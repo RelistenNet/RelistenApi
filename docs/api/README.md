@@ -121,6 +121,25 @@ recording hierarchy; a show summary does not. Retain that distinction when apply
 responses to a local database: a summary's omitted children say nothing about the
 children already stored. See [local persistence](mobile-sync.md).
 
+## Find shows by song or duration
+
+Use `POST /api/v4/artists/{artistId}/shows/search` for artists with `norm_catalogue`.
+MCP exposes the same [query](examples/show-finder/request.json) as `search_shows(artist, query)`.
+The [response](examples/show-finder/response.json) includes show summaries, matching
+songs and at most one recommended recording per show. Repeat the query with
+`cursor` set to `next_cursor` for another page. The API defaults to 25 shows and
+MCP to five.
+
+For a 20-minute Tweezer, set `duration.measure` to `longest` and `min_seconds` to
+1200. Finder compares the median across tapes. Use `total` to count time across
+returns. The existing `/performances` filter accepts a single qualifying file,
+including a medley, so it can give a different answer.
+
+A match can have no recommendation when no single recording meets every bound
+or the files are unavailable. Show the concert anyway. For playlists, use
+`selected_by_default` and deduplicate track IDs in performance order. A shared
+file plays in full. See the [filter and playback rules](../plans/active/2026-12-24-show-finder.md).
+
 ## Imported observations and canonical entities serve different purposes
 
 An imported venue or song belongs to an artist's upstream catalog. A canonical

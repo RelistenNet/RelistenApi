@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.WebUtilities;
+using Relisten.Identifiers;
+using Relisten.Search;
 
 namespace RelistenUserService.Mcp;
 
@@ -12,6 +14,37 @@ internal sealed class McpCatalogClient(HttpClient client, McpReviewSearchBudget 
         CancellationToken cancellationToken,
         params (string Name, string? Value)[] query
     ) => Send(GetRequest(path, query), cancellationToken);
+
+    private static readonly JsonSerializerOptions FinderJson = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    public Task<JsonElement> SearchShows(
+        string artist,
+        ShowSearchQuery query,
+        CancellationToken token
+    )
+    {
+        if (!UuidTypeId.TryParse(artist, ArtistId.Prefix, out _))
+        {
+            throw new McpCatalogException("Use find to resolve a v4 artist ID.");
+        }
+
+        return Send(
+            new(HttpMethod.Post, $"api/v4/artists/{Segment(artist)}/shows/search")
+            {
+                Content = JsonContent.Create(
+                    query with
+                    {
+                        Limit = query.Limit ?? 5,
+                    },
+                    options: FinderJson
+                ),
+            },
+            token
+        );
+    }
 
     public Task<JsonElement> SearchReviews(
         string artist,
@@ -88,11 +121,34 @@ internal sealed class McpCatalogClient(HttpClient client, McpReviewSearchBudget 
         {
             return await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
         }
+        if (
+            response.StatusCode == HttpStatusCode.UnprocessableEntity
+            && response.Content.Headers.ContentType?.MediaType == "application/problem+json"
+        )
+        {
+            var problem =
+                await response.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ProblemDetails>(
+                    cancellationToken
+                );
+            if (
+                problem?.Extensions.TryGetValue("code", out var code) == true
+                && code?.ToString() == "invalid_cursor"
+            )
+            {
+                throw new McpCatalogException(
+                    "The cursor is invalid for this search. Restart without a cursor."
+                );
+            }
+        }
         var error = response.StatusCode switch
         {
             HttpStatusCode.NotFound or HttpStatusCode.Gone => "The catalog item was not found.",
             HttpStatusCode.UnprocessableEntity =>
                 "The catalog could not use this query. Check the IDs or narrow the search by song, year, tour, or show.",
+            HttpStatusCode.RequestEntityTooLarge =>
+                "Reduce the number or size of the search filters.",
+            HttpStatusCode.TooManyRequests when response.Headers.RetryAfter?.Delta is { } delay =>
+                $"Relisten is limiting requests. Retry after {delay.TotalSeconds} seconds.",
             HttpStatusCode.TooManyRequests =>
                 "Relisten's catalog is limiting requests. Try again shortly.",
             _ => "Relisten's catalog is temporarily unavailable.",

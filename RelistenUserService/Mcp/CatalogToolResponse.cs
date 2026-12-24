@@ -18,6 +18,11 @@ internal static class CatalogToolResponse
         {
             return McpResults.Error(exception.Message);
         }
+        catch (OperationCanceledException exception)
+            when (exception.InnerException is TimeoutException)
+        {
+            return McpResults.Error("The catalog request timed out. Try a narrower search.");
+        }
         catch (HttpRequestException)
         {
             return McpResults.Error("Relisten's catalog is temporarily unavailable.");
