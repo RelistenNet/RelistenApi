@@ -117,7 +117,7 @@ public sealed class CatalogVenueMetadataReader(ILogger<CatalogVenueMetadataReade
         // Spelling aliases only exist so imports and search can recognize misspellings;
         // they are not names to show, so the public resource omits them.
         var ids = venues.Select(venue => venue.id).ToArray();
-        var names = await session.Connection.QueryAsync<CatalogVenueName>(
+        using var results = await session.Connection.QueryMultipleAsync(
             session.Command(
                 """
                 WITH RECURSIVE lineage AS (
@@ -131,12 +131,19 @@ public sealed class CatalogVenueMetadataReader(ILogger<CatalogVenueMetadataReade
                 SELECT DISTINCT f.canonical_venue_id,n.name,n.kind
                 FROM lineage f JOIN norm.venue_names n ON n.venue_id=f.venue_id
                 WHERE n.kind<>'spelling'
-                ORDER BY f.canonical_venue_id,n.kind,n.name
+                ORDER BY f.canonical_venue_id,n.kind,n.name;
+
+                SELECT venue_id AS VenueId, name, to_char(valid_from,'YYYY-MM-DD') AS ValidFrom,
+                       to_char(valid_to,'YYYY-MM-DD') AS ValidTo
+                FROM norm.venue_name_periods(@ids)
+                ORDER BY venue_id, valid_from NULLS FIRST
                 """,
                 new { ids },
                 cancellationToken
             )
         );
+        var names = await results.ReadAsync<CatalogVenueName>();
+        var periods = (await results.ReadAsync<CatalogVenueNamePeriod>()).ToLookup(p => p.VenueId);
         var namesByVenue = names
             .GroupBy(name => name.canonical_venue_id)
             .ToDictionary(
@@ -145,6 +152,7 @@ public sealed class CatalogVenueMetadataReader(ILogger<CatalogVenueMetadataReade
             );
         foreach (var venue in venues)
         {
+            venue.NamePeriods = periods[venue.id].ToArray();
             venue.Names = namesByVenue.GetValueOrDefault(venue.id) ?? [];
         }
     }

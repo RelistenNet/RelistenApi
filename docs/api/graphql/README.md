@@ -55,7 +55,9 @@ other artists return imported entries. Explicit `importedSongs` and
 fallbacks. Root `venues` lists surviving canonical venues globally, including
 zero-show venues, using the same membership and metadata as `GET /api/v4/venues`.
 The `Venue.names` field includes official and short names. Spelling aliases remain
-searchable.
+searchable. For concert labels, select from `Venue.namePeriods { name validFrom validTo }`
+using the [same date rules as REST](../README.md). The start is inclusive and
+the end exclusive. Use `Venue.name` when the date is incomplete or uncovered.
 
 The [capability inventory](capabilities.md) maps the graph to the REST readers.
 Artists, years, shows, sources, playable source tracks, tours, canonical/imported

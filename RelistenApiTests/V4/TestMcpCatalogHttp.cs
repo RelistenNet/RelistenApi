@@ -27,6 +27,7 @@ public sealed partial class TestV4CatalogHttp
         var first = await GetJson(path + "?years=1995&limit=1");
         var row = first["items"]![0]!;
         row["show_id"]!.GetValue<string>().Should().Be(ShowId(4));
+        row["venue"]!.GetValue<string>().Should().Be("Historical Arena");
         row["track_ids"]!
             .AsArray()
             .Select(track => track!.GetValue<string>())

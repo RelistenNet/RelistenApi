@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile
+      Include="../../Shared/PostgresConnectionString.cs"
+      Link="PostgresConnectionString.cs"
+    />
+    <None Update="periods.tsv;moves.tsv;targets.tsv" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../../Relisten.Identifiers/Relisten.Identifiers.csproj" />
+    <ProjectReference Include="../../Relisten.Normalization/Relisten.Normalization.csproj" />
+  </ItemGroup>
+</Project>

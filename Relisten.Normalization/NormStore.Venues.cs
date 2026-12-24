@@ -360,6 +360,14 @@ public sealed partial class NormStore
         );
     }
 
+    // This run fills concert eras, sometimes only for a closed venue or one sponsor.
+    // A winning row from it must never promote that label to the canonical title.
+    public const string ConcertHistoryAuthor = "concert-history@1";
+
+    // Keep existing matching evidence, including spellings retained when correcting dates.
+    public const string MatchingVenueNamesSql =
+        $"SELECT venue_id, normalized, kind FROM norm.venue_names WHERE kind <> 'official' OR author_ref <> '{ConcertHistoryAuthor}'";
+
     /// A venue's display name follows its official names: the current one (no end), else the
     /// last one of a closed venue ("Wachovia Spectrum"). Only dated names choose, or a single
     /// undated one ("Red Rock Ampitheater", the spelling that created it, becomes "Red Rocks
@@ -370,7 +378,7 @@ public sealed partial class NormStore
             $"""
             UPDATE norm.venues v SET name = n.name, author_type = @AuthorType, author_ref = @AuthorRef,
                 confidence = coalesce(v.confidence, n.confidence, 0.9), run_uuid = @Run, updated_at = now()
-            FROM (SELECT DISTINCT ON (o.venue_id) o.venue_id, o.name, o.confidence
+            FROM (SELECT DISTINCT ON (o.venue_id) o.venue_id, o.name, o.confidence, o.author_ref
                   FROM norm.venue_names o
                   WHERE o.kind = 'official'
                     AND ((o.valid_from > '-infinity' OR o.valid_to IS NOT NULL)
@@ -378,6 +386,7 @@ public sealed partial class NormStore
                                  WHERE x.venue_id = o.venue_id AND x.kind = 'official'))
                   ORDER BY o.venue_id, (o.valid_to IS NULL) DESC, o.valid_from DESC, o.valid_to DESC) n
             WHERE v.id = n.venue_id AND v.merged_into IS NULL AND v.name IS DISTINCT FROM n.name
+              AND n.author_ref <> '{ConcertHistoryAuthor}'
               {(Human ? "" : "AND v.author_type NOT IN ('user', 'moderator')")}
             """,
             new
@@ -449,7 +458,7 @@ public sealed partial class NormStore
         ).ToList();
         var names = (
             await connection.QueryAsync<(VenueId Venue, string Normalized)>(
-                "SELECT venue_id, normalized FROM norm.venue_names WHERE kind <> 'short'",
+                $"SELECT venue_id, normalized FROM ({MatchingVenueNamesSql}) names WHERE kind <> 'short'",
                 transaction: tx
             )
         ).ToLookup(n => n.Venue, n => n.Normalized);

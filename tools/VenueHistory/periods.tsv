@@ -1,0 +1,260 @@
+venue	display	action	start	exclusive_end	name
+venue_yd5k359z	Alexian Field	add	2012-01-01	2021-01-01	Boomers Stadium
+venue_hve63tgm	Amerant Bank Arena	add	2012-01-01	2021-01-01	BB&T Center
+venue_qh36brs3	American Family Insurance Amphitheater	add	1987-01-01	2017-01-01	Marcus Amphitheater
+venue_g905w96v	Ameris Bank Amphitheatre	keep	2008-01-01	2015-01-01	Verizon Wireless Amphitheatre at Encore Park
+venue_g905w96v	Ameris Bank Amphitheatre	keep	2015-01-01	2016-01-01	Verizon Amphitheatre
+venue_g905w96v	Ameris Bank Amphitheatre	keep	2016-01-01	2017-01-01	Verizon Wireless Amphitheatre
+venue_g905w96v	Ameris Bank Amphitheatre	add	2017-01-01	2018-01-01	Ameris Bank Amphitheatre
+venue_g905w96v	Ameris Bank Amphitheatre	remove	2017-01-01	infinity	Ameris Bank Amphitheatre
+venue_g905w96v	Ameris Bank Amphitheatre	add	2018-01-01	2018-12-26	Verizon Amphitheatre
+venue_g905w96v	Ameris Bank Amphitheatre	add	2018-12-26	infinity	Ameris Bank Amphitheatre
+venue_gsvcf60v	Arlene Schnitzer Concert Hall	keep	1928-01-01	1930-01-01	Portland Publix Theatre
+venue_gsvcf60v	Arlene Schnitzer Concert Hall	remove	1930-01-01	1970-01-01	Paramount Theatre
+venue_gsvcf60v	Arlene Schnitzer Concert Hall	add	1930-01-01	1984-01-01	Paramount Theatre
+venue_gsvcf60v	Arlene Schnitzer Concert Hall	remove	1970-01-01	1984-01-01	Portland Civic Auditorium
+venue_gsvcf60v	Arlene Schnitzer Concert Hall	keep	1984-01-01	1989-01-01	Portland Center for the Performing Arts
+venue_gsvcf60v	Arlene Schnitzer Concert Hall	keep	1989-01-01	infinity	Arlene Schnitzer Concert Hall
+venue_p32kgwfm	Ball Arena	add	1999-10-01	2020-10-22	Pepsi Center
+venue_p32kgwfm	Ball Arena	remove	2020-01-01	infinity	Ball Arena
+venue_p32kgwfm	Ball Arena	add	2020-10-22	infinity	Ball Arena
+venue_ad388kgq	Bank of New Hampshire Pavilion	add	2001-01-01	2007-01-01	Meadowbrook Musical Arts Center
+venue_ad388kgq	Bank of New Hampshire Pavilion	add	2007-01-01	2013-01-01	Meadowbrook U.S. Cellular Pavilion
+venue_ad388kgq	Bank of New Hampshire Pavilion	keep	2013-01-01	infinity	Bank of New Hampshire Pavilion
+venue_emzctv72	Cadence Bank Amphitheatre at Chastain Park	add	2012-01-01	2018-01-01	Chastain Park Amphitheatre
+venue_1gc79c50	Caesars Tahoe Showroom	add	2006-01-01	2021-01-01	MontBleu Showroom
+venue_qwaqespv	Capital Centre	remove	1973-01-01	1993-01-01	Capital Centre
+venue_qwaqespv	Capital Centre	add	1973-01-01	1993-07-01	Capital Centre
+venue_qwaqespv	Capital Centre	add	1993-07-01	1997-01-01	USAir Arena
+venue_qwaqespv	Capital Centre	add	1997-01-01	1998-01-01	US Airways Arena
+venue_25xnctt6	Charlotte Metro Credit Union Amphitheatre	add	2013-01-01	2016-01-01	Time Warner Cable Uptown Amphitheatre
+venue_25xnctt6	Charlotte Metro Credit Union Amphitheatre	remove	2016-01-01	2018-01-01	Charlotte Metro Credit Union Amphitheatre
+venue_25xnctt6	Charlotte Metro Credit Union Amphitheatre	add	2016-01-01	2022-10-01	Charlotte Metro Credit Union Amphitheatre
+venue_25xnctt6	Charlotte Metro Credit Union Amphitheatre	add	2022-10-01	infinity	Skyla Credit Union Amphitheatre
+venue_cf79zxdp	Climate Pledge Arena	add	1962-01-01	1965-01-01	Washington State Coliseum
+venue_cf79zxdp	Climate Pledge Arena	remove	1962-01-01	1984-01-01	Washington State Coliseum
+venue_cf79zxdp	Climate Pledge Arena	add	1965-01-01	1995-01-01	Seattle Center Coliseum
+venue_cf79zxdp	Climate Pledge Arena	remove	1984-01-01	1995-01-01	Seattle Center Coliseum
+venue_cf79zxdp	Climate Pledge Arena	keep	1995-01-01	2018-01-01	KeyArena at Seattle Center
+venue_cf79zxdp	Climate Pledge Arena	keep	2021-01-01	infinity	Climate Pledge Arena
+venue_6vrwedan	Coastal Credit Union Music Park at Walnut Creek	add	1991-01-01	1999-01-01	Walnut Creek Amphitheatre
+venue_6vrwedan	Coastal Credit Union Music Park at Walnut Creek	remove	1991-01-01	2001-01-01	Walnut Creek Amphitheatre
+venue_6vrwedan	Coastal Credit Union Music Park at Walnut Creek	add	1999-01-01	2007-01-01	Alltel Pavilion at Walnut Creek
+venue_6vrwedan	Coastal Credit Union Music Park at Walnut Creek	remove	2001-01-01	2007-01-01	Alltel Pavilion at Walnut Creek
+venue_6vrwedan	Coastal Credit Union Music Park at Walnut Creek	add	2007-01-01	2008-01-01	Walnut Creek Amphitheatre
+venue_6vrwedan	Coastal Credit Union Music Park at Walnut Creek	remove	2007-01-01	2012-01-01	Time Warner Cable Music Pavilion at Walnut Creek
+venue_6vrwedan	Coastal Credit Union Music Park at Walnut Creek	add	2008-01-01	2012-01-01	Time Warner Cable Music Pavilion at Walnut Creek
+venue_6vrwedan	Coastal Credit Union Music Park at Walnut Creek	keep	2012-01-01	2016-01-01	Walnut Creek Amphitheatre
+venue_6vrwedan	Coastal Credit Union Music Park at Walnut Creek	keep	2016-01-01	infinity	Coastal Credit Union Music Park at Walnut Creek
+venue_qfg05vqa	Constellation Brands–Marvin Sands Performing Arts Center	add	1983-01-01	2006-01-01	Finger Lakes Performing Arts Center
+venue_qfg05vqa	Constellation Brands–Marvin Sands Performing Arts Center	remove	1983-01-01	2015-01-01	Finger Lakes Performing Arts Center
+venue_qfg05vqa	Constellation Brands–Marvin Sands Performing Arts Center	add	2006-01-01	infinity	Constellation Brands–Marvin Sands Performing Arts Center
+venue_qfg05vqa	Constellation Brands–Marvin Sands Performing Arts Center	remove	2015-01-01	infinity	Constellation Brands–Marvin Sands Performing Arts Center
+venue_8cpj5b0z	Cool Insuring Arena	add	1979-01-01	2017-07-10	Glens Falls Civic Center
+venue_8cpj5b0z	Cool Insuring Arena	remove	2017-01-01	infinity	Cool Insuring Arena
+venue_8cpj5b0z	Cool Insuring Arena	add	2017-07-10	infinity	Cool Insuring Arena
+venue_3kksqcq3	Darling's Waterfront Pavilion	add	2022-01-01	infinity	Maine Savings Amphitheater
+venue_xjbp00k4	EagleBank Arena	add	1985-01-01	2015-07-01	Patriot Center
+venue_xjbp00k4	EagleBank Arena	remove	2015-01-01	infinity	EagleBank Arena
+venue_xjbp00k4	EagleBank Arena	add	2015-07-01	infinity	EagleBank Arena
+venue_jc5g73h2	Everwise Amphitheater at White River State Park	add	2004-01-01	2021-01-01	The Lawn at White River State Park
+venue_jc5g73h2	Everwise Amphitheater at White River State Park	remove	2021-01-01	2023-01-01	TCU Amphitheater at White River State Park
+venue_jc5g73h2	Everwise Amphitheater at White River State Park	add	2021-01-01	2024-01-01	TCU Amphitheater at White River State Park
+venue_jc5g73h2	Everwise Amphitheater at White River State Park	keep	2024-01-01	infinity	Everwise Amphitheater at White River State Park
+venue_k1kqtef2	Fiddler's Green Amphitheatre	remove	1988-01-01	2000-01-01	Fiddler's Green Amphitheatre
+venue_k1kqtef2	Fiddler's Green Amphitheatre	add	1988-01-01	2004-01-01	Fiddler's Green Amphitheatre
+venue_k1kqtef2	Fiddler's Green Amphitheatre	remove	2000-01-01	2006-01-01	Coors Amphitheatre
+venue_k1kqtef2	Fiddler's Green Amphitheatre	add	2004-01-01	2006-01-01	Coors Amphitheatre
+venue_k1kqtef2	Fiddler's Green Amphitheatre	keep	2006-01-01	2013-01-01	Fiddler's Green Amphitheatre
+venue_k1kqtef2	Fiddler's Green Amphitheatre	keep	2013-01-01	2014-01-01	Comfort Dental Amphitheatre
+venue_k1kqtef2	Fiddler's Green Amphitheatre	keep	2014-01-01	infinity	Fiddler's Green Amphitheatre
+venue_qd0rhctd	Fillmore Auditorium	keep	1960-01-01	1980-01-01	Mammoth Gardens
+venue_qd0rhctd	Fillmore Auditorium	add	1990-01-01	2000-01-01	Mammoth Events Center
+venue_qd0rhctd	Fillmore Auditorium	remove	1990-01-01	2003-01-01	Mammoth Events Center
+venue_qd0rhctd	Fillmore Auditorium	add	2000-01-01	infinity	Fillmore Auditorium
+venue_qd0rhctd	Fillmore Auditorium	remove	2006-01-01	infinity	Fillmore Auditorium
+venue_y2bd1w43	Ford Pavilion	add	1994-01-01	2000-01-01	Montage Mountain Performing Arts Center
+venue_rgf6494v	Franklin Music Hall	add	1968-01-01	1971-01-01	Electric Factory
+venue_rgf6494v	Franklin Music Hall	keep	1994-01-01	2018-01-01	Electric Factory
+venue_rgf6494v	Franklin Music Hall	keep	2018-01-01	infinity	Franklin Music Hall
+venue_rjgsx1yb	Grinders KC	remove	2008-01-01	2015-01-01	CrossroadsKC
+venue_rjgsx1yb	Grinders KC	add	2008-01-01	2021-01-01	CrossroadsKC
+venue_rjgsx1yb	Grinders KC	remove	2015-01-01	infinity	Grinders KC
+venue_rjgsx1yb	Grinders KC	add	2021-01-01	infinity	Grinders KC
+venue_5tq1rqwm	Harrah's Cherokee Center Asheville	remove	1974-01-01	2011-01-01	Asheville Civic Center
+venue_5tq1rqwm	Harrah's Cherokee Center Asheville	add	1974-01-01	2011-11-01	Asheville Civic Center
+venue_5tq1rqwm	Harrah's Cherokee Center Asheville	remove	2011-01-01	2019-01-01	U.S. Cellular Center
+venue_5tq1rqwm	Harrah's Cherokee Center Asheville	add	2011-11-01	2019-01-01	U.S. Cellular Center
+venue_5tq1rqwm	Harrah's Cherokee Center Asheville	keep	2019-01-01	infinity	Harrah's Cherokee Center Asheville
+venue_twa5p8f7	Hollywood Casino Amphitheatre	remove	1991-01-01	2001-01-01	Riverport Amphitheatre
+venue_twa5p8f7	Hollywood Casino Amphitheatre	add	1991-01-01	2002-01-01	Riverport Amphitheatre
+venue_twa5p8f7	Hollywood Casino Amphitheatre	remove	2001-01-01	2006-01-01	UMB Bank Pavilion
+venue_twa5p8f7	Hollywood Casino Amphitheatre	add	2002-01-01	2006-01-01	UMB Bank Pavilion
+venue_twa5p8f7	Hollywood Casino Amphitheatre	keep	2006-01-01	2014-01-01	Verizon Wireless Amphitheater
+venue_twa5p8f7	Hollywood Casino Amphitheatre	keep	2014-01-01	infinity	Hollywood Casino Amphitheatre
+venue_qxx431fa	Huntington Bank Pavilion at Northerly Island	remove	2005-01-01	2007-01-01	Charter One Pavilion
+venue_qxx431fa	Huntington Bank Pavilion at Northerly Island	add	2005-01-01	2013-01-01	Charter One Pavilion
+venue_qxx431fa	Huntington Bank Pavilion at Northerly Island	keep	2013-01-01	2016-01-01	FirstMerit Bank Pavilion
+venue_qxx431fa	Huntington Bank Pavilion at Northerly Island	keep	2017-01-01	infinity	Huntington Bank Pavilion at Northerly Island
+venue_8cxan1a9	Jiffy Lube Live	add	1995-01-01	2010-01-01	Nissan Pavilion
+venue_8cxan1a9	Jiffy Lube Live	keep	2010-01-01	infinity	Jiffy Lube Live
+venue_8gz39vxw	KEMBA Live!	add	2001-01-01	2005-01-01	PromoWest Pavilion
+venue_8gz39vxw	KEMBA Live!	remove	2001-01-01	2016-01-01	Lifestyle Communities Pavilion
+venue_8gz39vxw	KEMBA Live!	add	2005-01-01	2016-01-01	Lifestyle Communities Pavilion
+venue_8gz39vxw	KEMBA Live!	remove	2016-01-01	2020-01-01	Express Live!
+venue_8gz39vxw	KEMBA Live!	add	2016-01-01	2022-01-01	Express Live!
+venue_8gz39vxw	KEMBA Live!	remove	2020-01-01	infinity	KEMBA Live!
+venue_8gz39vxw	KEMBA Live!	add	2022-01-01	infinity	KEMBA Live!
+venue_xyemgecd	Kaiser Center for the Arts	remove	1915-01-01	1984-01-01	Oakland Auditorium
+venue_xyemgecd	Kaiser Center for the Arts	add	1915-01-01	1984-01-01	Oakland Auditorium Arena
+venue_xyemgecd	Kaiser Center for the Arts	keep	1984-01-01	2005-01-01	Henry J. Kaiser Auditorium
+venue_xyemgecd	Kaiser Center for the Arts	keep	2005-01-01	2020-01-01	Henry J. Kaiser Convention Center
+venue_xyemgecd	Kaiser Center for the Arts	keep	2024-01-01	infinity	Kaiser Center for the Arts
+venue_yk7efen1	Kia Forum	keep	1967-01-01	1988-01-01	The Forum
+venue_yk7efen1	Kia Forum	remove	1988-01-01	2003-01-01	Great Western Forum
+venue_yk7efen1	Kia Forum	add	1988-01-01	2004-01-01	Great Western Forum
+venue_yk7efen1	Kia Forum	remove	2003-01-01	2022-01-01	The Forum
+venue_yk7efen1	Kia Forum	add	2004-01-01	2022-01-01	The Forum
+venue_yk7efen1	Kia Forum	keep	2022-01-01	infinity	Kia Forum
+venue_ej2g50pt	Lakeview Amphitheater	add	2018-01-01	2023-10-20	St. Joseph’s Health Amphitheater at Lakeview
+venue_ej2g50pt	Lakeview Amphitheater	add	2023-10-20	infinity	Empower Federal Credit Union Amphitheater at Lakeview
+venue_cjtxpc5d	Lakewood Amphitheatre	keep	1989-01-01	2001-01-01	Lakewood Amphitheatre
+venue_cjtxpc5d	Lakewood Amphitheatre	remove	2001-01-01	2008-01-01	Coca-Cola Lakewood Amphitheatre
+venue_cjtxpc5d	Lakewood Amphitheatre	add	2001-01-01	2008-01-01	HiFi Buys Amphitheatre
+venue_cjtxpc5d	Lakewood Amphitheatre	add	2008-01-01	2009-01-01	Lakewood Amphitheatre
+venue_cjtxpc5d	Lakewood Amphitheatre	remove	2008-01-01	infinity	Lakewood Amphitheatre
+venue_cjtxpc5d	Lakewood Amphitheatre	add	2009-01-01	2016-01-01	Aaron's Amphitheatre at Lakewood
+venue_cjtxpc5d	Lakewood Amphitheatre	add	2016-01-01	2018-01-01	Lakewood Amphitheatre
+venue_cjtxpc5d	Lakewood Amphitheatre	add	2018-01-01	2022-01-01	Cellairis Amphitheatre at Lakewood
+venue_cjtxpc5d	Lakewood Amphitheatre	add	2022-01-01	infinity	Lakewood Amphitheatre
+venue_wwgj2314	Leader Bank Pavilion	keep	2000-01-01	2004-01-01	FleetBoston Pavilion
+venue_wwgj2314	Leader Bank Pavilion	remove	2004-01-01	2013-01-01	Bank of America Pavilion
+venue_wwgj2314	Leader Bank Pavilion	add	2004-01-01	2014-01-01	Bank of America Pavilion
+venue_wwgj2314	Leader Bank Pavilion	remove	2013-01-01	2018-01-01	Blue Hills Bank Pavilion
+venue_wwgj2314	Leader Bank Pavilion	add	2014-01-01	2019-01-01	Blue Hills Bank Pavilion
+venue_wwgj2314	Leader Bank Pavilion	remove	2017-01-01	2018-01-01	Blue Hills Bank Pavilion
+venue_wwgj2314	Leader Bank Pavilion	keep	2019-01-01	2020-01-01	Rockland Trust Bank Pavilion
+venue_wwgj2314	Leader Bank Pavilion	keep	2021-01-01	infinity	Leader Bank Pavilion
+venue_ae939rnr	Legend Valley	remove	1970-01-01	1985-01-01	Buckeye Lake Music Center
+venue_ae939rnr	Legend Valley	remove	1985-01-01	infinity	Legend Valley
+venue_ae939rnr	Legend Valley	add	1986-01-01	2003-01-01	Buckeye Lake Music Center
+venue_ae939rnr	Legend Valley	add	2003-01-01	infinity	Legend Valley
+venue_qnb4faya	Live Oak Bank Pavilion at Riverfront Park	add	2021-01-01	2021-09-01	Riverfront Park Amphitheater
+venue_qnb4faya	Live Oak Bank Pavilion at Riverfront Park	remove	2021-01-01	infinity	Live Oak Bank Pavilion at Riverfront Park
+venue_qnb4faya	Live Oak Bank Pavilion at Riverfront Park	add	2021-09-01	infinity	Live Oak Bank Pavilion at Riverfront Park
+venue_5kgaczpy	Lyceum Theatre	add	1972-01-01	1973-01-01	Lyceum Ballroom
+venue_rtydr397	Marcus Performing Arts Center	add	1969-01-01	1994-01-01	Milwaukee Performing Arts Center
+venue_cdqj76ga	Meadow Brook Amphitheatre	remove	1964-01-01	2002-01-01	Meadow Brook Music Festival
+venue_cdqj76ga	Meadow Brook Amphitheatre	add	1964-01-01	2016-01-01	Meadow Brook Music Festival
+venue_cdqj76ga	Meadow Brook Amphitheatre	remove	2003-01-01	infinity	Meadow Brook Amphitheatre
+venue_cdqj76ga	Meadow Brook Amphitheatre	add	2016-01-01	infinity	Meadow Brook Amphitheatre
+venue_x0bjkd7r	Meadowlands Arena	keep	1981-01-01	1996-01-01	Brendan Byrne Arena
+venue_x0bjkd7r	Meadowlands Arena	add	1996-01-01	2007-01-01	Continental Airlines Arena
+venue_x0bjkd7r	Meadowlands Arena	remove	1996-01-01	2007-01-01	Meadowlands Arena
+venue_gv7yh3bm	MegaCorp Pavilion	add	2021-01-01	2022-08-22	PromoWest Pavilion at Ovation
+venue_gv7yh3bm	MegaCorp Pavilion	add	2022-08-22	infinity	MegaCorp Pavilion
+venue_gv7yh3bm	MegaCorp Pavilion	remove	2024-01-01	infinity	MegaCorp Pavilion
+venue_1ngevdgm	Oak Mountain Amphitheatre	remove	1986-01-01	2000-01-01	Oak Mountain Amphitheatre
+venue_1ngevdgm	Oak Mountain Amphitheatre	add	1986-01-01	2004-01-01	Oak Mountain Amphitheatre
+venue_1ngevdgm	Oak Mountain Amphitheatre	remove	2000-01-01	2008-01-01	Verizon Wireless Music Center
+venue_1ngevdgm	Oak Mountain Amphitheatre	add	2004-01-01	2008-01-01	Verizon Wireless Music Center
+venue_1ngevdgm	Oak Mountain Amphitheatre	keep	2008-01-01	2011-01-01	Verizon Wireless Amphitheater
+venue_1ngevdgm	Oak Mountain Amphitheatre	keep	2011-01-01	infinity	Oak Mountain Amphitheatre
+venue_dht62x76	Oakland Arena	add	1966-01-01	1997-01-01	Oakland Coliseum Arena
+venue_wwrsykhn	Oakland Auditorium	keep	-infinity	1984-01-01	Oakland Auditorium
+venue_wwrsykhn	Oakland Auditorium	add	1984-01-01	2005-01-01	Henry J. Kaiser Convention Center
+venue_cqj26wc8	PNC Music Pavilion	keep	1991-01-01	2000-01-01	Blockbuster Pavilion
+venue_cqj26wc8	PNC Music Pavilion	add	2001-01-01	2013-12-01	Verizon Wireless Amphitheatre
+venue_cqj26wc8	PNC Music Pavilion	remove	2001-01-01	2015-01-01	Verizon Wireless Amphitheatre
+venue_cqj26wc8	PNC Music Pavilion	add	2013-12-01	infinity	PNC Music Pavilion
+venue_cqj26wc8	PNC Music Pavilion	remove	2016-01-01	infinity	PNC Music Pavilion
+venue_1hygbhhv	Pier Six Pavilion	add	1981-01-01	2004-01-01	Pier Six Concert Pavilion
+venue_1hygbhhv	Pier Six Pavilion	remove	1981-01-01	2017-01-01	Pier Six Concert Pavilion
+venue_1hygbhhv	Pier Six Pavilion	add	2004-01-01	2006-01-01	Cavalier Telephone Pavilion
+venue_1hygbhhv	Pier Six Pavilion	add	2006-01-01	2017-01-01	Pier Six Concert Pavilion
+venue_1hygbhhv	Pier Six Pavilion	keep	2017-01-01	2021-01-01	MECU Pavilion
+venue_1hygbhhv	Pier Six Pavilion	keep	2021-01-01	infinity	Pier Six Pavilion
+venue_5sjpqx03	Pine Mountain Amphitheater	add	2010-01-01	infinity	Pepsi Amphitheater at Fort Tuthill Park
+venue_f5786kyx	PlayStation Theater	remove	2005-01-01	2010-01-01	Nokia Theatre Times Square
+venue_f5786kyx	PlayStation Theater	add	2005-01-01	2010-08-01	Nokia Theatre Times Square
+venue_f5786kyx	PlayStation Theater	remove	2010-01-01	2015-01-01	Best Buy Theater
+venue_f5786kyx	PlayStation Theater	add	2010-08-01	2015-09-01	Best Buy Theater
+venue_f5786kyx	PlayStation Theater	remove	2015-01-01	2019-01-01	PlayStation Theater
+venue_f5786kyx	PlayStation Theater	add	2015-09-01	2019-01-01	PlayStation Theater
+venue_9m4yggwb	Portsmouth Pavilion	remove	2001-01-01	2009-01-01	Portsmouth Pavilion
+venue_9m4yggwb	Portsmouth Pavilion	add	2001-01-01	2018-01-01	nTelos Pavilion
+venue_9m4yggwb	Portsmouth Pavilion	remove	2009-01-01	2014-01-01	nTelos Pavilion
+venue_9m4yggwb	Portsmouth Pavilion	remove	2014-01-01	infinity	Portsmouth Pavilion
+venue_9m4yggwb	Portsmouth Pavilion	add	2018-01-01	infinity	Portsmouth Pavilion
+venue_5s2jfnaa	Ruoff Music Center	keep	1989-01-01	2001-01-01	Deer Creek Music Center
+venue_5s2jfnaa	Ruoff Music Center	remove	2001-01-01	2011-01-01	Verizon Wireless Music Center
+venue_5s2jfnaa	Ruoff Music Center	add	2001-01-01	2011-11-01	Verizon Wireless Music Center
+venue_5s2jfnaa	Ruoff Music Center	remove	2011-01-01	2017-01-01	Klipsch Music Center
+venue_5s2jfnaa	Ruoff Music Center	add	2011-11-01	2017-09-27	Klipsch Music Center
+venue_5s2jfnaa	Ruoff Music Center	remove	2017-01-01	2019-01-01	Ruoff Home Mortgage Music Center
+venue_5s2jfnaa	Ruoff Music Center	add	2017-09-27	2020-01-01	Ruoff Home Mortgage Music Center
+venue_5s2jfnaa	Ruoff Music Center	remove	2019-01-01	infinity	Ruoff Music Center
+venue_5s2jfnaa	Ruoff Music Center	add	2020-01-01	infinity	Ruoff Music Center
+venue_dy5jv5p3	Spectrum	keep	1967-01-01	1994-01-01	Spectrum
+venue_dy5jv5p3	Spectrum	keep	1994-01-01	1998-01-01	CoreStates Spectrum
+venue_dy5jv5p3	Spectrum	remove	1998-01-01	2000-01-01	First Union Spectrum
+venue_dy5jv5p3	Spectrum	add	1998-01-01	2003-07-01	First Union Spectrum
+venue_dy5jv5p3	Spectrum	remove	2003-01-01	2005-01-01	Wachovia Spectrum
+venue_dy5jv5p3	Spectrum	add	2003-07-01	2005-01-01	Wachovia Spectrum
+venue_dy5jv5p3	Spectrum	keep	2005-01-01	2009-01-01	Spectrum
+venue_s0nxe5s1	Starplex Amphitheatre	add	2000-01-01	2009-01-01	Smirnoff Music Centre
+venue_pnaqnhhm	The Ford	add	2000-01-01	2002-01-01	John Anson Ford Amphitheatre
+venue_1je5dd70	The Mann Center for the Performing Arts	add	1972-01-01	1979-01-01	Robin Hood Dell West
+venue_1je5dd70	The Mann Center for the Performing Arts	remove	1972-01-01	1994-01-01	Robin Hood Dell West
+venue_1je5dd70	The Mann Center for the Performing Arts	add	1979-01-01	2000-01-01	Mann Music Center
+venue_1je5dd70	The Mann Center for the Performing Arts	remove	1994-01-01	2000-01-01	Mann Music Center
+venue_1je5dd70	The Mann Center for the Performing Arts	keep	2000-01-01	infinity	The Mann Center for the Performing Arts
+venue_fj2cchy7	The Pavilion at Montage Mountain	add	1992-01-01	2006-01-01	The Pavilion at Montage Mountain
+venue_fj2cchy7	The Pavilion at Montage Mountain	remove	1992-01-01	infinity	The Pavilion at Montage Mountain
+venue_fj2cchy7	The Pavilion at Montage Mountain	remove	2000-01-01	2013-01-01	Toyota Pavilion at Montage Mountain
+venue_fj2cchy7	The Pavilion at Montage Mountain	add	2000-01-01	2014-01-01	Toyota Pavilion at Montage Mountain
+venue_fj2cchy7	The Pavilion at Montage Mountain	add	2014-01-01	infinity	The Pavilion at Montage Mountain
+venue_aa2rkcwv	The Pavilion at Star Lake	keep	1990-01-01	2000-01-01	Star Lake Amphitheatre
+venue_aa2rkcwv	The Pavilion at Star Lake	keep	2000-01-01	2001-01-01	Coca-Cola Star Lake Amphitheatre
+venue_aa2rkcwv	The Pavilion at Star Lake	keep	2001-01-01	2010-01-01	Post-Gazette Pavilion
+venue_aa2rkcwv	The Pavilion at Star Lake	remove	2010-01-01	2016-01-01	First Niagara Pavilion
+venue_aa2rkcwv	The Pavilion at Star Lake	add	2010-01-01	2016-10-01	First Niagara Pavilion
+venue_aa2rkcwv	The Pavilion at Star Lake	remove	2016-01-01	2020-01-01	KeyBank Pavilion
+venue_aa2rkcwv	The Pavilion at Star Lake	add	2016-10-01	2020-01-01	KeyBank Pavilion
+venue_aa2rkcwv	The Pavilion at Star Lake	keep	2020-01-01	2022-01-01	S&T Bank Music Park
+venue_aa2rkcwv	The Pavilion at Star Lake	keep	2022-01-01	infinity	The Pavilion at Star Lake
+venue_bt5pnev0	The Strand	remove	1975-01-01	2016-01-01	Lupo's Heartbreak Hotel
+venue_bt5pnev0	The Strand	add	1975-01-01	2017-01-01	Lupo's Heartbreak Hotel
+venue_bt5pnev0	The Strand	keep	2017-01-01	infinity	The Strand
+venue_en3kwhqf	The Theater at Madison Square Garden	add	1968-01-01	1990-01-01	Felt Forum
+venue_7c6s7caz	Time Warner Cable Arena	keep	2012-01-01	2016-01-01	Time Warner Cable Arena
+venue_7c6s7caz	Time Warner Cable Arena	add	2016-10-27	infinity	Spectrum Center
+venue_d1pvt8e6	Time-Warner Cable Amphitheater	add	2001-01-01	2007-01-01	Tower City Amphitheater
+venue_n3687d4s	Ting Pavilion	remove	2005-01-01	2007-01-01	Charlottesville Pavilion
+venue_n3687d4s	Ting Pavilion	add	2005-01-01	2011-01-01	Charlottesville Pavilion
+venue_n3687d4s	Ting Pavilion	remove	2007-01-01	2015-01-01	nTelos Wireless Pavilion
+venue_n3687d4s	Ting Pavilion	add	2011-01-01	2016-05-01	nTelos Wireless Pavilion
+venue_n3687d4s	Ting Pavilion	remove	2015-01-01	2019-01-01	Sprint Pavilion
+venue_n3687d4s	Ting Pavilion	add	2016-05-01	2019-01-01	Sprint Pavilion
+venue_n3687d4s	Ting Pavilion	keep	2019-01-01	infinity	Ting Pavilion
+venue_nkka34v2	Tulsa Theater	add	1979-01-01	2020-01-01	Brady Theater
+venue_dtn9gthq	UW–Milwaukee Panther Arena	add	1974-01-01	1995-01-01	MECCA Arena
+venue_r2q9hbzd	Upstate Medical University Arena at Onondaga County War Memorial	remove	1951-01-01	1994-01-01	Onondaga County War Memorial
+venue_r2q9hbzd	Upstate Medical University Arena at Onondaga County War Memorial	add	1951-01-01	2000-01-01	Onondaga County War Memorial
+venue_r2q9hbzd	Upstate Medical University Arena at Onondaga County War Memorial	remove	1994-01-01	2021-01-01	Oncenter War Memorial Arena
+venue_r2q9hbzd	Upstate Medical University Arena at Onondaga County War Memorial	add	2000-01-01	2021-01-01	Oncenter War Memorial Arena
+venue_r2q9hbzd	Upstate Medical University Arena at Onondaga County War Memorial	keep	2021-01-01	infinity	Upstate Medical University Arena at Onondaga County War Memorial
+venue_h5f9jcj8	Verizon Wireless Amphitheater	keep	1981-01-01	2001-01-01	Irvine Meadows Amphitheatre
+venue_h5f9jcj8	Verizon Wireless Amphitheater	keep	2001-01-01	2016-01-01	Verizon Wireless Amphitheater
+venue_h5f9jcj8	Verizon Wireless Amphitheater	add	2016-01-01	2017-01-01	Irvine Meadows Amphitheatre
+venue_k32t1vcp	Veterans Memorial Coliseum	remove	1967-01-01	1998-01-01	Dane County Coliseum
+venue_k32t1vcp	Veterans Memorial Coliseum	add	1967-01-01	2004-01-01	Dane County Coliseum
+venue_k32t1vcp	Veterans Memorial Coliseum	remove	1998-01-01	infinity	Veterans Memorial Coliseum
+venue_k32t1vcp	Veterans Memorial Coliseum	add	2004-01-01	infinity	Veterans Memorial Coliseum
+venue_rfcyxx3e	War Memorial at Oncenter	add	2019-01-01	infinity	Upstate Medical University Arena
+venue_6nztv4kz	Xfinity Theatre	keep	1995-01-01	2003-01-01	Meadows Music Theatre
+venue_6nztv4kz	Xfinity Theatre	keep	2003-01-01	2007-01-01	New England Dodge Music Center
+venue_6nztv4kz	Xfinity Theatre	remove	2007-01-01	2010-01-01	Comcast Theatre
+venue_6nztv4kz	Xfinity Theatre	add	2007-01-01	2013-01-01	Comcast Theatre
+venue_6nztv4kz	Xfinity Theatre	remove	2010-01-01	infinity	Xfinity Theatre
+venue_6nztv4kz	Xfinity Theatre	add	2013-01-01	infinity	Xfinity Theatre
