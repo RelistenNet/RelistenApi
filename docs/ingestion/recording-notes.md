@@ -100,7 +100,7 @@ The recording supplies the notation, including for artists without a song catalo
 
 ### Track footnotes
 
-After playback is saved, both importers match the recording’s own notes to the final track titles. For archive.org, linked track sheet lines can also locate markers. Phish.in supplies its native titles and taper notes. Another recording can never supply an explanation.
+Both importers match footnotes to the final track title after saving playback. Phish.in uses its own titles and taper notes. For archive.org, a marker and its definition in the visible notes take precedence. A text file can explain a gap when it marks the same song with the same symbol. A linked line identifies the file for repeated songs. Otherwise the song and marked line must each be unique. A definition in another recording never qualifies.
 
 The v3, v4 and GraphQL track field `footnotes` is an array, empty when no references can be identified. For a title of `Fee[2] >`, a reference can look like this.
 
@@ -113,6 +113,22 @@ Read `start` and `length` as zero-based UTF-16 code units in the exact returned 
 Migration 40 adds nullable `source_tracks.footnotes`. A title edit clears the ranges immediately. Reimport recomputes them even when only the notes changed. A failed refresh rolls back its own writes and logs the source. Existing ranges can remain until a successful refresh if the title stayed the same. There is no separate publication setting or withdrawal step.
 
 The importer runs these checks on cached proposals. After changing an artist’s aliases, rematch that artist first. A display cleanup cannot change the ordered IDs of an already linked track. Mark affected recordings due with `retry_at`. A refresh fetches archive.org metadata. Changes to the vocabulary can invalidate a cached proposal even when the files are unchanged.
+
+### Original archive.org text files
+
+Fetch `GET /api/v4/sources/{sourceId}/text-files` when a listener opens the recording notes. Use the same source ID as for reviews. Render the returned text as plain text. The example shows a recording with one file.
+
+```json
+[
+  { "name": "show.txt", "text": "01. Bird Song *\n* Acoustic" }
+]
+```
+
+An unknown source returns 404. A known source returns an array in archive.org file order. An empty array means there are no cached files to display. Older recordings may still need a backfill. The route reads Postgres only. Show, source and offline responses omit the file bodies.
+
+Migration 40 adds `source_recording_metadata.text_files` alongside the extracted result. Each entry keeps the decoded original and its provider digest. Contact details and links remain as published. Extraction still uses its own filtered input. The importer skips upload headers, checksum listings and files identified as another performance. It withholds incomplete downloads.
+
+On refresh, the importer can reuse a file with the same name and digest even when the artist vocabulary changes. Without a digest it must download the file again. A verified extraction that predates text storage needs only the missing originals. Failed downloads use the existing bounded retries. Updating public text during model backoff leaves the retry schedule intact.
 
 ### When a song can move to a different file
 

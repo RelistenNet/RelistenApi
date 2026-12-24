@@ -70,6 +70,15 @@ public sealed class CatalogReadController(
             }
         );
 
+    /// <summary>Decoded archive.org text attachments, in provider order. An empty list means none are cached.</summary>
+    [HttpGet("sources/{sourceId}/text-files")]
+    [ProducesResponseType(typeof(CatalogTextFile[]), 200)]
+    [ProducesResponseType(typeof(ProblemDetails), 422)]
+    [ProducesResponseType(typeof(ProblemDetails), 404)]
+    [ProducesResponseType(typeof(ProblemDetails), 503)]
+    public Task<IActionResult> TextFiles(string sourceId, CancellationToken cancellationToken) =>
+        Read(sourceId, SourceId.Prefix, uuid => reader.ReadTextFiles(uuid, cancellationToken));
+
     [HttpGet("sources/{sourceId}/reviews")]
     [ProducesResponseType(typeof(SourceReviewResource[]), 200)]
     [ProducesResponseType(typeof(ProblemDetails), 422)]
