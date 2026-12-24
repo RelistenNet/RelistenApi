@@ -129,9 +129,9 @@ internal sealed class CatalogResolveRequestSchema : ISchemaFilter, IOperationFil
     }
 }
 
-/// <summary>Retains the resolver's error contract when Kestrel rejects a streaming JSON body.</summary>
+/// <summary>Retains the catalog error contract when Kestrel rejects a streaming JSON body.</summary>
 [AttributeUsage(AttributeTargets.Method)]
-internal sealed class CatalogResolveBodyLimitAttribute : ExceptionFilterAttribute
+internal sealed class CatalogBodyLimitAttribute(string message) : ExceptionFilterAttribute
 {
     public override void OnException(ExceptionContext context)
     {
@@ -140,11 +140,7 @@ internal sealed class CatalogResolveBodyLimitAttribute : ExceptionFilterAttribut
             return;
         }
 
-        var problem = new ProblemDetails
-        {
-            Status = 413,
-            Title = "Resolver requests may contain at most 128 KiB.",
-        };
+        var problem = new ProblemDetails { Status = 413, Title = message };
         problem.Extensions["code"] = "request_too_large";
         context.HttpContext.Response.Headers.CacheControl = "no-store";
         context.Result = new ObjectResult(problem)

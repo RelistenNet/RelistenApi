@@ -8,7 +8,7 @@ using Dapper;
 namespace Relisten.Catalog;
 
 /// <summary>
-/// Reads recording facts and optional approved interpretations in one primary
+/// Reads recording facts and optional approved interpretations in one read-only
 /// snapshot. It never invokes ingestion, normalization jobs or legacy services.
 /// </summary>
 public sealed class CatalogReader(

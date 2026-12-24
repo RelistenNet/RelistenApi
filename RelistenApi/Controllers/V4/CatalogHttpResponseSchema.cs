@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.OpenApi;
+using Relisten.Search;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace Relisten.Controllers.V4;
@@ -20,7 +21,7 @@ internal sealed class CatalogHttpResponseSchema : IOperationFilter
             if (
                 int.TryParse(status, out var code)
                 && code >= 400
-                && value is OpenApiResponse response
+                && value is OpenApiResponse { Content.Count: > 0 } response
             )
             {
                 // Failure() publishes ProblemDetails explicitly, even when the
@@ -30,6 +31,31 @@ internal sealed class CatalogHttpResponseSchema : IOperationFilter
                     ["application/problem+json"] = response.Content!.Values.Single(),
                 };
             }
+        }
+
+        if (
+            context.MethodInfo.DeclaringType == typeof(CatalogPerformanceController)
+            && context.MethodInfo.Name == nameof(CatalogPerformanceController.SearchShows)
+        )
+        {
+            var json = new OpenApiMediaType();
+            operation.RequestBody = new OpenApiRequestBody
+            {
+                Required = true,
+                Content = new Dictionary<string, OpenApiMediaType> { ["application/json"] = json },
+            };
+            operation.Summary =
+                "Find concerts using median song durations and counts across recordings.";
+            json.Schema = context.SchemaGenerator.GenerateSchema(
+                typeof(ShowSearchQuery),
+                context.SchemaRepository
+            );
+            json.Example = System.Text.Json.Nodes.JsonNode.Parse(
+                """
+                {"years":{"min":1997,"max":1997},"songs":[{"key":"tw","song_id":"song_hf5bcx7b",
+                  "duration":{"measure":"longest","min_seconds":1200}}],"sort":{"by":"longest_seconds","key":"tw"}}
+                """
+            );
         }
 
         // Random and live history are the two no-store GETs. POSTs never revalidate.

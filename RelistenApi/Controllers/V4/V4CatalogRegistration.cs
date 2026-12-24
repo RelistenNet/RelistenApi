@@ -73,8 +73,9 @@ public static class V4CatalogRegistration
         services.AddTransient<CatalogSourceReviewReader>();
         services.AddTransient<CatalogReviewSearch>();
         services.AddTransient<CatalogPerformances>();
+        services.AddTransient<ShowFinderPage>();
+        services.AddTransient<CatalogShowFinder>();
         services.AddSingleton<ReviewSearchRateLimit>();
-        services.AddSingleton<PerformanceConcurrencyLimit>();
         services.AddTransient<CatalogReferenceLookup>();
         services.AddTransient<CatalogResolverHydrator>();
         services.AddTransient<CatalogResolver>();

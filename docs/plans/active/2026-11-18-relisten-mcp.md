@@ -207,10 +207,10 @@ become cheap now that the daily backfill reaches 2018-10-19 (about 97 months).
 One row per show and song, built on the server. For date order, walk shows in
 descending date and ID batches, then match recordings only for those shows.
 The date cursor includes the last show and song so a page can resume inside a
-show. Other sorts need to compare the full filtered set. The Catalog API runs
-at most four performance queries at once per instance, gives each SQL statement
-two seconds, and gives the complete read three seconds. On timeout, narrow by
-song, year, or tour.
+show. Other sorts need to compare the full filtered set. The Catalog API
+prefers the read replica for performance searches. It gives each SQL statement
+two seconds and the complete read three seconds. On timeout, narrow by song,
+year, or tour.
 
 `track_ids`, the source counts and ratings, and the play totals summarize the
 eligible recordings. `representative` identifies the longest playable file

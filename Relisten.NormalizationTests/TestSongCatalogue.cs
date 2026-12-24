@@ -206,6 +206,11 @@ public class TestSongCatalogueWorkflow
             return new CatalogueMatchResult(7, 0);
         }
 
+        public List<Guid> FinderRefreshes { get; } = [];
+
+        [Activity(SearchReindexStep.FinderActivity)]
+        public void RefreshFinder(Guid artist) => FinderRefreshes.Add(artist);
+
         [Activity(SearchReindexStep.ActivityName)]
         public void RefreshSearch(Guid artist) => SearchRefreshes.Add(artist);
     }
@@ -239,6 +244,7 @@ public class TestSongCatalogueWorkflow
         steps.SkipSizes.Should().Equal(0, 2, 4, 0);
         steps.Matches.Should().Be(1);
         steps.SearchRefreshes.Should().Equal(artist);
+        steps.FinderRefreshes.Should().Equal(artist);
         result
             .Should()
             .BeEquivalentTo(

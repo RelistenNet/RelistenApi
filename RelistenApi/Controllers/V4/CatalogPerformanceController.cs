@@ -2,14 +2,17 @@ using System;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using Relisten.Api.Models.Api.V4;
 using Relisten.Catalog;
 using Relisten.Identifiers;
 using Relisten.Normalization;
+using Relisten.Search;
 using Relisten.Services.Popularity;
 
 namespace Relisten.Controllers.V4;
@@ -95,8 +98,85 @@ public sealed class CatalogPerformanceController(
         public string Code { get; } = code;
     }
 
+    private static readonly JsonSerializerOptions FinderJson = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+    };
+
+    /// <summary>Find concerts by median song lengths, appearances and set context. Returns at most one recommended recording per show.</summary>
+    [HttpPost("shows/search")]
+    [Consumes("application/json")]
+    [RequestSizeLimit(32768)]
+    [CatalogBodyLimit("Show Finder requests may contain at most 32 KiB.")]
+    [ProducesResponseType(typeof(ProblemDetails), 400)]
+    [ProducesResponseType(typeof(ProblemDetails), 404)]
+    [ProducesResponseType(typeof(ProblemDetails), 413)]
+    [ProducesResponseType(typeof(ProblemDetails), 422)]
+    [ProducesResponseType(typeof(ProblemDetails), 503)]
+    [ProducesResponseType(typeof(ShowSearchPageResource), 200)]
+    public async Task<IActionResult> SearchShows(
+        string artistId,
+        [FromServices] CatalogShowFinder finder,
+        CancellationToken cancellationToken
+    )
+    {
+        // Separate malformed JSON (400) from valid JSON with invalid filters (422).
+        // Reading the body here avoids MVC rounding fractional bounds before validation.
+        JsonElement body;
+        try
+        {
+            body = await JsonSerializer.DeserializeAsync<JsonElement>(
+                Request.Body,
+                cancellationToken: cancellationToken
+            );
+        }
+        catch (JsonException)
+        {
+            return Failure(400, "invalid_json", "Send a JSON search object.");
+        }
+
+        if (body.ValueKind != JsonValueKind.Object)
+        {
+            return Failure(400, "invalid_json", "Send a JSON search object.");
+        }
+
+        ShowSearchQuery query;
+        try
+        {
+            query = body.Deserialize<ShowSearchQuery>(FinderJson)!;
+        }
+        catch (JsonException)
+        {
+            return Failure(422, "invalid_query", "Check the filter names and values.");
+        }
+
+        if (query.VenueId != null && !IsVenue(query.VenueId))
+        {
+            return InvalidId("venue");
+        }
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(TimeSpan.FromSeconds(15));
+        try
+        {
+            return await Read(
+                artistId,
+                ArtistId.Prefix,
+                uuid => finder.Read(uuid, query, budget.Token),
+                cacheable: false,
+                budget: budget.Token
+            );
+        }
+        catch (FinderInputException error)
+        {
+            return Failure(422, error.Code, error.Message);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return Failure(503, "finder_timeout", "Search timed out. Try a narrower query.");
+        }
+    }
+
     [HttpGet("performances")]
-    [ServiceFilter(typeof(PerformanceConcurrencyLimit))]
     [ProducesResponseType(typeof(CatalogPerformancePage), 200)]
     public async Task<IActionResult> List(
         string artistId,

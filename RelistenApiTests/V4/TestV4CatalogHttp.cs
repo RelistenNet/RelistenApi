@@ -326,6 +326,12 @@ public sealed partial class TestV4CatalogHttp
                 .GetValue<string>()
                 .Should()
                 .Be("Imported Civic Center");
+            // The spelling alias exists only on the retired venue.
+            var found = await SearchShows(new { q = "Areena" });
+            found["items"]!
+                .AsArray()
+                .Should()
+                .Contain(item => item!["show"]!["id"]!.GetValue<string>() == ShowId(4));
             var transition = show["artist_venue"]!["venue"]!["name_periods"]![2]!;
             transition["name"]!.GetValue<string>().Should().Be("Survivor Official");
             transition["valid_from"]!.GetValue<string>().Should().Be("1996-01-01");
@@ -378,24 +384,40 @@ public sealed partial class TestV4CatalogHttp
         unknown["normalization"]!["parts"]!.AsArray().Should().BeEmpty();
     }
 
+    private const string UnavailableDatabase =
+        "Host=127.0.0.1;Port=1;Database=unavailable;Username=relisten;Timeout=1";
+
+    private static Task WithCatalogReadsUnavailable(Func<Task> exercise) =>
+        WithCatalogReadConnection(UnavailableDatabase, exercise);
+
+    private static async Task WithCatalogReadConnection(
+        string connectionString,
+        Func<Task> exercise
+    )
+    {
+        var previous = DbService.ReadOnlyConnStr;
+        try
+        {
+            DbService.ReadOnlyConnStr = connectionString;
+            await exercise();
+        }
+        finally
+        {
+            DbService.ReadOnlyConnStr = previous;
+        }
+    }
+
     [Test]
     public async Task Database_failure_returns_a_retryable_problem_instead_of_partial_data()
     {
-        var primary = DbService.ConnStr;
-        try
+        await WithCatalogReadsUnavailable(async () =>
         {
-            DbService.ConnStr =
-                "Host=127.0.0.1;Port=1;Database=unavailable;Username=relisten;Timeout=1";
             using var response = await http.GetAsync(ShowPath(4));
             response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
             var problem = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
             problem["code"]!.GetValue<string>().Should().Be("catalog_unavailable");
             response.Headers.CacheControl!.NoStore.Should().BeTrue();
-        }
-        finally
-        {
-            DbService.ConnStr = primary;
-        }
+        });
         (await GetJson(ShowPath(4)))["id"]!.GetValue<string>().Should().Be(ShowId(4));
     }
 

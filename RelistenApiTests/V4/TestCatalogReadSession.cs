@@ -37,7 +37,7 @@ public sealed class TestCatalogReadSession
             NullLogger<DbService>.Instance
         );
         // A second session cannot open if cancellation/disposal leaked the first lease.
-        DbService.ConnStr += ";Maximum Pool Size=1";
+        DbService.ReadOnlyConnStr += ";Maximum Pool Size=1";
     }
 
     [OneTimeTearDown]

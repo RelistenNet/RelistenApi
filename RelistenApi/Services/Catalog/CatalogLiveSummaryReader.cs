@@ -12,7 +12,7 @@ using Relisten.Services.Live;
 namespace Relisten.Catalog;
 
 /// <summary>
-/// Aggregates public plays and hydrates only the selected recordings in one primary
+/// Aggregates public plays and hydrates only the selected recordings in one read-only
 /// snapshot. Ranking rules are shared with live discovery; legacy DTOs and caches are not.
 /// </summary>
 public sealed class CatalogLiveSummaryReader(

@@ -131,10 +131,11 @@ artists. Organic momentum never replaces a node's ordinary score.
 ## Read consistency and failures
 
 Every entity batch, page with immediate node hydration/count/statistics, ranking,
-and reference lookup owns a short primary, read-only repeatable-read session.
+and reference lookup owns a short read-only, repeatable-read session.
+Reads prefer the replica and fall back to the primary.
 A complete source materializes its header, sets, tracks, and normalization in one
 session. Selected source children consume that materialized bundle. Independent
-relations use their own units and may observe newer catalog data; the entire
+relations use their own units and may observe different catalog data; the entire
 response is not a single snapshot.
 
 `normalization.parts.song` is a `TrackPartSong`: its ID, name, kind, and artist ID

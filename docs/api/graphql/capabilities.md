@@ -79,9 +79,9 @@ requested cursor and per-parent limit, then hydrates them with
 ## Consistency, counts, and errors
 
 Each entity batch, page plus immediate hydration/statistics/count, ranking, and
-reference lookup owns a primary read-only repeatable-read unit. A selected source
+reference lookup owns a read-only, repeatable-read snapshot. A selected source
 bundle includes its complete recording interpretation. Further relationships may
-observe newer units; there is no recursive descendant query planner.
+observe different snapshots; there is no recursive descendant query planner.
 
 A part's `TrackPartSong` consumes materialized identity/name/kind. Its `catalog`
 edge starts independent full-song traversal. Other already-materialized overlays

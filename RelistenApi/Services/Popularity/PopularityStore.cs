@@ -184,7 +184,8 @@ public sealed partial class PopularityStore(DbService db)
         CancellationToken cancellationToken
     )
     {
-        await using var connection = db.CreateConnection(longTimeout: false, readOnly: false);
+        // Replica lag can queue another refresh, just like concurrent stale requests.
+        await using var connection = db.CreateConnection(longTimeout: false, readOnly: true);
         await connection.OpenAsync(cancellationToken);
         // A publication stamps every current target in its population atomically,
         // including inactive rows. One representative row therefore supplies age.

@@ -9,7 +9,7 @@ using Npgsql;
 namespace Relisten.Catalog;
 
 /// <summary>
-/// Owns a single primary snapshot for a catalog read. Readers must pass this
+/// Owns one repeatable-read snapshot for a catalog read. Readers must pass this
 /// transaction to every command; materialized results may outlive the session.
 /// </summary>
 public sealed class CatalogReadSession : IAsyncDisposable
@@ -47,7 +47,7 @@ public sealed class CatalogReadSession : IAsyncDisposable
         CancellationToken cancellationToken
     )
     {
-        var connection = db.CreateConnection(longTimeout: false, readOnly: false);
+        var connection = db.CreateConnection(longTimeout: false, readOnly: true);
         try
         {
             await connection.OpenAsync(cancellationToken);
@@ -71,6 +71,40 @@ public sealed class CatalogReadSession : IAsyncDisposable
         catch
         {
             await connection.DisposeAsync();
+            throw;
+        }
+    }
+
+    internal static async Task<T> RunSearch<T>(
+        DbService db,
+        CancellationToken token,
+        Func<CatalogReadSession, Task<T>> search,
+        int? statementTimeoutSeconds = null
+    )
+    {
+        await using var session = await Open(db, token);
+        try
+        {
+            if (statementTimeoutSeconds is { } seconds)
+            {
+                await session.Connection.ExecuteAsync(
+                    session.Command($"SET LOCAL statement_timeout = '{seconds}s'", null, token)
+                );
+            }
+
+            return await search(session);
+        }
+        catch (Exception error)
+            when (session.Connection.State == ConnectionState.Open
+                && error
+                    is OperationCanceledException
+                        or PostgresException { SqlState: PostgresErrorCodes.QueryCanceled }
+            )
+        {
+            // A timeout during auto-prepare can leave this connector missing result
+            // metadata (npgsql/npgsql#6391). Reset its statements before reuse.
+            await session.Transaction.RollbackAsync();
+            session.Connection.UnprepareAll();
             throw;
         }
     }

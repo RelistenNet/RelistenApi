@@ -19,18 +19,25 @@ public sealed record CatalogReviewQuery(
 
 public sealed class CatalogReviewSearch(DbService db, CatalogSongMetadataReader songs)
 {
-    public async Task<CatalogReviewHit[]?> Read(
+    public Task<CatalogReviewHit[]?> Read(
+        Guid artistUuid,
+        CatalogReviewQuery query,
+        CancellationToken cancellationToken
+    ) =>
+        CatalogReadSession.RunSearch(
+            db,
+            cancellationToken,
+            session => ReadPage(session, artistUuid, query, cancellationToken),
+            statementTimeoutSeconds: 2
+        );
+
+    private async Task<CatalogReviewHit[]?> ReadPage(
+        CatalogReadSession session,
         Guid artistUuid,
         CatalogReviewQuery query,
         CancellationToken cancellationToken
     )
     {
-        await using var session = await CatalogReadSession.Open(db, cancellationToken);
-        // Apply the budget to every statement in the search, including alias resolution.
-        await session.Connection.ExecuteAsync(
-            session.Command("SET LOCAL statement_timeout = '2s'", null, cancellationToken)
-        );
-
         var artist = await session.Connection.QuerySingleOrDefaultAsync<ReviewArtist>(
             session.Command(
                 """

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Relisten.Identifiers;
+using Relisten.Search;
 using RelistenUserService.Authentication;
 using RelistenUserService.Persistence;
 using static RelistenUserService.Mcp.CatalogToolResponse;
@@ -19,10 +20,21 @@ internal sealed class CatalogEvidenceTools(
     AccountsDbContext db
 )
 {
+    [McpServerTool(Name = "search_shows", ReadOnly = true, OpenWorld = false)]
+    [McpMeta("securitySchemes", JsonValue = McpSecuritySchemes.NoAuth)]
+    [Description(
+        "Find concerts for one artist by song, set, count, segue or duration. Use find for IDs. Each song needs key and song_id. Duration measure longest or total uses the median across recordings, in seconds. For multiple long jams set long_jams.min_songs and min_seconds. Sort by date or a keyed song metric such as longest_seconds. Returns one recommended recording per show when available. Default limit 5."
+    )]
+    public Task<CallToolResult> SearchShows(
+        string artist,
+        ShowSearchQuery query,
+        CancellationToken cancellationToken = default
+    ) => Read(() => catalog.SearchShows(artist, query, cancellationToken));
+
     [McpServerTool(Name = "list_performances", ReadOnly = true, OpenWorld = false)]
     [McpMeta("securitySchemes", JsonValue = McpSecuritySchemes.NoAuthOrLibraryRead)]
     [Description(
-        "List recording-backed song performances, with one row per show and song. Filters take canonical IDs. Order by date, random, duration, rating or review_count. Duration filters and sort use whole files, including medleys. Popularity counts the matching files at the show. The representative gives the longest matching file and the popularity of its whole source. Other evidence summarizes eligible recordings. A library-filtered page can be empty with a next cursor."
+        "List recording-backed song performances, with one row per show and song. Filters take canonical IDs. Order by date, random, duration, rating or review_count. Duration filters and sort use whole files, including medleys. Use search_shows for median performance lengths even for one song. Popularity counts the matching files at the show. The representative gives the longest matching file and the popularity of its whole source. Other evidence summarizes eligible recordings. A library-filtered page can be empty with a next cursor."
     )]
     public Task<CallToolResult> ListPerformances(
         string artist,

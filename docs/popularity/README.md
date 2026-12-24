@@ -58,8 +58,9 @@ ranking population is empty while its first calculation is queued. SQL or queue
 submission failures use v4's existing 503/no-store boundary. A later request can
 retry. Enqueueing finishes before publication of the response or its ETag.
 
-Concurrent stale requests may enqueue duplicate batches, as in the existing
-legacy path. There is no distributed lease or pending-refresh state. Each job
+The freshness lookup prefers the replica and falls back to the primary.
+Replica lag can delay a new target's first refresh or queue an extra batch
+after publication. Concurrent stale requests can also queue duplicates. Each job
 uses the existing scoped calculations. Retries recalculate even if Postgres has
 become fresh: a previous attempt may have committed there and then failed to
 publish Redis. This keeps partial-failure recovery straightforward.

@@ -35,9 +35,9 @@ continues to use existing substring semantics; search-specific optimization is
 deferred. Existing catalog indexes support the measured artist/song/venue paths;
 this does not establish capacity for arbitrary global filters or fan-outs.
 
-Every page and its immediate hydration/count/statistics share a short primary
-read-only repeatable-read session. Independent relationships may observe newer
-sessions. See [read consistency and execution limits](README.md) for the public
+Every page and its immediate hydration/count/statistics share a short
+read-only, repeatable-read session. Independent relationships may observe different
+snapshots. See [read consistency and execution limits](README.md) for the public
 contract, cancellation, budgets, and error behavior.
 
 ## Reproduce against a real catalog

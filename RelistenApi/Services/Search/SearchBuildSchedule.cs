@@ -1,6 +1,7 @@
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Relisten.Ingestion;
+using Relisten.Normalization.Temporal;
 using Temporalio.Api.Enums.V1;
 using Temporalio.Client;
 using Temporalio.Client.Schedules;
@@ -44,7 +45,15 @@ internal static class SearchBuildSchedule
 public sealed class ScheduledSearchBuildWorkflow
 {
     [WorkflowRun]
-    public async Task RunAsync()
+    public Task RunAsync()
+    {
+        var search = RunSearch();
+        return Workflow.Patched("show-finder-daily-v1")
+            ? Workflow.WhenAllAsync(new[] { search, SearchReindexStep.RepairFinder() })
+            : search;
+    }
+
+    private static async Task RunSearch()
     {
         try
         {
