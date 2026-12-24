@@ -326,6 +326,9 @@ public sealed partial class TestV4CatalogHttp
                 .GetValue<string>()
                 .Should()
                 .Be("Imported Civic Center");
+            var transition = show["artist_venue"]!["venue"]!["name_periods"]![2]!;
+            transition["name"]!.GetValue<string>().Should().Be("Survivor Official");
+            transition["valid_from"]!.GetValue<string>().Should().Be("1996-01-01");
             var aliases = show["artist_venue"]!["venue"]!["names"]!.AsArray();
             aliases.Should().HaveCount(5);
             aliases.Should().NotContain(item => item!["kind"]!.GetValue<string>() == "spelling");
@@ -668,6 +671,21 @@ public sealed partial class TestV4CatalogHttp
         var venue = show["artist_venue"]!["venue"]!;
         venue["name"]!.GetValue<string>().Should().Be("Current Arena");
         show["imported_venue"]!["name"]!.GetValue<string>().Should().Be("Imported Civic Center");
+        var periods = venue["name_periods"]!.AsArray();
+        periods
+            .Select(p =>
+                (
+                    p!["name"]!.GetValue<string>(),
+                    p["valid_from"]?.GetValue<string>(),
+                    p["valid_to"]?.GetValue<string>()
+                )
+            )
+            .Should()
+            .Equal(
+                ("Original Arena", null, "1990-01-01"),
+                ("Historical Arena", "1990-01-01", "2000-01-01"),
+                ("Current Arena", "2000-01-01", null)
+            );
         var names = venue["names"]!.AsArray();
         names
             .Select(item => (item!["name"]!.GetValue<string>(), item["kind"]!.GetValue<string>()))
@@ -707,7 +725,7 @@ public sealed partial class TestV4CatalogHttp
               }
               __type(name: "VenueNameResourceKind") { enumValues { name } }
             }
-            fragment PublicNames on Venue { names { name kind } }
+            fragment PublicNames on Venue { names { name kind } namePeriods { name validFrom validTo } }
             """,
             new { venue = "venue_00000001", show = ShowId(4) }
         );
@@ -733,6 +751,7 @@ public sealed partial class TestV4CatalogHttp
             .ToArray();
         foreach (var graphVenue in graphVenues)
         {
+            graphVenue["namePeriods"]![1]!["validTo"]!.GetValue<string>().Should().Be("2000-01-01");
             graphVenue["names"]!
                 .AsArray()
                 .Select(item =>
@@ -750,13 +769,14 @@ public sealed partial class TestV4CatalogHttp
         var document = await GetJson("/api-docs/v4/swagger.json");
         AssertSchemaFields(document, "VenueResource", venue);
         AssertSchemaFields(document, "VenueNameResource", names[0]!);
+        AssertSchemaFields(document, "VenueNamePeriodResource", periods[1]!);
         EnumValues(document, "VenueNameResource", "kind")
             .Should()
             .BeEquivalentTo("official", "short");
     }
 
     [Test]
-    public async Task Date_only_alias_corrections_do_not_invalidate_catalog_responses()
+    public async Task Hidden_overlap_does_not_invalidate_catalog_responses_but_a_visible_gap_does()
     {
         var paths = new[]
         {
@@ -783,6 +803,16 @@ public sealed partial class TestV4CatalogHttp
                 using var unchanged = await Conditional(path, validators[path]);
                 unchanged.StatusCode.Should().Be(HttpStatusCode.NotModified);
                 unchanged.Headers.ETag!.ToString().Should().Be(validators[path]);
+            }
+            await ChangeNormalization(
+                connection,
+                "UPDATE norm.venue_names SET valid_to='1999-01-01' WHERE venue_id='venue_00000001' AND normalized='historical-arena' AND valid_from='1990-01-01'"
+            );
+            foreach (var path in paths)
+            {
+                using var changed = await Conditional(path, validators[path]);
+                changed.StatusCode.Should().Be(HttpStatusCode.OK);
+                changed.Headers.ETag!.ToString().Should().NotBe(validators[path]);
             }
         }
         finally

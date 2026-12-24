@@ -291,6 +291,13 @@ public static partial class V4CatalogProjection
                 ? NormalizationEnums.Parse<VenueCoordinatePrecision>(precision)
                 : null,
             Names = value.Names.Select(VenueName).ToArray(),
+            NamePeriods = value
+                .NamePeriods.Select(period => new VenueNamePeriodResource(
+                    period.Name,
+                    period.ValidFrom,
+                    period.ValidTo
+                ))
+                .ToArray(),
         };
 
     // The metadata reader excludes spelling aliases, so only public kinds reach here.

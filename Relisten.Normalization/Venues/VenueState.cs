@@ -159,7 +159,7 @@ public sealed partial class VenueState
         }
 
         var names = await connection.QueryAsync<(string Normalized, VenueId Venue)>(
-            "SELECT normalized, venue_id FROM norm.venue_names",
+            $"SELECT normalized, venue_id FROM ({NormStore.MatchingVenueNamesSql}) names",
             transaction: tx
         );
         var ids = await connection.QueryAsync<(string Provider, string Key, VenueId Venue)>(

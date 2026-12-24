@@ -201,6 +201,9 @@ public record VenueResource
 
     /// <summary>Distinct names and alias kinds, including merged venues, in stable order.</summary>
     public IReadOnlyList<VenueNameResource> Names { get; init; } = [];
+
+    /// <summary>Official display names in calendar order. Missing dates use the venue name.</summary>
+    public IReadOnlyList<VenueNamePeriodResource> NamePeriods { get; init; } = [];
 }
 
 [JsonObject(NamingStrategyType = typeof(SnakeCaseNamingStrategy))]
@@ -262,3 +265,7 @@ public record TourResource
 /// <summary>A venue name or alias, independent of its stored historical periods.</summary>
 [JsonObject(NamingStrategyType = typeof(SnakeCaseNamingStrategy))]
 public sealed record VenueNameResource(string Name, VenueNameResourceKind Kind);
+
+/// <summary>ISO calendar dates, inclusive start and exclusive end. Null bounds are open.</summary>
+[JsonObject(NamingStrategyType = typeof(SnakeCaseNamingStrategy))]
+public sealed record VenueNamePeriodResource(string Name, string? ValidFrom, string? ValidTo);
