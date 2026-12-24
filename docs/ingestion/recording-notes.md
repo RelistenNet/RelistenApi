@@ -58,7 +58,7 @@ Each switch defaults to off. Prefix a field below with `RecordingMetadata__Publi
 | Taper, Transfer, Source, Lineage | Fill blank credits and signal paths with cited values. Credits enables all four unless an individual switch overrides it. |
 | Venue, Location | For archive.org artists with per-source venues, fill blanks and Unknown values. A venue identical to coverage also counts as missing. The importer looks up or creates the ordinary artist venue. |
 | Titles | On archive.org, publish supported song placements, clean up file labels and restore the taper’s notation as described below. Keep curator rulings and existing song links. |
-| Sets | On archive.org, publish divisions supported by the recording. The printed setlist stays in the proposal. |
+| Sets | On archive.org, every jump after the first needs evidence from the recording. An inferred jump can qualify when the printed opener links to that file and matches its original title. The printed setlist stays in the proposal. |
 | RecordingType | Show SBD, AUD, FM, Matrix or unknown. A positive Phish.in soundboard tag fills a missing badge. An archive.org filename hint alone cannot fill it. |
 | Soundboard | SBD and FM set the flag. FM keeps its broadcast type. AUD clears the flag. A Matrix with a board feed sets it, an audience-only mix clears it and an unspecified mix retains the provider flag. |
 | Equipment, MicPosition, Mix, Issues | Store each detail with its citation. The API returns plain values and issue descriptions from the notes without list markers. |

@@ -121,7 +121,12 @@ internal sealed partial class RecordingClaims
                 || sheet.HasListHeading
             )
             {
-                list.Add(new(entry.Title, link?.Position, section, evidence));
+                list.Add(
+                    new(entry.Title, link?.Position, section, evidence)
+                    {
+                        Heading = entry.Heading?.Line.Evidence,
+                    }
+                );
             }
         }
 

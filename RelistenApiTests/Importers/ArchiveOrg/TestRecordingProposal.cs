@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using FluentAssertions;
 using NUnit.Framework;
 using Relisten.Import;
@@ -195,6 +196,103 @@ internal class TestRecordingProposal
             .UnsafeChanges(vocabulary, [track], [track.Uuid])
             .Should()
             .Contain(track.Uuid);
+    }
+
+    private const string InlineFirstSet = "SET 1: Ghost -> Water in the Sky, Reba > Character Zero";
+
+    private static RecordingInput SoundcheckTape(string firstSet)
+    {
+        var notes = $"""
+            SOUNDCHECK: Funky Bitch
+            {firstSet}
+            SET 2: My Soul > Chalk Dust Torture, Roggae, Harry Hood
+            ENCORE: Dirt, Limb By Limb
+            """;
+        string[] songs =
+        [
+            "Soundcheck (Funky Bitch)",
+            "Ghost",
+            "Water In The Sky",
+            "Reba",
+            "Character Zero",
+            "My Soul",
+            "Chalk Dust Torture",
+            "Roggae",
+            "Harry Hood",
+            "Dirt",
+            "Limb By Limb",
+        ];
+        return RecordingInput.PhishIn("tape", "1998-10-15", notes) with
+        {
+            Files = songs
+                .Select((song, i) => new RecordingFile(i + 1, $"{i + 1:D2} {song}.mp3", 300, song))
+                .ToArray(),
+        };
+    }
+
+    [TestCase(InlineFirstSet, "SET 1: Ghost")]
+    [TestCase("SET 1:\nGhost\nWater in the Sky\nReba\nCharacter Zero", "SET 1:")]
+    public void PrintedOpenerConfirmsTheFirstSetAfterASoundcheck(string opener, string citation)
+    {
+        var result = RecordingExtractor.Parse(SoundcheckTape(opener));
+
+        var firstSet = result.Sets.Single(s => s.Label == "Set 1");
+        firstSet.HeadingMatch.Should().Be(HeadingMatch.ExistingTitle);
+        firstSet.Support!.Evidence.Quote.Should().StartWith(citation);
+    }
+
+    [Test]
+    public void CachedOpenerMustMatchTheOriginalTitleToPublishTheWholeLayout()
+    {
+        var input = SoundcheckTape(InlineFirstSet);
+        var result = RecordingExtractor.Parse(input);
+
+        // Older proposals kept the linked printed list, but only cited file 1 for the jump.
+        var proposal = RecordingProposal.From(result, null, true, input, RecordingTitles.TextOnly);
+        var cached = JsonSerializer.Deserialize<RecordingProposal>(
+            JsonSerializer.Serialize(proposal)
+        )!;
+        cached.Sets[1] = new SetStart("Set 1", 2, cached.Sets[0].Support);
+        var playback = input
+            .Files.Select(f => new ArchivePlayback(
+                f.Position,
+                new File { name = f.Name },
+                null,
+                f.Title,
+                f.Seconds
+            ))
+            .ToArray();
+        var edits = cached.Edits(playback, publishTitles: false);
+
+        edits
+            .Sets.Select(s => (s.Label, s.StartTrack))
+            .Should()
+            .Equal(("Soundcheck", 1), ("Set 1", 2), ("Set 2", 6), ("Encore", 10));
+        edits.Sets[1].Support!.Evidence.Quote.Should().StartWith("SET 1: Ghost");
+
+        playback[1] = playback[1] with { Title = "Tuning" };
+        cached.Edits(playback).Sets.Should().BeEmpty();
+    }
+
+    [TestCase("SET 1: ???, Ghost > Reba")]
+    [TestCase("SET 1: Soundcheck Jam, Ghost > Reba")]
+    [TestCase("Ghost > Reba")]
+    public void ALinkedSongNeedsAPrintedHeadingAndMustBeFirst(string quote)
+    {
+        var inferred = new SetStart(
+            "Set 1",
+            2,
+            new Support(
+                Confidence.Likely,
+                "After soundcheck",
+                new Evidence("audio", 1, "Soundcheck")
+            )
+        );
+        var song = new PrintedSong("Ghost", 2, "Set 1", new Evidence("notes", 3, quote));
+
+        var start = RecordingTitles.TextOnly.ConfirmHeading(inferred, [song], "Ghost");
+
+        start.HeadingMatch.Should().BeNull();
     }
 
     [TestCase(StartBasis.LocatedHeading, StartBasis.ModelHeading, 2)]

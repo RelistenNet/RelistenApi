@@ -106,7 +106,12 @@ public sealed record SongPart(
         IReadOnlyList<string>? Notes = null
 );
 
-public sealed record PrintedSong(string Title, int? Track, string? Section, Evidence Evidence);
+public sealed record PrintedSong(string Title, int? Track, string? Section, Evidence Evidence)
+{
+    // A standalone heading has its own line. Once resolved, the set start
+    // carries the citation and the printed song keeps its original line.
+    internal Evidence? Heading { get; init; }
+}
 
 public sealed record Conflict(
     string Field,
