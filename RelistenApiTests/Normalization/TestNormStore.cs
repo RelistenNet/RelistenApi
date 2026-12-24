@@ -45,6 +45,69 @@ public class TestNormStore
         db.ExecuteScalarAsync<long>("SELECT count(*) FROM norm.changes", transaction: tx);
 
     [Test]
+    public async Task ConcertHistoryLeavesAmbiguousDatesAndVenueIdentitiesAlone()
+    {
+        var a = VenueId.New();
+        var b = VenueId.New();
+        var store = await As(AuthorTypes.Llm, NormStore.ConcertHistoryAuthor);
+        await store.CreateVenuesAsync([
+            new VenueRecord(a, "Current", City: "Example", Country: "US", Confidence: 0.9f),
+            new VenueRecord(b, "Other", City: "Example", Country: "US", Confidence: 0.9f),
+        ]);
+        var start = new DateOnly(1980, 1, 1);
+        await store.WriteVenueNamesAsync([
+            new VenueNameRecord(a, "Undated", VenueNameKind.Official, Confidence: 0.8f),
+            new VenueNameRecord(
+                a,
+                "Shared",
+                VenueNameKind.Official,
+                start,
+                start.AddYears(3),
+                0.8f
+            ),
+            new VenueNameRecord(
+                a,
+                "Disputed",
+                VenueNameKind.Official,
+                start,
+                start.AddYears(1),
+                0.8f
+            ),
+            new VenueNameRecord(b, "Shared", VenueNameKind.Official, start, null, 0.8f),
+        ]);
+
+        await store.RefreshVenueNamesAsync();
+        await store.MergeTwinVenuesAsync();
+        var labels = await db.QueryAsync<string>(
+            """
+            SELECT norm.venue_name_on(@id,make_date(y,1,1))
+            FROM generate_series(1979,1983) y ORDER BY y
+            """,
+            new { id = a.Value },
+            tx
+        );
+        labels.Should().Equal("Current", "Current", "Shared", "Shared", "Current");
+        (
+            await db.QuerySingleAsync<string>(
+                "SELECT name FROM norm.venues WHERE id=@id AND merged_into IS NULL",
+                new { id = b.Value },
+                tx
+            )
+        )
+            .Should()
+            .Be("Other");
+        (
+            await db.QuerySingleAsync<string>(
+                "SELECT name FROM norm.venues WHERE id=@id AND merged_into IS NULL",
+                new { id = a.Value },
+                tx
+            )
+        )
+            .Should()
+            .Be("Current");
+    }
+
+    [Test]
     public async Task SongKindsRoundTripWithoutChangingStoredTokens()
     {
         var jam = SongId.New();
