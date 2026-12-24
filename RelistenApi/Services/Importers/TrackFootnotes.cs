@@ -14,39 +14,51 @@ namespace Relisten.Import;
 /// title. Neither a normalized song nor another tape can supply a footnote.
 internal sealed partial class TrackFootnotes
 {
-    private readonly FootnoteLegend legend = new();
+    private readonly FootnoteLegend metadata = new();
+    private readonly List<FootnoteSheet> sheets = [];
     private readonly Dictionary<int, List<string>> linked = new();
     private readonly Dictionary<string, List<string>> printed = new();
     private readonly HashSet<(string Song, string Marker)> cited = [];
+    private readonly HashSet<(string Song, string Marker)> visible = [];
 
-    public TrackFootnotes(string? description, string? notes, IEnumerable<PrintedSong> setlist)
+    public TrackFootnotes(
+        string? description,
+        string? notes,
+        IEnumerable<PrintedSong> setlist,
+        IReadOnlyList<RecordingText>? attachments = null
+    )
     {
+        var entries = setlist.ToArray();
+        foreach (var document in attachments ?? [])
+        {
+            if (document.ExcludedReason == null && FootnoteLines.HasMarker(document.Text))
+            {
+                sheets.Add(
+                    new FootnoteSheet(FootnoteLines.Read(document.Text), document.Name, entries)
+                );
+            }
+        }
         foreach (var input in new[] { description, notes })
         {
-            if (string.IsNullOrWhiteSpace(input) || !PossibleMarker().IsMatch(input))
+            if (string.IsNullOrWhiteSpace(input) || !FootnoteLines.HasMarker(input))
             {
                 continue;
             }
-            var lines = ArchiveRecording
-                .PlainText(input)
-                .ReplaceLineEndings("\n")
-                .Split('\n')
-                .Select(l =>
-                    l.Length > RecordingText.MaxLineLength ? "" : Spaces().Replace(l, " ").Trim()
-                )
-                .ToArray();
+            var body = ArchiveRecording.PlainText(input);
+            var lines = FootnoteLines.Read(body);
             // Flattening table cells loses the relationship between a credit
             // and the next column. Only plain lines can supply definitions.
             if (!Table().IsMatch(input))
             {
-                legend.Read(lines);
+                metadata.Read(lines);
+                sheets.Add(new FootnoteSheet(lines));
             }
             foreach (var line in lines)
             {
                 IndexLine(line, null);
             }
         }
-        foreach (var entry in setlist)
+        foreach (var entry in entries)
         {
             if (entry.Track is int position && entry.Evidence.Line > 0)
             {
@@ -57,7 +69,7 @@ internal sealed partial class TrackFootnotes
 
     private void IndexLine(string line, int? position)
     {
-        if (line.Length > RecordingText.MaxLineLength || !PossibleMarker().IsMatch(line))
+        if (line.Length > RecordingText.MaxLineLength || !FootnoteLines.HasMarker(line))
         {
             return;
         }
@@ -71,7 +83,12 @@ internal sealed partial class TrackFootnotes
         {
             foreach (var reference in part.References)
             {
-                cited.Add((Key(part.Name), reference.Marker));
+                var citation = (Key(part.Name), reference.Marker);
+                cited.Add(citation);
+                if (position == null)
+                {
+                    visible.Add(citation);
+                }
             }
         }
         if (position is int track)
@@ -95,7 +112,7 @@ internal sealed partial class TrackFootnotes
 
     public TrackFootnote[][] Read(IReadOnlyList<(int Position, string Title)> tracks)
     {
-        if (linked.Count == 0 && printed.Count == 0)
+        if (linked.Count == 0 && printed.Count == 0 && sheets.Count == 0)
         {
             return tracks.Select(_ => Array.Empty<TrackFootnote>()).ToArray();
         }
@@ -106,6 +123,11 @@ internal sealed partial class TrackFootnotes
             .Select(t => t.Title.Length > RecordingText.MaxLineLength ? [] : Parts(t.Title))
             .ToArray();
         var counts = titles.CountBy(Name).ToDictionary();
+        // A unique medley can contain a song that appears on another file.
+        var occurrences = titles
+            .SelectMany(parts => parts)
+            .CountBy(part => Key(part.Name))
+            .ToDictionary();
         return tracks
             .Select(
                 (track, i) =>
@@ -113,7 +135,7 @@ internal sealed partial class TrackFootnotes
                     var parts = titles[i];
                     var key = Name(parts);
                     var sheet = MatchingLine(track.Position, key, counts[key] == 1);
-                    return Attach(track.Title, parts, sheet);
+                    return Attach(track.Title, parts, sheet, track.Position, occurrences);
                 }
             )
             .ToArray();
@@ -122,19 +144,24 @@ internal sealed partial class TrackFootnotes
     private TrackFootnote[] Attach(
         string title,
         IReadOnlyList<Part> parts,
-        IReadOnlyList<Part>? sheet
+        IReadOnlyList<Part>? sheet,
+        int position,
+        Dictionary<string, int> occurrences
     )
     {
         List<TrackFootnote> result = [];
         for (int i = 0; i < parts.Count; i++)
         {
             var part = parts[i];
+            var song = Key(part.Name);
+
             foreach (var reference in part.References)
             {
                 var marker = reference.Marker;
-                if (IsReference(title, part, reference))
+                var explanation = Explain(song, marker, position, occurrences);
+                if (IsReference(title, part, reference, explanation))
                 {
-                    result.Add(new(marker, legend.Explain(marker), reference.Start, marker.Length));
+                    result.Add(new(marker, explanation, reference.Start, marker.Length));
                 }
             }
             if (sheet == null)
@@ -148,7 +175,7 @@ internal sealed partial class TrackFootnotes
                 var marker = extra.Marker;
                 if (
                     !part.References.Any(r => SameSymbol(r.Marker, marker))
-                    && legend.Explain(marker) is { } text
+                    && Explain(song, marker, position, occurrences) is { } text
                 )
                 {
                     result.Add(new(marker, text, part.End, 0));
@@ -184,11 +211,79 @@ internal sealed partial class TrackFootnotes
         return choices.Length == 1 ? choices[0] : null;
     }
 
-    private bool IsReference(string title, Part part, Reference reference)
+    private string? Explain(
+        string song,
+        string marker,
+        int position,
+        Dictionary<string, int> occurrences
+    )
+    {
+        var text = Resolve(song, marker, position, occurrences);
+        if (
+            text != null
+            && FootnoteLegend.RepairTitle(text) is { } named
+            && named != song
+            && occurrences.ContainsKey(named)
+        )
+        {
+            return null;
+        }
+        return text;
+    }
+
+    private string? Resolve(
+        string song,
+        string marker,
+        int position,
+        Dictionary<string, int> occurrences
+    )
+    {
+        // Prefer a direct definition for a visibly marked song. If the
+        // citation exists only on a sheet, check that sheet's legend first.
+        var direct = cited.Contains((song, marker)) ? metadata.Explain(marker, song) : null;
+        if (direct != null && visible.Contains((song, marker)))
+        {
+            return direct;
+        }
+
+        string? explanation = null;
+        foreach (var sheet in sheets)
+        {
+            if (sheet.Citation(song, marker, position, occurrences[song] == 1) is not int line)
+            {
+                continue;
+            }
+            // A star on Drums in the description cannot explain a different
+            // song marked only in an attached file.
+            if (
+                direct != null
+                && visible.Any(c => c.Marker == marker && occurrences.ContainsKey(c.Song))
+            )
+            {
+                direct = null;
+            }
+
+            if (sheet.Explain(song, marker, line) is not { } reading)
+            {
+                continue;
+            }
+            if (
+                explanation != null
+                && !string.Equals(explanation, reading, StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                return null;
+            }
+            explanation = reading;
+        }
+        return explanation ?? direct;
+    }
+
+    private bool IsReference(string title, Part part, Reference reference, string? explanation)
     {
         var marker = reference.Marker;
         var song = Key(part.Name);
-        if (song.Length == 0 || !cited.Contains((song, marker)))
+        if (song.Length == 0 || (explanation == null && !cited.Contains((song, marker))))
         {
             return false;
         }
@@ -206,14 +301,14 @@ internal sealed partial class TrackFootnotes
         }
         // A lone # can spell “number” in the name. Without a definition
         // require another marked song or a cluster of symbols in this title.
-        if (marker == "#" && part.References.Count == 1 && legend.Explain(marker) == null)
+        if (marker == "#" && part.References.Count == 1 && explanation == null)
         {
             return cited.Any(c => c.Marker == marker && c.Song.Length > 0 && c.Song != song);
         }
 
         // Require a usable definition for ambiguous punctuation like + or !.
         // An explicit citation is enough for conventional endnotes.
-        return Conventional().IsMatch(marker) || legend.Explain(marker) != null;
+        return Conventional().IsMatch(marker) || explanation != null;
     }
 
     // In "A New World *live debut*" the closing star belongs to the
@@ -226,14 +321,8 @@ internal sealed partial class TrackFootnotes
     private static string Name(IReadOnlyList<Part> parts) =>
         string.Join("|", parts.Select(p => Key(p.Name)));
 
-    [GeneratedRegex(@"\s+", RegexOptions.None, 250)]
-    private static partial Regex Spaces();
-
     [GeneratedRegex(@"<t[dh]\b", RegexOptions.IgnoreCase, 250)]
     private static partial Regex Table();
-
-    [GeneratedRegex(@"[\[*#^@†‡$%+&!~=]", RegexOptions.None, 250)]
-    private static partial Regex PossibleMarker();
 
     [GeneratedRegex(@"^(?:\[\d{1,2}\]|[*†‡@#^]{1,4})$", RegexOptions.None, 250)]
     private static partial Regex Conventional();

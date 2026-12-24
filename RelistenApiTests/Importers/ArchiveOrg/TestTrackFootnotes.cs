@@ -2,12 +2,155 @@ using FluentAssertions;
 using NUnit.Framework;
 using Relisten.Api.Models;
 using Relisten.Import;
+using Relisten.Normalization.Recordings;
 
 namespace RelistenApiTests.Importers.ArchiveOrg;
 
 [TestFixture]
 internal class TestTrackFootnotes
 {
+    [Test]
+    public void DoNotReplaceAGuestCreditWithAHeaderAboutTheWholeRecording()
+    {
+        var reader = new TrackFootnotes(
+            null,
+            "* With Michael Wheeler on harmonica",
+            [
+                new PrintedSong(
+                    "Old Folks Boogie",
+                    9,
+                    null,
+                    new Evidence("show.txt", 2, "Old Folks Boogie*")
+                ),
+            ],
+            [
+                new(
+                    "show.txt",
+                    "* Includes an interview with Lowell George\nOld Folks Boogie*\nMichael Wheeler(*), John Call(**)"
+                ),
+            ]
+        );
+        reader
+            .Read([(9, "Old Folks Boogie*")])
+            .Single()
+            .Single()
+            .Text.Should()
+            .Be("With Michael Wheeler on harmonica");
+    }
+
+    [TestCase("\n* Acoustic", "Acoustic")]
+    [TestCase("", null)]
+    public void ALinkedSongUsesItsOwnSheetWhenMetadataMarksAnotherSong(
+        string definition,
+        string? expected
+    )
+    {
+        var reader = new TrackFootnotes(
+            "Drums *\n* With Airto",
+            null,
+            [new PrintedSong("Bird Song", 1, null, new Evidence("show.txt", 1, "Bird Song *"))],
+            [new("show.txt", "Bird Song *" + definition)]
+        );
+        reader
+            .Read([(1, "Bird Song *"), (2, "Drums *")])
+            .SelectMany(n => n)
+            .Select(n => n.Text)
+            .Should()
+            .Equal(expected, "With Airto");
+    }
+
+    [Test]
+    public void AStandaloneSheetCanExplainOnlyTheSongNamedInARepair()
+    {
+        var reader = new TrackFootnotes(
+            null,
+            null,
+            [],
+            [new("show.txt", "Bird Song *\nDeal *\n* Bird Song - clipping at 1:28")]
+        );
+        var notes = reader.Read([(1, "Bird Song *"), (2, "Deal *")]);
+        notes[0].Single().Text.Should().Be("Bird Song - clipping at 1:28");
+        notes[1].Should().BeEmpty();
+    }
+
+    [Test]
+    public void MatchDefinitionsToTheMarkedSongOnTheirOwnSheet()
+    {
+        var reader = new TrackFootnotes(
+            "Drums *\nSpace **\nBird Song *",
+            null,
+            [],
+            [
+                new("show.txt", "Drums *\nSpace **\nNotes: * With Airto ** With Flora"),
+                new("other.txt", "Bird Song *\n* Acoustic"),
+                new("unrelated.txt", "* First performance"),
+                new("another-date.txt", "Drums *\n* With a guest", "Wrong show"),
+            ]
+        );
+        reader
+            .Read([(1, "Drums *"), (2, "Space **"), (3, "Bird Song *")])
+            .SelectMany(n => n)
+            .Select(n => n.Text)
+            .Should()
+            .Equal("With Airto", "With Flora", "Acoustic");
+    }
+
+    [Test]
+    public void LeaveConflictingSheetsUnresolvedAndKeepExplicitCredits()
+    {
+        var reader = new TrackFootnotes(
+            "Drums * @\n@ With Airto",
+            null,
+            [],
+            [
+                new("first.txt", "Drums * @\n* Acoustic\n@ With Flora"),
+                new("second.txt", "Drums *\n* Debut"),
+            ]
+        );
+        reader
+            .Read([(1, "Drums * @")])
+            .Single()
+            .Select(n => n.Text)
+            .Should()
+            .Equal(null, "With Airto");
+    }
+
+    [Test]
+    public void RepeatedSongsNeedAnExactCitationOnThisFile()
+    {
+        var reader = new TrackFootnotes(
+            null,
+            null,
+            [new PrintedSong("Dark Star", 2, null, new Evidence("show.txt", 2, "Dark Star *"))],
+            [new("show.txt", "Dark Star\nDark Star *\n* Tape flip at 3:21")]
+        );
+        var notes = reader.Read([(1, "Dark Star *"), (2, "Dark Star *")]);
+        notes[0].Single().Text.Should().BeNull();
+        notes[1].Single().Text.Should().Be("Tape flip at 3:21");
+    }
+
+    [Test]
+    public void ReusedRepairMarkerNamesEachAffectedSong()
+    {
+        var reader = new TrackFootnotes(
+            "Bird Song *\nCasey Jones *\nDeal *",
+            null,
+            [],
+            [
+                new(
+                    "show.txt",
+                    "Bird Song *\nCasey Jones *\nDeal *\n* Bird Song - clipping at 1:28\n* Casey Jones - patch at 2:31"
+                ),
+            ]
+        );
+        reader
+            .Read([(1, "Bird Song *"), (2, "Casey Jones *"), (3, "Deal *")])
+            .SelectMany(n => n)
+            .Select(n => n.Text)
+            .Should()
+            .Equal("Bird Song - clipping at 1:28", "Casey Jones - patch at 2:31", null);
+    }
+
     [Test]
     public void UTF16OffsetsDistinguishRepeatedNamesAndLiteralPunctuation()
     {

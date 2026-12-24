@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Dapper;
 using FluentAssertions;
 using Newtonsoft.Json.Linq;
@@ -7,6 +9,76 @@ namespace RelistenApiTests.Ingestion;
 
 public partial class TestIngestionPersistence
 {
+    [Test]
+    public async Task ArchiveTextSurvivesAProposalUpgradeAndFollowsTheFileDigest()
+    {
+        using var settings = EnableNotes("Combined");
+        var metadata = SheetMetadata();
+        metadata["files"]![0]!["title"] = "Bertha *";
+        var file = metadata["files"]!.Last!;
+        var sheet =
+            Sheet.Replace("Bertha", "Bertha *") + "\n* With a guest\nContact joe@example.com";
+        var downloads = 0;
+        var truncated = false;
+        upstream.Respond = uri =>
+        {
+            if (uri.AbsolutePath.StartsWith("/download/"))
+            {
+                Interlocked.Increment(ref downloads);
+                return truncated ? "truncated" : sheet;
+            }
+            return uri.AbsolutePath.StartsWith("/metadata/") ? metadata.ToString() : Listing;
+        };
+
+        async Task<string?> Refresh()
+        {
+            file["md5"] = Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(sheet)));
+            (await Import(item: RecordingId)).FailedItems.Should().Be(0);
+            return await db.WithWriteConnection(c =>
+                c.QuerySingleAsync<string?>(
+                    "SELECT m.text_files->0->>'Text' FROM source_recording_metadata m JOIN sources s ON s.uuid=m.source_uuid WHERE s.artist_id=@artistId",
+                    new { artistId }
+                )
+            );
+        }
+
+        await Refresh();
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                "UPDATE source_recording_metadata SET text_files=NULL WHERE source_uuid IN (SELECT uuid FROM sources WHERE artist_id=@artistId)",
+                new { artistId }
+            )
+        );
+        truncated = true;
+        (await Refresh()).Should().BeNull();
+        truncated = false;
+        (await Refresh()).Should().BeNull("the missing text has its own retry time");
+        await QueueRecordings();
+        (await Refresh()).Should().Be(sheet);
+        (await ReadFootnotes()).Single().Text.Should().Be("With a guest");
+        recordingModel.Calls.Should().Be(1);
+
+        metadata["metadata"]!["taper"] = "Updated credit";
+        await Refresh();
+        downloads.Should().Be(3);
+
+        recordingModel.Reject = true;
+        sheet = sheet.Replace("With a guest", "With two guests");
+        await Refresh();
+        (await ReadFootnotes()).Single().Text.Should().Be("With two guests");
+
+        // A contact-only edit changes the file but not the failed model request.
+        var calls = recordingModel.Calls;
+        sheet = sheet.Replace("joe@example.com", "jane@example.com");
+        (await Refresh()).Should().Be(sheet);
+        recordingModel.Calls.Should().Be(calls);
+
+        RecordingConfig["RecordingMetadata:Mode"] = "Off";
+        file.Remove();
+        (await Refresh()).Should().BeNull();
+        (await ReadFootnotes()).Should().BeEmpty();
+    }
+
     [Test]
     public async Task TrackFootnotesFollowNotesOnlyUpdatesAndClearOnTitleEdits()
     {

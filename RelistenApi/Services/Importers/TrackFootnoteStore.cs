@@ -20,7 +20,8 @@ internal static class TrackFootnoteStore
         Source source,
         IEnumerable<PrintedSong> printed,
         ILogger logger,
-        bool includeDescription = true
+        bool includeDescription = true,
+        IReadOnlyList<RecordingText>? sheets = null
     ) =>
         db.WithWriteConnection(async connection =>
         {
@@ -39,7 +40,8 @@ internal static class TrackFootnoteStore
                 var reader = new TrackFootnotes(
                     includeDescription ? source.description : null,
                     source.taper_notes,
-                    printed
+                    printed,
+                    sheets
                 );
                 var notes = reader.Read(tracks.Select(t => (t.Position, t.Title)).ToArray());
                 var count = await connection.ExecuteAsync(
