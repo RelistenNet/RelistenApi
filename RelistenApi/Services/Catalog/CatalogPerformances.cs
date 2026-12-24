@@ -156,7 +156,7 @@ public sealed class CatalogPerformances(DbService db, CatalogSongMetadataReader 
         );
     }
 
-    private static Task<Artist?> ReadArtist(
+    internal static Task<Artist?> ReadArtist(
         CatalogReadSession session,
         Guid artistUuid,
         CancellationToken cancellationToken
@@ -347,7 +347,7 @@ public sealed class CatalogPerformances(DbService db, CatalogSongMetadataReader 
         return shows.ToArray();
     }
 
-    private static Guid? ImportedVenueUuid(string? venueId) =>
+    internal static Guid? ImportedVenueUuid(string? venueId) =>
         venueId is { } venue && UuidTypeId.TryParse(venue, ImportedVenueId.Prefix, out var uuid)
             ? uuid
             : null;
@@ -387,7 +387,7 @@ public sealed class CatalogPerformances(DbService db, CatalogSongMetadataReader 
             query.Years is not null || query.TourUuid is not null || query.VenueId is not null;
         var useSegueFilter = query.SeguedFrom is not null || query.SeguedInto is not null;
         var segueFilter = useSegueFilter
-            ? $"JOIN LATERAL (SELECT 1 FROM ({NeighborsSql("t", "m")}) edge WHERE {SeguePredicate} LIMIT 1) matching_edge ON true"
+            ? $"JOIN LATERAL (SELECT 1 FROM ({NeighborsSql}) edge WHERE {SeguePredicate} LIMIT 1) matching_edge ON true"
             : "";
         var outputFilter = useSegueFilter ? $"WHERE {SeguePredicate}" : "";
 
@@ -460,7 +460,7 @@ public sealed class CatalogPerformances(DbService db, CatalogSongMetadataReader 
                 JOIN eligible m ON m.show_uuid=p.show_uuid AND m.song_id=p.song_id AND m.track_uuid=p.track_uuids[1]
                 JOIN source_tracks t ON t.uuid=m.track_uuid
                 LEFT JOIN LATERAL (
-                  SELECT * FROM ({NeighborsSql("t", "m")}) edge {outputFilter} LIMIT 1
+                  SELECT * FROM ({NeighborsSql}) edge {outputFilter} ORDER BY ordinal LIMIT 1
                 ) edge ON true
                 LEFT JOIN norm.songs previous ON previous.id=edge.previous_id
                 LEFT JOIN norm.songs following ON following.id=edge.next_id
@@ -500,7 +500,7 @@ public sealed class CatalogPerformances(DbService db, CatalogSongMetadataReader 
     // Resolve only the venues this artist's shows (and the requested venue) use,
     // following merges up to their surviving venue. Cycles and chains longer than
     // the public 32-node limit have no canonical venue.
-    private const string VenueMap = """
+    internal const string VenueMap = """
         venue_chain AS (
           SELECT start.id, start.id AS current_id, ARRAY[start.id] AS path
           FROM (
@@ -519,7 +519,7 @@ public sealed class CatalogPerformances(DbService db, CatalogSongMetadataReader 
         )
         """;
 
-    private const string ShowScopeSql = """
+    internal const string ShowScopeSql = """
         SELECT sh.id, sh.uuid, sh.date, sh.display_date, v.id AS normalized_venue_id, coalesce(v.name,iv.name) venue
         FROM shows sh
         LEFT JOIN tours tour ON tour.id=sh.tour_id
@@ -540,42 +540,15 @@ public sealed class CatalogPerformances(DbService db, CatalogSongMetadataReader 
         AND (@seguedInto::text IS NULL OR edge.next_id=@seguedInto AND edge.segue_into)
         """;
 
-    // Resolve adjacent parts first in the file, then over the immediately adjacent
-    // file in the same set. Missing or unresolved parts never bridge a gap.
-    private static string NeighborsSql(string track, string match) =>
-        $"""
-            SELECT prev_id.canonical_id AS previous_id, coalesce(before.segue_after,false) AS segue_from,
-                   next_id.canonical_id AS next_id, current_part.segue_after AS segue_into
-            FROM norm.track_songs current_part
-            LEFT JOIN LATERAL (
-              SELECT adjacent.uuid FROM source_tracks adjacent
-              WHERE adjacent.source_set_id={track}.source_set_id AND adjacent.source_id={track}.source_id
-                AND NOT adjacent.is_orphaned
-                AND (adjacent.track_position,adjacent.uuid)<({track}.track_position,{track}.uuid)
-              ORDER BY adjacent.track_position DESC,adjacent.uuid DESC LIMIT 1
-            ) previous_file ON true
-            LEFT JOIN LATERAL (
-              SELECT adjacent.uuid FROM source_tracks adjacent
-              WHERE adjacent.source_set_id={track}.source_set_id AND adjacent.source_id={track}.source_id
-                AND NOT adjacent.is_orphaned
-                AND (adjacent.track_position,adjacent.uuid)>({track}.track_position,{track}.uuid)
-              ORDER BY adjacent.track_position,adjacent.uuid LIMIT 1
-            ) next_file ON true
-            LEFT JOIN LATERAL (
-              SELECT part.song_id, part.resolved, part.segue_after FROM norm.track_songs part
-              WHERE (part.track_uuid={track}.uuid AND part.part<current_part.part) OR part.track_uuid=previous_file.uuid
-              ORDER BY (part.track_uuid={track}.uuid) DESC, part.part DESC LIMIT 1
-            ) before ON true
-            LEFT JOIN LATERAL (
-              SELECT part.song_id, part.resolved FROM norm.track_songs part
-              WHERE (part.track_uuid={track}.uuid AND part.part>current_part.part) OR part.track_uuid=next_file.uuid
-              ORDER BY (part.track_uuid={track}.uuid) DESC, part.part LIMIT 1
-            ) after ON true
-            LEFT JOIN song_map prev_id ON prev_id.id=before.song_id AND before.resolved
-            LEFT JOIN song_map next_id ON next_id.id=after.song_id AND after.resolved
-            WHERE current_part.track_uuid={track}.uuid AND current_part.part=ANY({match}.matching_part_ordinals)
-            ORDER BY current_part.part
-            """;
+    // Keep the artist-wide canonical map in the caller. Resolve the adjacent
+    // parts once for both the eligibility predicate and the representative.
+    private const string NeighborsSql = """
+        SELECT e.ordinal, prev_id.canonical_id AS previous_id, e.segue_from,
+               next_id.canonical_id AS next_id, e.segue_into
+        FROM norm.song_segue_edges(t.uuid,m.matching_part_ordinals) e
+        LEFT JOIN song_map prev_id ON prev_id.id=e.previous_song
+        LEFT JOIN song_map next_id ON next_id.id=e.next_song
+        """;
 
     private static async Task<PerformancePopularity[]> ReadPopularity(
         CatalogReadSession session,
@@ -647,7 +620,7 @@ public sealed class CatalogPerformances(DbService db, CatalogSongMetadataReader 
             popularity.Performance
         );
 
-    private sealed record Artist(int Id, string Slug, bool Approved);
+    internal sealed record Artist(int Id, string Slug, bool Approved);
 
     private sealed class PerformanceRow
     {

@@ -67,6 +67,37 @@ public sealed partial class TestV4CatalogHttp
     }
 
     [Test]
+    public async Task Performance_segued_into_requires_a_recorded_transition_between_adjacent_songs()
+    {
+        var path = McpArtistPath("/performances?song_id=song_00000003&segued_into=song_00000004");
+        var page = await GetJson(path);
+        var match = page["items"]!.AsArray().Should().ContainSingle().Subject!;
+        var next = match["representative"]!["next"]!;
+        next["id"]!.GetValue<string>().Should().Be("song_00000004");
+        next["segue"]!.GetValue<bool>().Should().BeTrue();
+
+        await using var connection = await MigratedTestDatabase.OpenAsync();
+        Task SetSegue(bool enabled) =>
+            ChangeNormalization(
+                connection,
+                $"""
+                UPDATE norm.track_songs SET segue_after = {enabled}
+                WHERE track_uuid = '00000000-0000-0000-0000-000000000044' AND part = 1
+                """
+            );
+        try
+        {
+            await SetSegue(false);
+            var adjacent = await GetJson(path);
+            adjacent["items"]!.AsArray().Should().BeEmpty();
+        }
+        finally
+        {
+            await SetSegue(true);
+        }
+    }
+
+    [Test]
     public async Task Mcp_date_page_passes_shows_without_playable_matches_and_keeps_its_song_cursor()
     {
         await using var connection = await MigratedTestDatabase.OpenAsync();
