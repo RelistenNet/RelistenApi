@@ -10,6 +10,51 @@ namespace RelistenApiTests.Ingestion;
 public partial class TestIngestionPersistence
 {
     [Test]
+    public async Task DoNotRedownloadSheetsExcludedFromThePublicCache()
+    {
+        using var settings = EnableNotes();
+        var metadata = SheetMetadata();
+        var files = (JArray)metadata["files"]!;
+        files.RemoveAt(files.Count - 1);
+        var sheets = new Dictionary<string, string>
+        {
+            ["1991-09-22.txt"] = Sheet,
+            ["2000-01-01.txt"] = "Taped by Jane Smith",
+        };
+        foreach (var (name, text) in sheets)
+        {
+            files.Add(
+                JObject.FromObject(
+                    new
+                    {
+                        name,
+                        source = "original",
+                        md5 = Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(text))),
+                    }
+                )
+            );
+        }
+
+        var downloads = 0;
+        upstream.Respond = uri =>
+        {
+            if (uri.AbsolutePath.StartsWith("/download/"))
+            {
+                Interlocked.Increment(ref downloads);
+                return sheets[uri.Segments.Last()];
+            }
+            return uri.AbsolutePath.StartsWith("/metadata/") ? metadata.ToString() : Listing;
+        };
+
+        await Import(item: RecordingId);
+        await Import(item: RecordingId);
+        downloads.Should().Be(2);
+        (await RecordingNotesRow())
+            .Transfer.Should()
+            .BeNullOrEmpty("the sheet is for another night");
+    }
+
+    [Test]
     public async Task ArchiveTextSurvivesAProposalUpgradeAndFollowsTheFileDigest()
     {
         using var settings = EnableNotes("Combined");
@@ -58,9 +103,46 @@ public partial class TestIngestionPersistence
         (await ReadFootnotes()).Single().Text.Should().Be("With a guest");
         recordingModel.Calls.Should().Be(1);
 
+        // A worker predating the text cache can refresh the proposal but
+        // leave another revision's originals behind.
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                """
+                UPDATE source_recording_metadata SET text_files=jsonb_set(text_files,'{0,Md5}','"stale"')
+                WHERE source_uuid IN (SELECT uuid FROM sources WHERE artist_id=@artistId)
+                """,
+                new { artistId }
+            )
+        );
+        (await Refresh()).Should().Be(sheet);
+        downloads.Should().Be(4);
+        recordingModel.Calls.Should().Be(1);
+
         metadata["metadata"]!["taper"] = "Updated credit";
         await Refresh();
-        downloads.Should().Be(3);
+        downloads.Should().Be(4);
+
+        // No printed input survives a metadata savepoint rollback.
+        // Do not treat it as a deletion of the original notes.
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                "ALTER TABLE source_recording_metadata ADD CONSTRAINT fail_text_write CHECK(text_files IS NULL) NOT VALID"
+            )
+        );
+        try
+        {
+            metadata["metadata"]!["taper"] = "Changed credit";
+            await Refresh();
+            (await ReadFootnotes()).Single().Text.Should().Be("With a guest");
+        }
+        finally
+        {
+            await db.WithWriteConnection(c =>
+                c.ExecuteAsync(
+                    "ALTER TABLE source_recording_metadata DROP CONSTRAINT fail_text_write"
+                )
+            );
+        }
 
         recordingModel.Reject = true;
         sheet = sheet.Replace("With a guest", "With two guests");

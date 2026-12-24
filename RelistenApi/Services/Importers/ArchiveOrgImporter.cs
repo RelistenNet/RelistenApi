@@ -509,13 +509,18 @@ namespace Relisten.Import
             ).Count();
 
             stats.Created += await SavePlaybackAsync(artist, dbSource, meta, playback, saved.Edits);
-            await TrackFootnoteStore.RefreshAsync(
-                db,
-                dbSource,
-                saved.Edits.Printed ?? [],
-                log,
-                sheets: saved.Edits.Sheets
-            );
+            // A rolled-back metadata write has no reliable sheet inputs.
+            // Keep the last good notes. Title changes invalidate their own ranges.
+            if (!saved.Edits.PreserveExisting)
+            {
+                await TrackFootnoteStore.RefreshAsync(
+                    db,
+                    dbSource,
+                    saved.Edits.Printed ?? [],
+                    log,
+                    sheets: saved.Edits.Sheets
+                );
+            }
             return stats;
         }
 

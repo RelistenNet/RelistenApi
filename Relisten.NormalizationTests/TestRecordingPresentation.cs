@@ -22,7 +22,9 @@ public class TestRecordingPresentation
             [new(birds, "Birds of a Feather", null), new(axilla, "Axilla", null)],
             new Dictionary<string, SongId> { ["boaf"] = birds, ["axilla ii"] = axilla }
         ).Index();
-        var display = new RecordingPresentation(songs, []);
+        var arrow = new PrintedSong("BOAF", 1, null, new Evidence("sheet.txt", 1, "BOAF =>"));
+        var display = new RecordingPresentation(songs, [arrow]);
+        display.Display(1, "BOAF").Should().Be("Birds of a Feather =>");
         display
             .Display(1, "BOAF -> AXILLA II (w/ Trey) >")
             .Should()

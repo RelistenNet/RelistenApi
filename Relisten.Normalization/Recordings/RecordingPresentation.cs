@@ -66,7 +66,11 @@ public sealed class RecordingPresentation(
             return label;
         }
 
-        return ExpandNames(label, songs);
+        // The matching parser reads the equals sign as part of a song.
+        // Expand against the unadorned name before appending a restored arrow.
+        return label.Length > title.Length && label.EndsWith("=>", StringComparison.Ordinal)
+            ? ExpandNames(title, songs) + label[title.Length..]
+            : ExpandNames(label, songs);
     }
 
     private static string ExpandNames(string label, RecordingTitles songs)

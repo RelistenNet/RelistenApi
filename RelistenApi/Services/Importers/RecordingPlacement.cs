@@ -20,6 +20,36 @@ internal sealed class RecordingPlacement(
     PublishedSongs.CurrentTrack[] current
 )
 {
+    // A parser or model update can supply stronger evidence for unchanged
+    // files. Apply the same eligibility checks as for a new placement.
+    public ArchiveEdits Replay(ArchiveEdits edits, int[] positions, bool publishTitles)
+    {
+        if (
+            prepared.Proposal is not { Complete: true } proposal
+            || !publishTitles && edits.Sets.Length == 0
+        )
+        {
+            return edits;
+        }
+
+        // Disabling titles must not withdraw the encore correction.
+        var candidate = publishTitles
+            ? edits
+            : edits with
+            {
+                Titles = proposal.Edits(playback, vocabulary).Titles,
+            };
+        var songs = vocabulary.Index();
+        if (
+            Candidate(proposal, playback, candidate, songs) == null
+            || Place(proposal, candidate, songs, positions) is not { } placed
+        )
+        {
+            return edits;
+        }
+        return publishTitles ? placed : placed with { Titles = [] };
+    }
+
     public async Task<ArchiveEdits> ProtectAsync(int sourceId, ArchiveEdits edits, bool unchanged)
     {
         // Validate a move across files as a unit. Applying the per-file
@@ -158,11 +188,20 @@ internal sealed class RecordingPlacement(
             return null;
         }
         var first = printed.Length - positions.Length;
-        var prefix = edits.Titles.TakeWhile(t => t.Position < positions[0]).ToArray();
-        var remaining = edits.Titles.Skip(prefix.Length).ToArray();
+        // The previous guesses may begin before the first corroborated file,
+        // for example when a crowd track was missing from the printed list.
+        var count = 0;
+        var parts = 0;
+        while (parts < first && count < edits.Titles.Length)
+        {
+            parts += TitleParser.Parse(edits.Titles[count++].Title).Parts.Count;
+        }
+        var prefix = edits.Titles[..count];
+        var remaining = edits.Titles[count..];
         // Don't divide a medley across the edge of the corroborated span.
         if (
-            remaining.Select(t => t.Position).SequenceEqual(positions)
+            prefix.Any(t => t.Position >= positions[0])
+            || remaining.Select(t => t.Position).SequenceEqual(positions)
             || !SameOrder(prefix, printed[..first], songs)
             || !SameOrder(remaining, printed[first..], songs)
         )

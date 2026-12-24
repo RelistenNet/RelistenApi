@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Relisten.Import.Archive;
@@ -15,16 +16,32 @@ internal sealed record CachedSheet(string Name, string Text, string? Md5)
 
     // During a failed or disabled extraction, retain the public copy only
     // if the provider still lists exactly the same files and digests.
-    public static CachedSheet[]? Verified(string? stored, ArchiveTextFile[]? manifest)
+    public static CachedSheet[]? Verified(
+        CachedSheet[]? sheets,
+        IReadOnlyList<ArchiveTextFile>? manifest,
+        string[]? eligible = null
+    )
     {
-        var sheets = Read(stored);
-        return
-            sheets != null
-            && manifest != null
-            && sheets.Length == manifest.Length
-            && sheets.All(s => manifest.Any(s.Matches))
-            ? sheets
-            : null;
+        // Only a matching proposal fingerprint can attest to exclusions.
+        if (eligible != null && manifest != null)
+        {
+            manifest = manifest.Where(file => eligible.Contains(file.Name)).ToArray();
+        }
+
+        if (sheets == null || manifest == null || sheets.Length != manifest.Count)
+        {
+            return null;
+        }
+        var ordered = new CachedSheet[manifest.Count];
+        for (var i = 0; i < manifest.Count; i++)
+        {
+            if (sheets.FirstOrDefault(s => s.Matches(manifest[i])) is not { } match)
+            {
+                return null;
+            }
+            ordered[i] = match;
+        }
+        return ordered;
     }
 
     public bool Matches(ArchiveTextFile file) =>

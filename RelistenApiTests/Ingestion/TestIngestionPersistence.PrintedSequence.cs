@@ -16,8 +16,8 @@ public partial class TestIngestionPersistence
         const string second = "fixture-2000-01-01-second";
         const string third = "fixture-2000-01-01-third";
         string[] songs = ["Carini", "Mr. Completely", "Tweezer Reprise", "Grind", "Bathtub Gin"];
-        int[] durations = [296, 309, 191, 245, 118, 835];
-        string[] reference = [.. songs[..3], "Crowd", .. songs[3..]];
+        int[] durations = [125, 296, 309, 191, 245, 118, 835];
+        string[] reference = ["Intro", .. songs[..3], "Crowd", .. songs[3..]];
         var listed = RecordingId;
         upstream.Respond = uri =>
         {
@@ -57,23 +57,25 @@ public partial class TestIngestionPersistence
                 "Grind",
                 "t04.mp3",
                 "t05.mp3",
+                "t06.mp3",
                 "Bathtub Gin"
             );
 
         await Refresh(third);
         await Refresh(RecordingId);
-        string[] expected = ["Carini >", songs[1], songs[2], "t04.mp3", .. songs[3..]];
-        var encore = await db.WithWriteConnection(c =>
-            c.QuerySingleAsync<int>(
-                """
-                SELECT min(t.track_position) FROM source_tracks t
-                JOIN source_sets ss ON ss.id=t.source_set_id JOIN sources s ON s.id=t.source_id
-                WHERE s.artist_id=@artistId AND s.upstream_identifier=@RecordingId AND ss.is_encore AND NOT t.is_orphaned
-                """,
-                new { artistId, RecordingId }
-            )
-        );
-        encore.Should().Be(4);
+        string[] expected = ["t01.mp3", "Carini >", songs[1], songs[2], "t05.mp3", .. songs[3..]];
+        Task<int> Encore() =>
+            db.WithWriteConnection(c =>
+                c.QuerySingleAsync<int>(
+                    """
+                    SELECT min(t.track_position) FROM source_tracks t
+                    JOIN source_sets ss ON ss.id=t.source_set_id JOIN sources s ON s.id=t.source_id
+                    WHERE s.artist_id=@artistId AND s.upstream_identifier=@RecordingId AND ss.is_encore AND NOT t.is_orphaned
+                    """,
+                    new { artistId, RecordingId }
+                )
+            );
+        (await Encore()).Should().Be(5);
         (await TargetTitles()).Should().Equal(expected);
 
         await db.WithWriteConnection(c =>
@@ -89,7 +91,33 @@ public partial class TestIngestionPersistence
 
         RecordingConfig["RecordingMetadata:PublishTitles"] = "false";
         await Refresh(RecordingId);
-        (await TargetTitles()).Should().Equal(Enumerable.Range(1, 6).Select(n => $"t{n:00}.mp3"));
+        (await TargetTitles())
+            .Should()
+            .Equal(Enumerable.Range(1, durations.Length).Select(n => $"t{n:00}.mp3"));
+
+        (await Encore()).Should().Be(5);
+        RecordingConfig["RecordingMetadata:PublishTitles"] = "true";
+        await Refresh(RecordingId);
+        (await TargetTitles()).Should().Equal(expected);
+
+        // Same input, stronger new placements. The old receipt no longer wins.
+        var proposal = JsonSerializer.Deserialize<RecordingProposal>(
+            (await RecordingNotesRow()).Proposal
+        )!;
+        var exact = proposal with
+        {
+            Titles = proposal
+                .Titles.Select(t =>
+                    t with
+                    {
+                        Support = t.Support! with { Confidence = Confidence.Exact },
+                    }
+                )
+                .ToArray(),
+        };
+        await SaveTestProposal(exact);
+        await Refresh(RecordingId);
+        (await TargetTitles()).First().Should().Be("Carini > Mr. Completely");
 
         async Task Refresh(string item)
         {
@@ -116,7 +144,7 @@ public partial class TestIngestionPersistence
             .ToArray();
         // The cached reading merged the first two songs and put Grind on the end of set two.
         string[] guesses = ["Carini > Mr. Completely", songs[2], songs[3], songs[4]];
-        int[] positions = [1, 2, 3, 6];
+        int[] positions = [1, 2, 3, durations.Length];
         var fills = guesses
             .Select(
                 (s, i) =>
@@ -156,16 +184,24 @@ public partial class TestIngestionPersistence
                 ),
             ],
         };
-        await db.WithWriteConnection(c =>
+        await SaveTestProposal(proposal);
+    }
+
+    private Task SaveTestProposal(RecordingProposal proposal) =>
+        db.WithWriteConnection(c =>
             c.ExecuteAsync(
                 """
                 UPDATE source_recording_metadata m SET result=@result::jsonb
-                FROM sources s WHERE m.source_uuid=s.uuid AND s.artist_id=@artistId
+                FROM sources s WHERE m.source_uuid=s.uuid AND s.artist_id=@artistId AND s.upstream_identifier=@RecordingId
                 """,
-                new { artistId, result = JsonSerializer.Serialize(proposal) }
+                new
+                {
+                    artistId,
+                    RecordingId,
+                    result = JsonSerializer.Serialize(proposal),
+                }
             )
         );
-    }
 
     private Task<IEnumerable<string>> TargetTitles() =>
         db.WithWriteConnection(c =>

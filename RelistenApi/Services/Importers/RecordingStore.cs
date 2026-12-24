@@ -171,39 +171,32 @@ internal static class RecordingStore
                     : cached.Fingerprint != null && cached.Fingerprint == prepared?.Fingerprint;
             var tracks = await PublishedSongs.ReadAsync(c, previous.id, input.PlaybackUrls);
             var edits = next.Edits;
+            var publication =
+                vocabulary != null && prepared != null
+                    ? new RecordingPlacement(c, prepared, vocabulary, input.Playback, tracks)
+                    : null;
             if (
                 unchanged
+                && publication != null
                 && prior?.Placement is { } placement
-                && prepared?.Proposal is { } proposal
-                && prior.Revision == prepared.Revision
-                && vocabulary != null
-                && edits.Titles.Length > 0
+                && prior.Revision == prepared?.Revision
             )
             {
-                // Replay before checking local edits. Losing a reference tape
-                // must not put the original misplaced names back on refresh.
-                edits =
-                    RecordingPlacement.Place(proposal, edits, vocabulary.Index(), placement)
-                    ?? edits;
+                edits = publication.Replay(edits, placement, policy.Publishes("Titles"));
             }
 
             edits = PublishedSongs.KeepLocalTitles(edits, tracks, input.Playback, unchanged);
-            if (vocabulary != null && prepared != null && edits.Titles.Length > 0)
+            if (publication != null && edits.Titles.Length > 0)
             {
-                var publication = new RecordingPlacement(
-                    c,
-                    prepared,
-                    vocabulary,
-                    input.Playback,
-                    tracks
-                );
                 edits = await publication.ProtectAsync(previous.id, edits, unchanged);
             }
 
             next = next with { Edits = edits };
         }
 
-        var sheets = prepared?.Sheets ?? CachedSheet.Verified(cached.TextFiles, input.Attachments);
+        var sheets =
+            prepared?.Sheets
+            ?? CachedSheet.Verified(CachedSheet.Read(cached.TextFiles), input.Attachments);
         return new(next, prepared, sheets);
     }
 

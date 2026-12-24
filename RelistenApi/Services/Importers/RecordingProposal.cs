@@ -22,7 +22,11 @@ internal sealed record RecordingProposal(
     bool RetryModel = false,
     // Receipts compare the decoded input even when the cache uses archive.org checksums.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SheetRevision =
-        null
+        null,
+    // Only present when some attachments were excluded, e.g. a different show.
+    [property: JsonIgnore(
+        Condition = JsonIgnoreCondition.WhenWritingNull
+    )] string[]? EligibleSheets = null
 )
 {
     public static RecordingProposal From(

@@ -129,6 +129,9 @@ public sealed class RecordingIngestor(
 
     private sealed record SheetRead(RecordingInput Input, CachedSheet[] Sheets, bool Complete);
 
+    private static string[]? EligibleSheets(ArchiveRecording item, CachedSheet[] sheets) =>
+        sheets.Length == item.Attachments.Count ? null : sheets.Select(s => s.Name).ToArray();
+
     private async Task<SheetRead> ReadSheetsAsync(
         ArchiveRecording item,
         string id,
@@ -293,7 +296,10 @@ public sealed class RecordingIngestor(
                 : null;
         if (manifest != null && cache?.Lookup(manifest) is { SheetRevision: not null } saved)
         {
-            var sheets = cache.Sheets;
+            // An older worker can replace the proposal without replacing the
+            // original files. Verify their digests independently on a cache hit.
+            var originals = cache.Sheets;
+            var sheets = CachedSheet.Verified(originals, item!.Attachments, saved.EligibleSheets);
             if (!cache.Waiting)
             {
                 LogHit(artist, input, "manifest");
@@ -301,8 +307,12 @@ public sealed class RecordingIngestor(
                 // without regenerating a model request.
                 if (sheets == null)
                 {
-                    var files = await ReadSheetsAsync(item!, input.Identifier, null, token);
-                    sheets = files.Complete ? files.Sheets : null;
+                    var files = await ReadSheetsAsync(item, input.Identifier, originals, token);
+                    if (files.Complete)
+                    {
+                        sheets = files.Sheets;
+                        saved = saved with { EligibleSheets = EligibleSheets(item, sheets) };
+                    }
                 }
             }
             return new(
@@ -370,7 +380,11 @@ public sealed class RecordingIngestor(
             return prepared with
             {
                 Fingerprint = manifest,
-                Proposal = proposal with { SheetRevision = revision },
+                Proposal = proposal with
+                {
+                    SheetRevision = revision,
+                    EligibleSheets = EligibleSheets(item!, documents!.Sheets),
+                },
             };
         }
 
