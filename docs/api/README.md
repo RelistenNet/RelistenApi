@@ -10,6 +10,18 @@ Web clients can also use the read-only [V4 GraphQL catalog](graphql/README.md) a
 selected graph traversal, bounded connections, and operation budgets. REST retains
 its complete collections, validators, and sync-oriented contract.
 
+## Get a free v4 client key
+
+[Email team@relisten.net](mailto:team@relisten.net?subject=Relisten%20API%20key) with your app’s name, what you’re building and how to reach you. Include a rough traffic estimate if you have one. Please credit Relisten and the original providers.
+
+Send the full value once in the `X-Relisten-Client-Key` header on every v4 catalog request. In Swagger, choose **Authorize** and paste the value. Keep keys out of URLs and source control. The key identifies the integration and grants no account or admin access.
+
+```sh
+curl -H "X-Relisten-Client-Key: $RELISTEN_CLIENT_KEY" https://api.relisten.net/api/v4/artists
+```
+
+If you receive `401 invalid_client_key`, check the header and contact us before retrying. For `503 client_keys_unavailable`, wait for the interval in `Retry-After`.
+
 ## Artist capabilities and providers
 
 V4 artist resources expose `features` as a decimal string encoding an unsigned

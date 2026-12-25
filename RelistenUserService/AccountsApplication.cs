@@ -119,14 +119,16 @@ public static class AccountsApplication
             .ConfigurePrimaryHttpMessageHandler(() =>
                 new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }
             );
-        builder.Services.AddHttpClient(
-            "SonosCatalog",
-            client =>
-            {
-                client.BaseAddress = new Uri(runtime.Options.CatalogBaseUrl.TrimEnd('/') + "/");
-                client.Timeout = TimeSpan.FromSeconds(5);
-            }
-        );
+        builder
+            .Services.AddHttpClient(
+                "SonosCatalog",
+                client =>
+                {
+                    client.BaseAddress = new Uri(runtime.Options.CatalogBaseUrl.TrimEnd('/') + "/");
+                    client.Timeout = TimeSpan.FromSeconds(5);
+                }
+            )
+            .ForCatalogV4();
 
         var app = builder.Build();
         app.UseMiddleware<PreviewControlMiddleware>();

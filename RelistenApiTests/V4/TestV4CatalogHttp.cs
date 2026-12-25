@@ -23,7 +23,9 @@ using Relisten;
 using Relisten.Controllers.V4;
 using Relisten.Identifiers;
 using Relisten.Search;
+using Relisten.Services.Health;
 using RelistenApiTests.Popularity;
+using Serilog;
 
 namespace RelistenApiTests.V4;
 
@@ -72,6 +74,10 @@ public sealed partial class TestV4CatalogHttp
         // Reads use stored scores; only queue submission is replaced in this host.
         builder.Services.AddSingleton<IBackgroundJobClient>(refreshJobs);
         builder.Services.AddV4Catalog();
+        builder.Services.AddSerilog();
+        builder.Services.AddSingleton<ClientKeyRegistry>();
+        builder.Services.AddSingleton<IReadinessCheck, DatabaseReadinessCheck>();
+        builder.Services.Configure<ClientKeyOptions>(options => options.Environment = "test");
         builder
             .Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options => options.LoginPath = "/relisten-admin/login");
@@ -95,6 +101,7 @@ public sealed partial class TestV4CatalogHttp
         app.UseReviewSearchForwardedClient(app.Configuration);
         app.UseRouting();
         app.UseV4CatalogCors();
+        app.UseMiddleware<ClientKeyMiddleware>();
         app.UseCors(policy =>
             policy.WithMethods("GET", "POST", "OPTIONS", "HEAD").WithOrigins("*").AllowAnyMethod()
         );
@@ -457,6 +464,7 @@ public sealed partial class TestV4CatalogHttp
         withoutTour["artist_venue"].Should().BeNull();
     }
 
+    [TestCase("GET", "X-Relisten-Client-Key")]
     [TestCase("GET", "if-none-match")]
     [TestCase("POST", "content-type")]
     public async Task Browser_preflight_permits_catalog_requests(string method, string header)
@@ -1264,6 +1272,11 @@ public sealed partial class TestV4CatalogHttp
     public async Task Openapi_separates_v4_and_documents_validated_browse_choices()
     {
         var document = await GetJson("/api-docs/v4/swagger.json");
+        document["components"]!["securitySchemes"]!["ClientKey"]!["name"]!
+            .GetValue<string>()
+            .Should()
+            .Be("X-Relisten-Client-Key");
+        document["security"]![0]!["ClientKey"].Should().NotBeNull();
         var paths = document["paths"]!.AsObject();
         var sort = paths["/api/v4/shows/recently-added"]!["get"]!["parameters"]!
             .AsArray()
@@ -1279,6 +1292,7 @@ public sealed partial class TestV4CatalogHttp
             .Should()
             .Equal("application/problem+json");
         var legacy = await GetJson("/api-docs/v3/swagger.json");
+        legacy["security"].Should().BeNull();
         legacy["paths"]!
             .AsObject()
             .Select(entry => entry.Key)

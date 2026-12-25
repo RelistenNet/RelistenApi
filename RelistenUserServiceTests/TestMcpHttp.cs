@@ -1058,6 +1058,7 @@ public sealed partial class TestMcpHttp
                 ["Accounts:DevelopmentCertificateAuthorityPath"] = caPath,
                 ["Accounts:EnableDevelopmentPersonas"] = "true",
                 ["Accounts:McpHost"] = mountCatalog ? new Uri(McpOrigin).Authority : null,
+                ["Accounts:CatalogClientKey"] = "synthetic-client-key",
                 ["Accounts:McpCatalogBaseUrl"] = "https://catalog.example.test",
                 ["Accounts:CatalogBaseUrl"] = "https://catalog.example.test",
                 ["Search:PlaylistAlias"] = playlistAlias,
@@ -1502,6 +1503,16 @@ public sealed partial class TestMcpHttp
                     )
                 );
             }
+            const string clientKey = "X-Relisten-Client-Key";
+            if (LastRequest!.AbsolutePath.StartsWith("/api/v4/", StringComparison.Ordinal))
+            {
+                request.Headers.GetValues(clientKey).Should().Equal("synthetic-client-key");
+            }
+            else
+            {
+                request.Headers.Contains(clientKey).Should().BeFalse();
+            }
+
             if (request.Headers.TryGetValues("X-Relisten-Mcp-Review-Key", out var credentials))
             {
                 request.RequestUri!.AbsolutePath.Should().EndWith("/reviews/search");

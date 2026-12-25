@@ -73,6 +73,7 @@ public sealed partial class TestPlaylistApi
                 ["ACCOUNTS_LOCK_DATABASE_URL"] = _database.ConnectionString,
                 ["AllowedHosts"] = "auth.relisten.net;accounts.relisten.net;relisten.net",
                 ["Accounts:Issuer"] = "https://auth.relisten.net/",
+                ["Accounts:CatalogClientKey"] = "playlist-test-key",
                 ["Accounts:WebClientSecret"] = "disposable-proof-secret",
                 // Successful playlist writes must survive an unavailable search wake-up.
                 ["Temporal:Address"] = "127.0.0.1:1",
@@ -87,9 +88,13 @@ public sealed partial class TestPlaylistApi
             AuthenticationConstants.AccountCredentialScheme,
             options => options.ForwardDefaultSelector = _ => "proof"
         );
-        builder
-            .Services.AddHttpClient(nameof(PlaylistTrackResolver))
-            .ConfigurePrimaryHttpMessageHandler(() => _catalog);
+        builder.Services.PostConfigure<Microsoft.Extensions.Http.HttpClientFactoryOptions>(
+            nameof(PlaylistTrackResolver),
+            options =>
+                options.HttpMessageHandlerBuilderActions.Add(handler =>
+                    handler.PrimaryHandler = _catalog
+                )
+        );
         var app = AccountsApplication.Build(builder);
         await AccountsApplication.InitializeAsync(app, CancellationToken.None);
         await app.StartAsync();
