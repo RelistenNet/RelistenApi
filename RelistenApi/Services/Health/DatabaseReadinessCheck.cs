@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Dapper;
+using Relisten.Controllers.V4;
 
 namespace Relisten.Services.Health;
 
@@ -10,17 +11,18 @@ public interface IReadinessCheck
     Task CheckAsync(CancellationToken cancellationToken);
 }
 
-public sealed class DatabaseReadinessCheck : IReadinessCheck
+internal sealed class DatabaseReadinessCheck(DbService db, ClientKeyRegistry clientKeys)
+    : IReadinessCheck
 {
-    private readonly DbService _db;
-
-    public DatabaseReadinessCheck(DbService db)
-    {
-        _db = db;
-    }
-
     public async Task CheckAsync(CancellationToken cancellationToken)
     {
+        if (!clientKeys.IsReady)
+        {
+            throw new InvalidOperationException(
+                "Waiting for the initial catalog client key snapshot."
+            );
+        }
+
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(4));
 
@@ -30,7 +32,7 @@ public sealed class DatabaseReadinessCheck : IReadinessCheck
 
     private async Task CheckConnectionAsync(bool readOnly, CancellationToken cancellationToken)
     {
-        await using var connection = _db.CreateConnection(longTimeout: false, readOnly);
+        await using var connection = db.CreateConnection(longTimeout: false, readOnly);
         await connection.OpenAsync(cancellationToken);
         await connection.ExecuteScalarAsync<int>(
             new CommandDefinition(

@@ -5,6 +5,7 @@ Start with the task you need to do:
 - [Run locally](../local-dev/README.md): databases, services, dummy/Google sign-in and tests.
 - [Integrate the catalog](api/README.md): concert/recording identity, imported versus canonical data and ranking context.
 - [Implement Show Finder](plans/active/2026-12-24-show-finder.md) for concert search and playlist selection across the API, mobile and MCP.
+- [Roll out v4 client keys](plans/active/2026-12-23-v4-api-keys.md) to register apps in Admin and identify high-volume callers from origin logs.
 - [Use the catalog graph](api/graphql/README.md): full V4 GraphQL reads, shared REST mappings, pagination, consistency, and execution budgets.
 - [Persist catalog responses](api/mobile-sync.md): collection ownership, shared records and ETag limitations.
 - [Work on accounts](api/accounts.md): personal membership, catalog references and authentication ownership.

@@ -2,8 +2,10 @@ using System;
 using System.Collections;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
+using Relisten.Controllers.V4;
 using Serilog;
 using Serilog.Events;
 
@@ -97,7 +99,17 @@ namespace Relisten
                         webBuilder.UseSentry(o =>
                         {
                             o.Dsn = sentryDsn;
-                            o.SendDefaultPii = true; // we don't have PII?
+                            o.SendDefaultPii = true;
+                            o.SetBeforeSend(e =>
+                            {
+                                RemoveClientKey(e.Request);
+                                return e;
+                            });
+                            o.SetBeforeSendTransaction(t =>
+                            {
+                                RemoveClientKey(t.Request);
+                                return t;
+                            });
                         });
                     }
                     else
@@ -113,6 +125,21 @@ namespace Relisten
                         )
                         .UseStartup<Startup>();
                 });
+        }
+
+        private static void RemoveClientKey(Sentry.SentryRequest request)
+        {
+            var headers = request.Headers;
+            foreach (
+                var name in headers
+                    .Keys.Where(k =>
+                        k.Equals(ClientKeyMiddleware.Header, StringComparison.OrdinalIgnoreCase)
+                    )
+                    .ToArray()
+            )
+            {
+                headers.Remove(name);
+            }
         }
 
         private static string MaskSentryDsn(string dsn)

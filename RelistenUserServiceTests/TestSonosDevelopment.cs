@@ -784,6 +784,16 @@ public sealed class TestSonosDevelopment
         )
         {
             var path = request.RequestUri!.AbsolutePath;
+            const string header = "X-Relisten-Client-Key";
+            if (request.RequestUri.Host == "catalog.example.test")
+            {
+                request.Headers.GetValues(header).Should().Equal("synthetic-client-key");
+            }
+            else
+            {
+                request.Headers.Contains(header).Should().BeFalse();
+            }
+
             if (BeforeRequest is { } before)
             {
                 await before(path).WaitAsync(ct);

@@ -1,5 +1,11 @@
 # V4 catalog GraphQL
 
+Use the same [v4 client key](../README.md#get-a-free-v4-client-key) for queries, persisted operations and schema downloads. In Nitro, add `X-Relisten-Client-Key` under Headers. The benchmark reads `RELISTEN_CLIENT_KEY` from the environment and sends it to the catalog selected with `--url`.
+
+```sh
+curl -H "X-Relisten-Client-Key: $RELISTEN_CLIENT_KEY" https://api.relisten.net/api/v4/graphql/schema.graphql
+```
+
 Send a JSON `POST` to `/api/v4/graphql` with `query` and optional `variables` and
 `operationName`. Hot Chocolate 16.7.3 executes the public, read-only catalog graph.
 The endpoint serves web clients that want selected catalog relationships without

@@ -184,6 +184,7 @@ public sealed partial class TestPlaylistApi
             CancellationToken cancellationToken
         )
         {
+            request.Headers.GetValues("X-Relisten-Client-Key").Should().Equal("playlist-test-key");
             request.Method.Should().Be(HttpMethod.Post);
             request.RequestUri!.AbsolutePath.Should().Be("/api/v4/catalog/resolve");
             if (Unavailable)

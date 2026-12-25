@@ -8,6 +8,7 @@ The first sample is separate from warm observations. These are not load-test per
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import statistics
 import sys
@@ -30,6 +31,8 @@ def request(base, path, payload=None):
         data=None if payload is None else json.dumps(payload).encode(),
         headers=headers,
     )
+    if key := os.getenv("RELISTEN_CLIENT_KEY"):
+        req.add_unredirected_header("X-Relisten-Client-Key", key)
     started = time.perf_counter()
     try:
         with urllib.request.urlopen(req, timeout=25) as response:

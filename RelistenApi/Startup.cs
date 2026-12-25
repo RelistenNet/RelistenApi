@@ -26,6 +26,7 @@ using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Relisten.Api.Models;
 using Relisten.Api.Models.Api;
+using Relisten.Controllers.V4;
 using Relisten.Data;
 using Relisten.Import;
 using Relisten.Ingestion;
@@ -57,7 +58,10 @@ namespace Relisten
         public void ConfigureServices(IServiceCollection services)
         {
             services.AddCors();
-            Relisten.Controllers.V4.V4CatalogRegistration.AddV4Catalog(services);
+            services.AddV4Catalog();
+            services.Configure<ClientKeyOptions>(Configuration.GetSection("Catalog:ClientKeys"));
+            services.AddSingleton<ClientKeyRegistry>();
+            services.AddHostedService(provider => provider.GetRequiredService<ClientKeyRegistry>());
             Relisten.GraphQL.CatalogGraphRegistration.AddCatalogGraph(services, Configuration);
             services.AddResponseCompression();
             services.AddHttpContextAccessor();
@@ -349,7 +353,8 @@ namespace Relisten
 
             // Legacy global CORS handles preflight before MVC sees controller attributes.
             // Select v4's validator policy first so browsers may send If-None-Match.
-            Relisten.Controllers.V4.V4CatalogRegistration.UseV4CatalogCors(app);
+            app.UseV4CatalogCors();
+            app.UseMiddleware<ClientKeyMiddleware>();
 
             app.UseWhen(
                 context => !context.Request.Path.StartsWithSegments("/api/v4"),

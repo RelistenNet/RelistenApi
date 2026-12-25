@@ -51,10 +51,7 @@ internal static class McpEndpoints
         services.AddScoped<McpToolAuthorization>();
         services
             .AddHttpClient<McpCatalogClient>(client => client.BaseAddress = mcp.Catalog)
-            .RemoveAllLoggers()
-            .ConfigurePrimaryHttpMessageHandler(() =>
-                new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }
-            );
+            .ForCatalogV4();
 
         services
             .AddMcpServer(options =>

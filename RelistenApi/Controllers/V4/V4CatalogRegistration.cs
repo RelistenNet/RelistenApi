@@ -126,8 +126,13 @@ public static class V4CatalogRegistration
                     policy
                         .AllowAnyOrigin()
                         .WithMethods("GET", "POST")
-                        .WithHeaders("If-None-Match", "Content-Type", "GraphQL-Cost")
-                        .WithExposedHeaders("ETag")
+                        .WithHeaders(
+                            "If-None-Match",
+                            "Content-Type",
+                            "GraphQL-Cost",
+                            ClientKeyMiddleware.Header
+                        )
+                        .WithExposedHeaders("ETag", "Retry-After")
             )
         );
         services.Configure<SwaggerGenOptions>(ConfigureSwagger);
@@ -136,6 +141,7 @@ public static class V4CatalogRegistration
 
     public static void ConfigureSwagger(SwaggerGenOptions options)
     {
+        options.DocumentFilter<ClientKeySwagger>();
         options.SwaggerDoc("v4", new OpenApiInfo { Title = "Relisten catalog", Version = "v4" });
         // Legacy documents intentionally contain mixed v2/v3 actions. Only v4 is isolated.
         options.DocInclusionPredicate(
