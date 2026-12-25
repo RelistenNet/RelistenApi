@@ -131,7 +131,7 @@ public sealed record FinderJams(
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record FinderSort(
     [property: Description(
-        "date, venue, duration, tapes, rating, review_count, plays_30d, trending, jam_count, random (requires seed), or a keyed song sort: occurrence_count, longest_seconds, total_seconds, song_plays_30d."
+        "date, venue, duration, tapes, rating, review_count, plays_1y, plays_30d, trending, jam_count, random (requires seed), or a keyed song sort: occurrence_count, longest_seconds, total_seconds, song_plays_1y, song_plays_30d."
     )]
         string By,
     [property: Description("Rule key for song sorts only.")] string? Key = null,

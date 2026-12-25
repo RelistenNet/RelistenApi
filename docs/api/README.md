@@ -130,6 +130,11 @@ songs and at most one recommended recording per show. Repeat the query with
 `cursor` set to `next_cursor` for another page. The API defaults to 25 shows and
 MCP to five.
 
+To rank shows by plays in the past year, use `"sort":{"by":"plays_1y"}`.
+To count only plays of Tweezer at each show, give its song rule the key `tw`
+and use `"sort":{"by":"song_plays_1y","key":"tw"}`. For the past 30 days,
+use `plays_30d` or `song_plays_30d` with the same key rules.
+
 For a 20-minute Tweezer, set `duration.measure` to `longest` and `min_seconds` to
 1200. Finder compares the median across tapes. Use `total` to count time across
 returns. The existing `/performances` filter accepts a single qualifying file,

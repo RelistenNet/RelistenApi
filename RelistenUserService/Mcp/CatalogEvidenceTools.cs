@@ -23,7 +23,7 @@ internal sealed class CatalogEvidenceTools(
     [McpServerTool(Name = "search_shows", ReadOnly = true, OpenWorld = false)]
     [McpMeta("securitySchemes", JsonValue = McpSecuritySchemes.NoAuth)]
     [Description(
-        "Find concerts for one artist by song, set, count, segue or duration. Use find for IDs. Each song needs key and song_id. Duration measure longest or total uses the median across recordings, in seconds. For multiple long jams set long_jams.min_songs and min_seconds. Sort by date or a keyed song metric such as longest_seconds. Returns one recommended recording per show when available. Default limit 5."
+        "Find concerts for one artist by song, set, count, segue or duration. Use find for IDs. Each song needs key and song_id. Duration measure longest or total uses the median across recordings, in seconds. For multiple long jams set long_jams.min_songs and min_seconds. For most played over the past year, sort by plays_1y for shows or song_plays_1y with the song rule key for performances. Use plays_30d or song_plays_30d for the past 30 days. Returns one recommended recording per show when available. Default limit 5."
     )]
     public Task<CallToolResult> SearchShows(
         string artist,

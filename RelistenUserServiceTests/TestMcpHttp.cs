@@ -218,7 +218,8 @@ public sealed partial class TestMcpHttp
             .GetProperty("inputSchema")
             .GetRawText()
             .Should()
-            .Contain("min_seconds");
+            .Contain("min_seconds")
+            .And.Contain("song_plays_1y");
         tools["find"]
             .GetProperty("_meta")
             .GetProperty("securitySchemes")[0]
@@ -324,6 +325,7 @@ public sealed partial class TestMcpHttp
                     duration = new { measure = "longest", min_seconds = 1200 },
                 },
             },
+            sort = new { by = "song_plays_1y", key = "tw" },
         };
         var response = await Call("search_shows", new { artist, query });
         var page = response.GetProperty("structuredContent");
@@ -337,6 +339,8 @@ public sealed partial class TestMcpHttp
         catalog.LastRequest!.AbsolutePath.Should().Be($"/api/v4/artists/{artist}/shows/search");
         catalog.ShowQueries.Should().ContainSingle();
         var body = catalog.ShowQueries.Single();
+        body.GetProperty("sort").GetProperty("by").GetString().Should().Be("song_plays_1y");
+        body.GetProperty("sort").GetProperty("key").GetString().Should().Be("tw");
         body.GetProperty("limit").GetInt32().Should().Be(5);
         body.GetProperty("songs")[0]
             .GetProperty("duration")
@@ -344,7 +348,14 @@ public sealed partial class TestMcpHttp
             .GetInt32()
             .Should()
             .Be(1200);
-        await Call("search_shows", new { artist, query = new { limit = 12, cursor = "next" } });
+        var next = new
+        {
+            query.songs,
+            query.sort,
+            limit = 12,
+            cursor = "next",
+        };
+        await Call("search_shows", new { artist, query = next });
         catalog.ShowQueries.Last().GetProperty("limit").GetInt32().Should().Be(12);
     }
 
