@@ -53,7 +53,7 @@ Each song rule needs a unique client `key` and canonical `song_id`. Keys beginni
 | `position` | `opener` or `closer` of the selected set, or any set if unscoped. Requires known boundaries. |
 | `segued_from`, `segued_into` | Canonical neighboring song IDs. Require a recorded segue on the same occurrence. Adjacency alone is insufficient. |
 
-Show sorts are `date`, `venue`, `duration` (average show seconds), `tapes`, `rating`, `review_count` (sum over visible sources), `plays_30d`, `trending` (momentum score), `jam_count` (requires long_jams) and `random`. Rule sorts are `occurrence_count`, `longest_seconds`, `total_seconds` and `song_plays_30d`. Use the existing song-at-show popularity, shared by all rules for that song. Filtering the set or tape never changes the population of listeners. No rating or review cutoffs.
+Show sorts are `date`, `venue`, `duration` (average show seconds), `tapes`, `rating`, `review_count` (sum over visible sources), `plays_1y`, `plays_30d`, `trending` (momentum score), `jam_count` (requires long_jams) and `random`. Rule sorts are `occurrence_count`, `longest_seconds`, `total_seconds`, `song_plays_1y` and `song_plays_30d`. Use the existing song-at-show popularity, shared by all rules for that song. Filtering the set or tape never changes the population of listeners. No rating or review cutoffs.
 
 To rank Tweezer by recent plays where YEM also appeared, require both songs and supply `{"by":"song_plays_30d","key":"tw"}` for the Tweezer rule keyed `tw`.
 

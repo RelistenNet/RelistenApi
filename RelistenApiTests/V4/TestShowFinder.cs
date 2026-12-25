@@ -74,6 +74,76 @@ public sealed partial class TestV4CatalogHttp
     }
 
     [Test]
+    public async Task ShowFinderRanksShowAndSongPlaysByTheRequestedWindow()
+    {
+        await using var db = await MigratedTestDatabase.OpenAsync();
+        try
+        {
+            // Show and song rankings disagree, and both reverse between 30 days and a year.
+            await ChangeNormalization(
+                db,
+                TwoTapes
+                    + """
+
+                    INSERT INTO show_popularity(uuid,artist_uuid,is_global,plays_30d,plays_1y,
+                        hours_30d,hot_score_30d,plays_7d,hours_7d,hot_score_7d,plays_48h,hours_48h,hot_score_48h,trend_ratio,generated_at)
+                    SELECT s.uuid,a.uuid,false,p.month,p.year,0,0,0,0,0,0,0,0,0,now()
+                    FROM (VALUES (910004,100,200),(910010,50,500)) p(id,month,year)
+                    JOIN shows s ON s.id=p.id JOIN artists a ON a.id=s.artist_id;
+                    INSERT INTO song_performance_popularity(uuid,artist_uuid,song_id,plays_30d,plays_1y,
+                        hours_30d,hot_score_30d,plays_7d,hours_7d,hot_score_7d,plays_48h,hours_48h,hot_score_48h,trend_ratio,generated_at)
+                    SELECT s.uuid,a.uuid,'song_00000004',p.month,p.year,0,0,0,0,0,0,0,0,0,now()
+                    FROM (VALUES (910004,1,90),(910010,5,10)) p(id,month,year)
+                    JOIN shows s ON s.id=p.id JOIN artists a ON a.id=s.artist_id;
+                    """
+            );
+
+            var songs = new[]
+            {
+                new { key = "scarlet", song_id = "song_00000003" },
+                new { key = "fire", song_id = "song_00000004" },
+            };
+            async Task<string> FirstShow(object sort)
+            {
+                var page = await SearchShows(
+                    new
+                    {
+                        songs,
+                        sort,
+                        limit = 1,
+                    }
+                );
+                return page["items"]![0]!["show"]!["id"]!.GetValue<string>();
+            }
+
+            (await FirstShow(new { by = "plays_1y" })).Should().Be(ShowId(10));
+            (await FirstShow(new { by = "plays_30d" })).Should().Be(ShowId(4));
+            (await FirstShow(new { by = "song_plays_1y", key = "fire" })).Should().Be(ShowId(4));
+            (
+                await FirstShow(
+                    new
+                    {
+                        by = "song_plays_1y",
+                        key = "fire",
+                        direction = "asc",
+                    }
+                )
+            ).Should().Be(ShowId(10));
+            (await FirstShow(new { by = "song_plays_30d", key = "fire" })).Should().Be(ShowId(10));
+        }
+        finally
+        {
+            await ChangeNormalization(
+                db,
+                """
+                DELETE FROM show_popularity WHERE uuid IN (SELECT uuid FROM shows WHERE id IN (910004,910010)) AND NOT is_global;
+                DELETE FROM song_performance_popularity WHERE uuid IN (SELECT uuid FROM shows WHERE id IN (910004,910010)) AND song_id='song_00000004';
+                """ + RemoveTapes
+            );
+        }
+    }
+
+    [Test]
     public async Task ShowFinderKeepsYearBinsAndRejectsACursorFromAnotherSearch()
     {
         var first = await SearchShows(new { limit = 1 });
@@ -113,6 +183,10 @@ public sealed partial class TestV4CatalogHttp
         """{"songs":[{"key":"s","song_id":"song_00000003","set":{"number":1,"encore":true}}]}"""
     )]
     [TestCase("""{"sort":{"by":"total_seconds","key":"missing"}}""")]
+    [TestCase("""{"sort":{"by":"song_plays_1y"}}""")]
+    [TestCase(
+        """{"sort":{"by":"plays_1y","key":"tw"},"songs":[{"key":"tw","song_id":"song_00000003"}]}"""
+    )]
     [TestCase("""{"has_song_rules":true}""")]
     [TestCase("""{"set_count":2}""")]
     [TestCase("""{"songs":null}""")]

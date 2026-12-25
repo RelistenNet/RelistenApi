@@ -153,7 +153,7 @@ internal static class ShowFinderMatches
 
     private static decimal? Score(FinderShow show, FinderMatch[] hits, ShowSearchQuery query)
     {
-        if (query.Sort?.Key is not { } key || query.Sort.By == "song_plays_30d")
+        if (query.Sort?.Key is not { } key || query.Sort.By is "song_plays_1y" or "song_plays_30d")
         {
             return show.Score;
         }
@@ -175,6 +175,11 @@ internal static class ShowFinderMatches
         CancellationToken token
     )
     {
+        static string ShowPopularity(string column) =>
+            $"(SELECT {column} FROM show_popularity p WHERE p.uuid=sh.uuid AND NOT p.is_global AND p.artist_uuid=@artistUuid)";
+        static string SongPopularity(string column) =>
+            $"(SELECT {column} FROM song_performance_popularity p WHERE p.uuid=sh.uuid AND p.song_id=@song)";
+
         // Only pay for popularity or review lookups when they determine the order.
         var score = q.Sort?.By switch
         {
@@ -185,12 +190,11 @@ internal static class ShowFinderMatches
             "rating" => "sh.avg_rating",
             "review_count" =>
                 "(SELECT coalesce(sum(rc.source_review_count),0) FROM sources s JOIN source_review_counts rc ON rc.source_id=s.id WHERE s.show_id=sh.id)",
-            "plays_30d" =>
-                "(SELECT plays_30d FROM show_popularity p WHERE p.uuid=sh.uuid AND NOT p.is_global AND p.artist_uuid=@artistUuid)",
-            "trending" =>
-                "(SELECT momentum_score FROM show_popularity p WHERE p.uuid=sh.uuid AND NOT p.is_global AND p.artist_uuid=@artistUuid)",
-            "song_plays_30d" =>
-                "(SELECT plays_30d FROM song_performance_popularity p WHERE p.uuid=sh.uuid AND p.song_id=@song)",
+            "plays_1y" => ShowPopularity("plays_1y"),
+            "plays_30d" => ShowPopularity("plays_30d"),
+            "trending" => ShowPopularity("momentum_score"),
+            "song_plays_1y" => SongPopularity("plays_1y"),
+            "song_plays_30d" => SongPopularity("plays_30d"),
             "random" => "hashtextextended(sh.uuid::text||@seed,0)",
             _ => "extract(epoch from sh.date)",
         };

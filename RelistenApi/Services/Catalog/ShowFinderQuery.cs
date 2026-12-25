@@ -88,8 +88,11 @@ internal static class ShowFinderQuery
         }
         bool valid = sort.By switch
         {
-            "occurrence_count" or "longest_seconds" or "total_seconds" or "song_plays_30d" =>
-                sort.Key != null && keys.Contains(sort.Key),
+            "occurrence_count"
+            or "longest_seconds"
+            or "total_seconds"
+            or "song_plays_1y"
+            or "song_plays_30d" => sort.Key != null && keys.Contains(sort.Key),
             "jam_count" => q.LongJams != null && sort.Key == null,
             "random" => !string.IsNullOrWhiteSpace(q.Seed) && sort.Key == null,
             "date"
@@ -98,6 +101,7 @@ internal static class ShowFinderQuery
             or "tapes"
             or "rating"
             or "review_count"
+            or "plays_1y"
             or "plays_30d"
             or "trending" => sort.Key == null,
             _ => false,
