@@ -15,6 +15,7 @@ public static class BrowserRouteBoundary
         // clients and Sonos stay off this list, native-only.
         || path == "/v1/account-deletions"
         || path == "/v1/search"
+        || path == "/v1/history/plays:batch"
         || IsLibraryPath(path)
         || IsPlaylistPath(path)
         || IsPublicPlaylistPath(path);

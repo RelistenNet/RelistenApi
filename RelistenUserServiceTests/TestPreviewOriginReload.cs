@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
+using Dapper;
 using FluentAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -183,6 +184,69 @@ public sealed class TestPreviewOriginReload
         {
             Directory.Delete(_directory, recursive: true);
         }
+    }
+
+    [Test]
+    public async Task Browser_play_upload_requires_csrf_and_counts_a_retry_once()
+    {
+        await _database.LoadCatalogSchemaAsync();
+        const string origin = AuthenticationConstants.CanonicalWebOrigin;
+        using var browser = Browser();
+        await browser.LoginAsync(origin);
+        var token = await browser.CsrfAsync(origin);
+        var track = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var play = new
+        {
+            play_id = PlayId.New().Value,
+            track_id = Relisten.Identifiers.UuidTypeId.Format("track", track),
+            started_at = now.AddSeconds(-5),
+            qualified_at = now,
+            app_type = 2,
+            offline = false,
+            origin = "live",
+        };
+
+        Task<HttpResponseMessage> Upload(string? csrf) =>
+            browser.SendAsync(
+                origin + "/v1/history/plays:batch",
+                HttpMethod.Post,
+                JsonContent.Create(new { contract_version = 1, plays = new[] { play } }),
+                origin,
+                csrf
+            );
+
+        using var refused = await Upload(null);
+        refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        foreach (var status in new[] { "accepted", "duplicate" })
+        {
+            using var response = await Upload(token);
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            json.RootElement.GetProperty("results")[0]
+                .GetProperty("status")
+                .GetString()
+                .Should()
+                .Be(status);
+        }
+
+        await using var db = new NpgsqlConnection(_database.ConnectionString);
+        (
+            await db.ExecuteScalarAsync<int>(
+                "SELECT count(*) FROM user_data.plays WHERE play_id = @id AND app_type = 2",
+                new { id = play.play_id }
+            )
+        )
+            .Should()
+            .Be(1);
+        (
+            await db.ExecuteScalarAsync<int>(
+                "SELECT count(*) FROM public.source_track_plays WHERE source_track_uuid = @track AND app_type = 2",
+                new { track }
+            )
+        )
+            .Should()
+            .Be(1);
     }
 
     [Test]
