@@ -539,6 +539,37 @@ public class TestCatalogueLlm
     }
 
     [Test]
+    public async Task RematchingDropsAnOpenFootnoteAndKeepsTheSongAndSegue()
+    {
+        var database = new Relisten.Services.Normalization.DbServiceNormalizationDatabase(db);
+        await new CatalogueLlm(database, new ScriptedModel()).RunChunkAsync(
+            artist,
+            [],
+            CancellationToken.None
+        );
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                "UPDATE source_tracks SET title = 'Sugaree -> &' WHERE artist_id = @artistId AND title = 'Sugaree > Unknown Thing'",
+                new { artistId }
+            )
+        );
+
+        var matcher = new CatalogueMatch(database);
+        await matcher.RunAsync(artist, CancellationToken.None);
+        await matcher.RunAsync(artist, CancellationToken.None);
+
+        (
+            await Strings(
+                """
+                SELECT coalesce(s.name, '?') || ':' || ts.segue_after FROM source_tracks t
+                JOIN norm.track_songs ts ON ts.track_uuid = t.uuid LEFT JOIN norm.songs s ON s.id = ts.song_id
+                WHERE t.artist_id = @artistId AND t.title = 'Sugaree -> &'
+                """
+            )
+        ).Should().Equal("Sugaree:true");
+    }
+
+    [Test]
     public async Task AnOpenMedleyIsCompletedOnceItsUnknownPartIsKnown()
     {
         await new CatalogueLlm(

@@ -32,6 +32,16 @@ public class TestTitleParser
         "drive > | ive seen all good people > | drive"
     )]
     [TestCase("RV > *", null, "rv >")]
+    [TestCase("Ringo--> &", null, "ringo >")]
+    [TestCase(@"Willie The Pimp -> \#&@", null, "willie the pimp >")]
+    [TestCase("Throwing Stones > //&", null, "throwing stones >")]
+    [TestCase("Stand! -> ^+#~-", null, "stand >")]
+    [TestCase("Home of the Red Fox->And->", null, "home of the red fox > | and >")]
+    [TestCase("Ringo > & > A & A", null, "ringo > | a and a")]
+    [TestCase("Sludge & Death > 22", null, "sludge and death > | 22")]
+    [TestCase("NH > NH Reprise", null, "nh > | nh reprise")]
+    [TestCase("Walkinâ€™ >", null, "walkin >")]
+    [TestCase("Papaâ€™s Home", null, "papas home")]
     [TestCase("Magic Carpet Ride*#", null, "magic carpet ride")]
     [TestCase("bearsong **", null, "bearsong")]
     [TestCase("E: Six Of One", null, "six of one")]
@@ -80,6 +90,68 @@ public class TestTitleParser
     public void SplitsSeguesQualifiersAndMarkers(string raw, int? position, string expected) =>
         Describe(TitleParser.Parse(raw, position)).Should().Be(expected);
 
+    [TestCase("It >(nh)", "nh")]
+    [TestCase("It > ( nh)", "nh")]
+    [TestCase("It > NH >", "NH")]
+    public void TerminalSegueNotationStaysWithTheSong(string raw, string note)
+    {
+        var parsed = TitleParser.Parse(raw);
+        parsed.Raw.Should().Be(raw);
+        Describe(parsed).Should().Be("it >");
+        parsed.Parts.Single().Notes.Should().Equal(note);
+    }
+
+    [TestCase("One -> <Three Dog Night> (1:33)", "one >", "Three Dog Night")]
+    [TestCase("Black Water <Doobie Bros> (8:28)", "black water", "Doobie Bros")]
+    public void TimedCreditsDoNotAddSongsOrTransitions(string raw, string expected, string artist)
+    {
+        var parsed = TitleParser.Parse(raw);
+        Describe(parsed).Should().Be(expected);
+        parsed.Parts.Single().Notes.Should().Equal(artist);
+    }
+
+    [Test]
+    public void ASlashInsideAKnownNameOnlyJoinsCompatibleParts()
+    {
+        var song = SongId.New();
+        var bass = SongId.New();
+        var lookup = new SongLookup(
+            [
+                new CatalogueSong(song, "The Other One", SongKind.Song),
+                new CatalogueSong(SongId.New(), "Drums", SongKind.Song),
+                new CatalogueSong(bass, "Bass", SongKind.Song),
+            ],
+            new Dictionary<string, SongId>
+            {
+                ["one"] = song,
+                ["drums bass"] = bass,
+                ["drums jam bass"] = bass,
+            }
+        );
+
+        var joined = lookup.ParseTrack("The Other/One* >", 3);
+        joined.Raw.Should().Be("The Other/One* >");
+        Describe(joined).Should().Be("the other one >");
+        Describe(lookup.ParseTrack("Drums/Bass >", 3)).Should().Be("drums | bass >");
+        Describe(lookup.ParseTrack("Drums Jam/Bass", 3)).Should().Be("drums jam | bass");
+        Describe(lookup.ParseTrack("The Other > One", 3)).Should().Be("the other > | one");
+    }
+
+    [TestCase("Set 2 Track 07", 7, "")]
+    [TestCase("2019-02-16 Moe set206.mp3", 14, "")]
+    [TestCase("2018-02-03-moe set206", 14, "")]
+    [TestCase("moe. - 2001-09-20_D1T03", 3, "")]
+    [TestCase("um2014-05-23.mk41v.sxm2.r05.16bit-t03.mp3", 3, "")]
+    [TestCase("2022-10-02 - Billy Strings - Set 2 - 16.mp3", 22, "")]
+    [TestCase("2022-10-02 - Band - Set 2 - 203 22.mp3", 22, "22")]
+    [TestCase("03", 3, "")]
+    [TestCase("07.mp3", 14, "")]
+    [TestCase("22.mp3", 22, "22")]
+    [TestCase("T03", 3, "t03")]
+    [TestCase("2 x", 2, "2 x")]
+    [TestCase("2 x 2", 2, "2 x 2")]
+    [TestCase("2 x 2* > Ringo", 2, "2 x 2 > | ringo")]
+    [TestCase("16/16", 16, "16 16")]
     [TestCase("wsp2007-04-14set2t05-Mercy", 13, "mercy")]
     [TestCase(
         "1979-04-23 - University Of Illinois - Champaign (pre-FM) - 101 Intro.mp3",
@@ -270,6 +342,9 @@ public class TestTrackNumberFold
         "theme",
         "days",
         "46 days",
+        "16",
+        "x",
+        "x 2",
     ];
 
     [TestCase("10 waiting for the punchline", "waiting for the punchline")]
@@ -277,6 +352,9 @@ public class TestTrackNumberFold
     [TestCase("204 rebubula", "rebubula")]
     [TestCase("007 theme", "007 theme")]
     [TestCase("46 days", "46 days")]
+    [TestCase("2 x", "2 x")]
+    [TestCase("2 x 2", "2 x 2")]
+    [TestCase("16 16", "16 16")]
     [TestCase("18 wheels of love", "18 wheels of love")]
     [TestCase("1999", "1999")]
     public void ANumberFoldsOnlyIntoAKnownSpelling(string key, string expected) =>
@@ -533,6 +611,23 @@ public class TestTrackMatcher
         );
 
         TrackMatcher.Match(state).Cleared.Should().Equal(state.Tracks[0].Uuid);
+    }
+
+    [TestCase("Ringo--> &", "Ringo", "&")]
+    [TestCase("Buster >NH", "Buster", "NH")]
+    public void RematchKeepsTheSongAndDropsTheOpenNotation(string raw, string name, string marker)
+    {
+        var song = SongId.New();
+        var state = OneTrack(
+            raw,
+            new ExistingPart(name, song, true, 0.95f, SegueAfter: true),
+            new ExistingPart(marker, null, false, 0.9f, "open")
+        );
+
+        CatalogueLlm.UnresolvedKeys(state).Should().BeEmpty();
+        var row = TrackMatcher.Match(state).Records.Should().ContainSingle().Which;
+        row.SongId.Should().Be(song);
+        row.SegueAfter.Should().BeTrue();
     }
 
     [Test]

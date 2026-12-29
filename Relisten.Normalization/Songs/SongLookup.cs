@@ -46,6 +46,35 @@ public sealed class SongLookup
             .Where(g => g.Key.Length > 0 && g.Count() == 1)
             .ToDictionary(g => g.Key, g => g.Single().Id);
 
+    /// Interpret a single slash as a cut inside one known song ("The Other/One")
+    /// only when neither side identifies a different song. Use the same reading
+    /// when checking a proposed edit and when rebuilding the catalogue.
+    public ParsedTitle ParseTrack(string raw, int position, bool phishArchive = false)
+    {
+        var parsed = TitleParser.Parse(raw, position);
+        if (
+            parsed.Parts is not [{ SegueAfter: false } left, var right]
+            || raw.Count(c => c == '/') != 1
+        )
+        {
+            return parsed;
+        }
+
+        var key = $"{left.Key} {right.Key}";
+        if (
+            !Known.TryGetValue(key, out var whole)
+            || parsed.Parts.Any(p =>
+                Resolve(p, phishArchive)?.Songs is [var song] && song != whole.Song
+            )
+        )
+        {
+            return parsed;
+        }
+
+        var joined = TitleParser.Parse(raw.Replace('/', ' '), position);
+        return joined.Parts is [var part] && part.Key == key ? joined with { Raw = raw } : parsed;
+    }
+
     // A leading number can belong to the song, even before a segue or a credit.
     // Check the literal words before TrackNumberFold gets a chance to drop it.
     internal bool StartsWithSong(string title)

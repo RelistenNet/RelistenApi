@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Relisten.Normalization.Recordings;
 using static Relisten.Normalization.SectionNotation;
 
 namespace Relisten.Normalization.Titles;
@@ -53,7 +54,7 @@ public sealed record ParsedTitle(string Raw, IReadOnlyList<TitlePart> Parts)
 /// Version is part of every claim's author_ref that depends on the parse.
 public static partial class TitleParser
 {
-    public const string Version = "title-parse/3";
+    public const string Version = "title-parse/4";
 
     private static readonly Dictionary<string, TrackQualifier> QualifierWords = new()
     {
@@ -188,8 +189,17 @@ public static partial class TitleParser
 
     public static ParsedTitle Parse(string raw, int? trackPosition = null)
     {
-        var fromFileName = FileExtension().IsMatch(raw.Trim());
-        var text = StripFileName(raw.Trim());
+        var text = raw.Trim();
+        var fromFileName = FileExtension().IsMatch(text);
+
+        // Repair a UTF-8 apostrophe read as Windows-1252 before normalization
+        // turns the trademark character into a separate "tm" word.
+        text = StripFileName(text).Replace("â€™", "’", StringComparison.Ordinal);
+        if (TitlePlaceholder.IsRecorderLabel(text, trackPosition, fromFileName))
+        {
+            return new ParsedTitle(raw, []);
+        }
+
         text = StripIdentifier(text);
         text = StripTrackNumber(text, trackPosition, fromFileName);
         text = EncorePrefix().Replace(text, "");
@@ -200,36 +210,23 @@ public static partial class TitleParser
             text = text.Remove(soundcheck.Index, soundcheck.Length).Trim();
         }
         text = MedleyContents(text) ?? text;
+
+        // Some track sheets put the cover artist after the transition,
+        // e.g. "One -> <Three Dog Night> (1:33)". Its closing > is not a segue.
+        var credit = TimedCredit().Match(text);
+        if (credit.Success)
+        {
+            text = text[..credit.Index].TrimEnd();
+        }
+
         // "(>)" is a segue marker in brackets; any other arrow in brackets is a note.
         text = BracketedSegue().Replace(text, " > ");
 
-        var pieces = new List<(string Text, bool SegueAfter)>();
-        var at = 0;
-        foreach (var separator in Separators(text))
+        var parts = ParseParts(text, fromFileName);
+        if (credit.Success && parts.Count > 0)
         {
-            pieces.Add((text[at..separator.Index], !separator.Value.Contains('/')));
-            at = separator.Index + separator.Length;
-        }
-
-        pieces.Add((text[at..], false));
-
-        var parts = new List<TitlePart>();
-        for (var i = 0; i < pieces.Count; i++)
-        {
-            var part = ParsePart(pieces[i].Text, fromFileName);
-            if (part == null)
-            {
-                // A trailing marker ("Stella Blue ->", "RV > *") means the last real part
-                // segues on.
-                if (parts.Count > 0 && i == pieces.Count - 1 && pieces[i - 1].SegueAfter)
-                {
-                    parts[^1] = parts[^1] with { SegueAfter = true };
-                }
-
-                continue;
-            }
-
-            parts.Add(part with { SegueAfter = pieces[i].SegueAfter || part.SegueAfter });
+            var last = parts[^1];
+            parts[^1] = last with { Notes = [.. last.Notes, credit.Groups["artist"].Value] };
         }
 
         // A soundcheck covers the whole track: "(Check) Jam > Leaves" is a soundcheck medley.
@@ -248,6 +245,63 @@ public static partial class TitleParser
         }
 
         return new ParsedTitle(raw, parts);
+    }
+
+    private static List<TitlePart> ParseParts(string text, bool fromFileName)
+    {
+        var pieces = new List<(string Text, bool SegueAfter)>();
+        var at = 0;
+        foreach (var separator in Separators(text))
+        {
+            pieces.Add((text[at..separator.Index], !separator.Value.Contains('/')));
+            at = separator.Index + separator.Length;
+        }
+
+        pieces.Add((text[at..], false));
+
+        var lastLabel = pieces.FindLastIndex(p => !string.IsNullOrWhiteSpace(p.Text));
+        var parts = new List<TitlePart>();
+        for (var i = 0; i < pieces.Count; i++)
+        {
+            if (parts.Count > 0 && pieces[i - 1].SegueAfter && pieces[i].Text.Length > 0)
+            {
+                // Check the printing before "&" can become the word "and".
+                var label = pieces[i].Text.Trim();
+                if (TrackNotation.IsReferenceOnly(label))
+                {
+                    continue;
+                }
+
+                // Tapers also print a terminal "> (nh)" or "> NH >".
+                // Keep standalone NH and names inside a medley eligible.
+                if (i == lastLabel && SegueNote().Match(label) is { Success: true } note)
+                {
+                    var previous = parts[^1];
+                    parts[^1] = previous with
+                    {
+                        Notes = [.. previous.Notes, note.Groups["note"].Value],
+                    };
+                    continue;
+                }
+            }
+
+            var part = ParsePart(pieces[i].Text, fromFileName);
+            if (part == null)
+            {
+                // A trailing marker ("Stella Blue ->", "RV > *") means the last real part
+                // segues on.
+                if (parts.Count > 0 && i == pieces.Count - 1 && pieces[i - 1].SegueAfter)
+                {
+                    parts[^1] = parts[^1] with { SegueAfter = true };
+                }
+
+                continue;
+            }
+
+            parts.Add(part with { SegueAfter = pieces[i].SegueAfter || part.SegueAfter });
+        }
+
+        return parts;
     }
 
     // An explicit medley label names the contents of the parentheses,
@@ -283,7 +337,12 @@ public static partial class TitleParser
         var fields = text.Split(" - ");
         if (fields.Length >= 3 && LeadingDate().IsMatch(fields[0]))
         {
-            text = DiscTrackCode().Replace(fields[^1].Trim(), "");
+            var label = fields[^1].Trim();
+            if (label.Length == 2 && label.All(char.IsDigit) && SetFileIndex().IsMatch(fields[^2]))
+            {
+                return "";
+            }
+            text = DiscTrackCode().Replace(label, "");
         }
 
         return text;
@@ -353,6 +412,7 @@ public static partial class TitleParser
         // a file name ("08 Sugaree.mp3"); otherwise it may be the name ("75 and Sunny").
         if (
             bare.Success
+            && !TrackNumberFold.IsMultiplication(text)
             && (
                 fromFileName
                 || trackPosition is { } p
@@ -525,6 +585,23 @@ public static partial class TitleParser
 
     [GeneratedRegex(@"^[1-9]\d{2}\s+", RegexOptions.None, NormalizationRegex.MatchTimeoutMs)]
     private static partial Regex DiscTrackCode();
+
+    [GeneratedRegex(@"^set\s+\d+$", RegexOptions.IgnoreCase, NormalizationRegex.MatchTimeoutMs)]
+    private static partial Regex SetFileIndex();
+
+    [GeneratedRegex(
+        @"^(?:(?<note>nh)|\(\s*(?<note>nh)\s*\))$",
+        RegexOptions.IgnoreCase,
+        NormalizationRegex.MatchTimeoutMs
+    )]
+    private static partial Regex SegueNote();
+
+    [GeneratedRegex(
+        @"(?<=\S\s)<(?<artist>[^<>]{1,80})>\s+\(\d{1,2}:\d{2}\)$",
+        RegexOptions.None,
+        NormalizationRegex.MatchTimeoutMs
+    )]
+    private static partial Regex TimedCredit();
 
     private const string CodecLabel =
         @"(?:fixed|fix|vbr|split|flac|remaster|edit|mp3|new|patched|repaired|24bit|16bit)";

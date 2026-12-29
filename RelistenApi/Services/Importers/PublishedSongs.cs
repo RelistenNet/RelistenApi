@@ -6,7 +6,6 @@ using Dapper;
 using Npgsql;
 using Relisten.Normalization;
 using Relisten.Normalization.Songs;
-using Relisten.Normalization.Titles;
 
 namespace Relisten.Import;
 
@@ -108,11 +107,16 @@ internal static class PublishedSongs
             vocabulary.ArtistId,
             rows.Select(r => r.Id).ToArray()
         );
+        var lookup = new SongLookup(
+            vocabulary.Songs,
+            vocabulary.Aliases,
+            vocabulary.ExactOnlyAliases
+        );
         var changes = rows.Where(r => existing[r.Id].Any(e => e.SongId != null))
             .Select(r => new CatalogueTrack(
                 r.Id,
                 null,
-                TitleParser.Parse(titles[r.Position].Title, r.Position)
+                lookup.ParseTrack(titles[r.Position].Title, r.Position, vocabulary.Slug == "phish")
             )
             {
                 Existing = existing[r.Id].ToArray(),
@@ -172,14 +176,20 @@ internal static class PublishedSongs
     )
     {
         var labels = edits.Titles.ToDictionary(t => t.Position, t => t.Title);
+        var lookup = new SongLookup(
+            vocabulary.Songs,
+            vocabulary.Aliases,
+            vocabulary.ExactOnlyAliases
+        );
         var ordered = current.OrderBy(t => t.Position).ToArray();
         var tracks = ordered
             .Select(t => new CatalogueTrack(
                 t.Id,
                 null,
-                TitleParser.Parse(
+                lookup.ParseTrack(
                     labels.GetValueOrDefault(t.Position, playback[t.Position - 1].Title),
-                    t.Position
+                    t.Position,
+                    vocabulary.Slug == "phish"
                 )
             )
             {

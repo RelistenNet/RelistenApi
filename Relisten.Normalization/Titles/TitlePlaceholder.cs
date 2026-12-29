@@ -10,6 +10,35 @@ internal static partial class TitlePlaceholder
 
     internal static bool IsFileLabel(string key) => Numbered().IsMatch(key);
 
+    internal static bool IsRecorderLabel(string text, int? position, bool fromFileName)
+    {
+        // A padded file index can restart in each set. For bare tags
+        // require the playback position to confirm the number.
+        if (text.Length == 2 && text[0] == '0' && text[1] is >= '1' and <= '9')
+        {
+            return fromFileName || position == text[1] - '0';
+        }
+
+        return DatedLabel().IsMatch(text);
+    }
+
+    // Require a date and a terminal recorder code. A short title like
+    // "T03" alone, or a song after the code, can carry real song text.
+    [GeneratedRegex(
+        """
+            ^(?:
+                [a-z_]* \d{4}-\d{2}-\d{2} [\w.]+ -t\d{1,3}   # um2014-05-23.mk41v.16bit-t03
+              | \d{4}-\d{2}-\d{2} [ -]+ [\w.]+ [ -]+ set\d{3} # 2019-02-16 Moe set206
+              | [\w.]+ \s-\s \d{4}-\d{2}-\d{2} _d\d+t\d+      # moe. - 2001-09-20_D1T03
+            )$
+            """,
+        RegexOptions.IgnorePatternWhitespace
+            | RegexOptions.IgnoreCase
+            | RegexOptions.CultureInvariant,
+        NormalizationRegex.MatchTimeoutMs
+    )]
+    private static partial Regex DatedLabel();
+
     internal static bool IsGap(string text) => Placeholder().IsMatch(text);
 
     [GeneratedRegex(
