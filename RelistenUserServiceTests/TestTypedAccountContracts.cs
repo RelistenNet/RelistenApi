@@ -16,6 +16,7 @@ public sealed class TestTypedAccountContracts
     };
 
     [TestCase("artist", "artist_3qmp7zjbg1rpebhtyfy43096vj")]
+    [TestCase("collection", "collection_6p2jj574kf9ctskscveyefwd3n")]
     [TestCase("show", "show_0gmtpk4g0pf5yfayb76m0j0k7g")]
     [TestCase("track", "track_0gmtpk4g0pf5yfayb76m0j0k7g")]
     [TestCase("venue", "venue_fp4h900f")]
@@ -40,6 +41,7 @@ public sealed class TestTypedAccountContracts
         commands.Single().FavoriteId.Should().Be(original.Mutations![0].FavoriteId);
     }
 
+    [TestCase("collection", "artist_3qmp7zjbg1rpebhtyfy43096vj")]
     [TestCase("venue", "song_62mhvjyd")]
     [TestCase("song", "777f627f-442e-9a6f-a366-ac734827dcc5")]
     [TestCase("source_track", "track_0gmtpk4g0pf5yfayb76m0j0k7g")]

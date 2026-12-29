@@ -3,6 +3,7 @@ namespace Relisten.Accounts.Contracts.Library;
 public static class FavoriteCatalogTypes
 {
     public const string Artist = "artist";
+    public const string Collection = "collection";
     public const string Show = "show";
     public const string Source = "source";
     public const string Track = "track";

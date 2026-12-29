@@ -19,13 +19,24 @@ survivor favorite may coexist. Each removal addresses its own stored target;
 new favorites use the currently displayed target. A global venue favorite covers
 the physical venue across artists and never implicitly favorites its shows.
 
+Collection favorites use the collection ID from the v4 catalog, for example
+`{"kind":"collection","id":"collection_6p2jj574kf9ctskscveyefwd3n"}`. Saving a
+collection leaves its artists and shows untouched. The v1 mutation batch,
+snapshot and changes feed all use the same target.
+
 Playlist favorites use `{"kind":"playlist","id":"playlist_01h455vb4pex5vsknk084sn04j"}`
 as the target in the existing favorites batch, snapshot, and changes. The ID is a
 playlist UUIDv7. A private bookmark stores only that ID. It can sync before an
 offline-created playlist reaches the server and can be removed while the
 playlist is unavailable. Playlist reads enforce access separately. Following
-and publishing use their own routes. Clients should skip unsupported favorite
-kinds and continue advancing the library cursor.
+and publishing use their own routes.
+
+Store unfamiliar favorite kinds with their IDs. Apply additions and removals
+in the same transaction that advances the cursor.
+Keep them out of display and catalog lookups until the client supports them.
+Keep the cursor on upgrade. If an older build skipped a favorite, it can
+remain missing on that device until the next full snapshot or a new change
+for that target.
 
 A snapshot establishes account membership; changes apply explicit ordered events
 and advance the protected cursor atomically. Invalid/expired cursors require a
@@ -33,10 +44,14 @@ new snapshot. Retrying a mutation with the same identity and payload replays its
 receipt; changing the payload under that identity is a conflict. These guarantees
 belong to account persistence and do not depend on catalog ETags or availability.
 
+Deploy collection support on every User Service instance before enabling
+collection saves. Older instances reject these mutations. Mobile marks them
+for manual retry, even after the service finishes rolling out.
+
 Leave the enum-check migration applied when rolling back the User Service.
 Reinstating the old target checks fails while a favorite, library change, or
-mutation receipt still contains a `playlist` target. Unfavoriting preserves
-the existing changes and receipts.
+mutation receipt still contains a `playlist` or `collection` target. Unfavoriting
+preserves the existing changes and receipts.
 
 ## Play history sync
 
