@@ -49,17 +49,21 @@ public sealed class TestFavoriteLibraryIntegration
         _userB = await _database.CreateUserAsync(UniqueUsername());
     }
 
-    [Test]
-    public async Task Missing_catalog_id_can_be_favorited_and_unfavorited_through_sync()
+    [TestCase(FavoriteCatalogTypes.Artist)]
+    [TestCase(FavoriteCatalogTypes.Collection)]
+    public async Task Missing_catalog_id_can_be_favorited_and_unfavorited_through_sync(string kind)
     {
-        var missingCatalogId = Relisten.Identifiers.UuidTypeId.Format("artist", Guid.NewGuid());
+        var target = new FavoriteTarget(
+            kind,
+            Relisten.Identifiers.UuidTypeId.Format(kind, Guid.NewGuid())
+        );
         var cursorProtector = new LibraryCursorProtector(_dataProtection);
         var before = await SnapshotAsync(_userA, cursorProtector);
-        var add = Add(missingCatalogId);
+        var add = Add(target.Id, kind);
 
         var addExecution = await ExecuteAsync(_userA, [add]);
         var addedSnapshot = await SnapshotAsync(_userA, cursorProtector);
-        var removeExecution = await ExecuteAsync(_userA, [Remove(missingCatalogId)]);
+        var removeExecution = await ExecuteAsync(_userA, [Remove(target.Id, kind)]);
         var currentSnapshot = await SnapshotAsync(_userA, cursorProtector);
         var changes = await ChangesAsync(_userA, before.NextCursor, cursorProtector);
 
@@ -70,14 +74,14 @@ public sealed class TestFavoriteLibraryIntegration
             .Match<FavoriteMutationResult>(result =>
                 result.Changed
                 && result.CanonicalFavoriteId == add.FavoriteId
-                && result.Target.Id == missingCatalogId
+                && result.Target == target
             );
         addedSnapshot
             .Favorites.Should()
             .ContainSingle()
             .Which.Should()
             .Match<FavoriteSnapshotItem>(favorite =>
-                favorite.FavoriteId == add.FavoriteId && favorite.Target.Id == missingCatalogId
+                favorite.FavoriteId == add.FavoriteId && favorite.Target == target
             );
         removeExecution
             .Response!.Results.Should()
@@ -86,7 +90,7 @@ public sealed class TestFavoriteLibraryIntegration
             .Match<FavoriteMutationResult>(result =>
                 result.Changed
                 && result.CanonicalFavoriteId == add.FavoriteId
-                && result.Target.Id == missingCatalogId
+                && result.Target == target
             );
         currentSnapshot.Favorites.Should().BeEmpty();
         changes
@@ -98,7 +102,7 @@ public sealed class TestFavoriteLibraryIntegration
                         .Match<FavoriteLibraryChange>(change =>
                             change.ChangeType == FavoriteChangeTypes.Added
                             && change.FavoriteId == add.FavoriteId
-                            && change.Target!.Id == missingCatalogId
+                            && change.Target == target
                         ),
                 removed =>
                     removed
@@ -106,7 +110,7 @@ public sealed class TestFavoriteLibraryIntegration
                         .Match<FavoriteLibraryChange>(change =>
                             change.ChangeType == FavoriteChangeTypes.Removed
                             && change.FavoriteId == add.FavoriteId
-                            && change.Target!.Id == missingCatalogId
+                            && change.Target == target
                         )
             );
     }
@@ -384,23 +388,15 @@ public sealed class TestFavoriteLibraryIntegration
         }
     }
 
-    private static FavoriteMutationCommand Add(string catalogId) =>
-        new(
-            MutationId.New(),
-            FavoriteCatalogTypes.Artist,
-            catalogId,
-            FavoriteDesiredStates.Favorite,
-            FavoriteId.New()
-        );
+    private static FavoriteMutationCommand Add(
+        string catalogId,
+        string kind = FavoriteCatalogTypes.Artist
+    ) => new(MutationId.New(), kind, catalogId, FavoriteDesiredStates.Favorite, FavoriteId.New());
 
-    private static FavoriteMutationCommand Remove(string catalogId) =>
-        new(
-            MutationId.New(),
-            FavoriteCatalogTypes.Artist,
-            catalogId,
-            FavoriteDesiredStates.NotFavorite,
-            null
-        );
+    private static FavoriteMutationCommand Remove(
+        string catalogId,
+        string kind = FavoriteCatalogTypes.Artist
+    ) => new(MutationId.New(), kind, catalogId, FavoriteDesiredStates.NotFavorite, null);
 
     private static string UniqueUsername() => $"f_{Guid.NewGuid():N}"[..30];
 }
