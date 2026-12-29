@@ -387,7 +387,7 @@ namespace Relisten.Data
                 FlexiblyParseArtistIdentifier(idOrSlug, ids, uuids, slugs);
             }
 
-            return await db.WithConnection(
+            var artists = await db.WithConnection(
                 async con =>
                 {
                     string where;
@@ -405,7 +405,7 @@ namespace Relisten.Data
                         where = $"({where}) AND {LegacyArtistScope.Predicate}";
                     }
 
-                    var artists = await con.QueryAsync(
+                    return await con.QueryAsync(
                         baseSql + where,
                         joiner,
                         new
@@ -415,11 +415,13 @@ namespace Relisten.Data
                             uuids,
                         }
                     );
-
-                    return await FillInUpstreamSources(artists, readOnly);
                 },
                 readOnly: readOnly
             );
+
+            // Release the first connection before reading mappings so both queries
+            // can reuse the same enlisted connection inside a catalog transaction.
+            return await FillInUpstreamSources(artists, readOnly);
         }
 
         private static void FlexiblyParseArtistIdentifier(
@@ -539,6 +541,18 @@ namespace Relisten.Data
             sb.AppendLine(")");
             return sb.ToString();
         }
+
+        /// <summary>Advertise recording credits without rewriting the artist or unrelated feature settings.</summary>
+        public Task EnableSourceNotes(int artistId) =>
+            db.WithWriteConnection(connection =>
+                connection.ExecuteAsync(
+                    """
+                    UPDATE features SET source_information = true, taper_notes = true
+                    WHERE artist_id = @artistId
+                    """,
+                    new { artistId }
+                )
+            );
 
         public async Task<SlimArtistWithFeatures> Save(SlimArtistWithFeatures artist)
         {

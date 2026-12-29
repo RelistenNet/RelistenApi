@@ -333,6 +333,10 @@ internal sealed record ArchiveEdits(
 )
 {
     public static readonly ArchiveEdits None = new([], []);
+
+    // Audio before the first printed heading belongs to the opening set.
+    public int SetIndex(int position) =>
+        Math.Max(0, Array.FindLastIndex(Sets, s => s.StartTrack <= position));
 }
 
 internal sealed record RecordingFields(

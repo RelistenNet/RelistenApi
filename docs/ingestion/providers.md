@@ -89,6 +89,67 @@ global lock before loading existing artists because slug allocation can affect
 other artists. A retry uses the recorded page and finds an existing mapping
 instead of creating another artist.
 
+### Import UK Rave Tapes from five saved volumes
+
+Run this one-off command with `DATABASE_URL` and `REDIS_URL` set for a migrated
+local catalog. It reads metadata from disk and leaves audio on archive.org.
+Save each response from `https://archive.org/metadata/rave-tapes-{years}` as
+`rave-tapes-{years}.json` in one directory. The five values for `{years}` are
+`1988-1991`, `1992`, `1993`, `1994` and `1995`.
+
+```sh
+dotnet run --project RelistenIngestionWorker -- --import-rave-tapes /path/to/metadata
+```
+
+Open **Artists** at `/collections/uk-rave-tapes` in Relisten Web to browse
+all series and clubs. Each series or club has one show per display date.
+Separate tape packs on that date appear as named sets. The importer keeps
+one copy of each MP3 per show by checksum. A partial date can group
+recordings from different nights.
+
+The worker checks all five volumes before writing. If a file count changes,
+review the volume against [RaveCatalog](../../RelistenApi/Services/Importers/RaveTapes/RaveCatalog.cs)
+before accepting it. Each series commits separately. If a write or rebuild
+fails, rerun with the same files. The worker reuses IDs and rebuilds shows
+and years. It does not remove shows absent from a later snapshot.
+
+#### Production import
+
+[Deploy the API and ingestion worker](operations.md#deploy-or-update) from
+the same revision containing `--import-rave-tapes`. An older worker can
+ignore the flag and start another poller. Deployment alone imports nothing.
+
+Use the same five JSON files you verified locally. From their directory,
+run this once in Bash. It streams the metadata into a temporary directory
+in the worker pod. The command uses the worker's catalog and Redis settings.
+
+```bash
+set -o pipefail
+COPYFILE_DISABLE=1 tar -cf - rave-tapes-{1988-1991,1992,1993,1994,1995}.json |
+  kubectl --context relisten3-k3s -n default exec -i deploy/relistenapi-ingestion-worker -c worker -- sh -ec '
+    dir=$(mktemp -d)
+    trap "rm -rf -- \"$dir\"" EXIT
+    tar -xf - -C "$dir"
+    dotnet /app/RelistenIngestionWorker.dll --import-rave-tapes "$dir"
+  '
+```
+
+Series become visible as their shows rebuild. If the session disconnects,
+check the collection counts. Rerunning with the same files is safe even
+if some series have already committed. Reverting the deployment leaves imported rows in place.
+
+The reviewed snapshot produced 1,730 tracks, 485 shows and 96 artists. Check
+[`/api/v4/collections/by-slug/uk-rave-tapes`](https://api.relisten.net/api/v4/collections/by-slug/uk-rave-tapes)
+for the show and artist totals. Web caches the collection list for 30 minutes.
+On [Dreamscape, December 31, 1994](https://relisten.net/uk-rave-dreamscape/1994/12/31),
+check for two packs, 21 tracks and the SBD badge. The soundboard classification
+is an editorial choice for this collection. Archive does not document the
+recording method for each tape.
+
+The command does not refresh search. Wait for the next
+[catalog search scan](operations.md#catalog-search) or trigger that schedule
+to make the new artists and shows searchable sooner.
+
 ## Phish.in and Phish.net: creation followed by enrichment
 
 Phish.in runs before Phish.net, which enriches its recordings. Phish.in fetches

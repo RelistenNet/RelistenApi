@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Dapper;
 using Relisten.Api.Models.Api.V4;
 using Relisten.Identifiers;
+using Relisten.Import.RaveTapes;
 using Relisten.Search;
 using Relisten.Vendor.ArchiveOrg;
 
@@ -114,6 +115,21 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
             ],
             ArchiveMembership,
             new { tag = ArchiveItemScrapeClient.NYCTaper }
+        ),
+        new(
+            new("d77c72f0-90b7-4bf6-aabb-5c0468f8c636"),
+            RaveCatalog.Tag,
+            "UK Rave Tapes",
+            ArtistVisibility.Listed,
+            "Explore UK rave tapes from 1988 to 1995, collected by Baguette4334. Browse by rave series or club, then pick a night to hear the DJs in tape pack order.",
+            RaveCatalog
+                .Volumes.Keys.Select(years => new CollectionLink(
+                    years,
+                    $"https://archive.org/details/rave-tapes-{years}"
+                ))
+                .ToArray(),
+            ArchiveMembership,
+            new { tag = RaveCatalog.Tag }
         ),
         new(
             new("9d83d55a-33eb-4719-a611-d8eb2f945814"),

@@ -50,6 +50,7 @@ public static class IngestionServiceRegistration
             .RemoveAllLoggers();
         services.AddScoped<PhishinImporter, PhishinImporter>();
         services.AddScoped<ShowService, ShowService>();
+        services.AddScoped<ArchivePlaybackWriter>();
         services.AddScoped<ArchiveOrgImporter, ArchiveOrgImporter>();
         services.AddScoped<SourceService, SourceService>();
         services.AddScoped<SourceReviewService, SourceReviewService>();

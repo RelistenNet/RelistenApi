@@ -43,10 +43,9 @@ namespace Relisten.Import
             VenueService venueService,
             TourService tourService,
             SourceService sourceService,
-            SourceSetService sourceSetService,
+            ArchivePlaybackWriter playbackWriter,
             SourceReviewService sourceReviewService,
             LinkService linkService,
-            SourceTrackService sourceTrackService,
             IDiscordWebhookNotifier discordWebhookNotifier,
             DbService db,
             RecordingIngestor recordings
@@ -62,14 +61,12 @@ namespace Relisten.Import
             _tourService = tourService;
 
             _sourceReviewService = sourceReviewService;
-            _sourceTrackService = sourceTrackService;
-            _sourceSetService = sourceSetService;
+            this.playbackWriter = playbackWriter;
         }
 
         protected SourceService _sourceService { get; set; }
-        protected SourceSetService _sourceSetService { get; set; }
+        private readonly ArchivePlaybackWriter playbackWriter;
         protected SourceReviewService _sourceReviewService { get; set; }
-        protected SourceTrackService _sourceTrackService { get; set; }
         protected VenueService _venueService { get; set; }
         protected TourService _tourService { get; set; }
 
@@ -508,7 +505,12 @@ namespace Relisten.Import
                 )
             ).Count();
 
-            stats.Created += await SavePlaybackAsync(artist, dbSource, meta, playback, saved.Edits);
+            stats.Created += await playbackWriter.SaveAsync(
+                dbSource,
+                meta.identifier,
+                playback,
+                saved.Edits
+            );
 
             // A cached placement without its verified sheet can borrow the wrong
             // definition from the description. Preserve the last reading during
@@ -589,70 +591,6 @@ namespace Relisten.Import
                 || incoming.upstream_collections.SequenceEqual(existing.upstream_collections ?? [])
             );
 
-        private async Task<int> SavePlaybackAsync(
-            Artist artist,
-            Source dbSource,
-            Metadata meta,
-            ArchivePlayback[] playback,
-            ArchiveEdits edits
-        )
-        {
-            var sets =
-                edits.Sets.Length == 0
-                    ? new[] { CreateSetForSource(dbSource) }
-                    : edits
-                        .Sets.Select(
-                            (start, index) =>
-                                new SourceSet
-                                {
-                                    source_id = dbSource.id,
-                                    index = index,
-                                    name = start.Label,
-                                    is_encore = start.Label.Contains(
-                                        "encore",
-                                        StringComparison.OrdinalIgnoreCase
-                                    ),
-                                    updated_at = dbSource.updated_at,
-                                }
-                        )
-                        .ToArray();
-            var current = await ArchivePlaybackState.ReadAsync(db, dbSource.id);
-            var titles = current.ResolveTitles(meta.identifier, playback, edits);
-            if (current.Matches(playback, sets, edits, titles))
-            {
-                return 0;
-            }
-            var saved = (
-                await _sourceSetService.UpdateAll(dbSource, sets, SourceSetUuidVersion.V1)
-            ).ToDictionary(set => set.index);
-
-            var dbTracks = playback.Select(track =>
-            {
-                var index = Math.Max(
-                    0,
-                    Array.FindLastIndex(edits.Sets, s => s.StartTrack <= track.Position)
-                );
-
-                var display = titles.GetValueOrDefault(track.Position, track.Title);
-                var row = CreateSourceTrackForFile(
-                    artist,
-                    dbSource,
-                    meta,
-                    track with
-                    {
-                        Title = display,
-                    },
-                    saved[index]
-                );
-                row.upstream_title = display == track.Title ? null : track.Title;
-                return row;
-            });
-
-            var inserted = await _sourceTrackService.InsertAll(dbSource, dbTracks);
-            ResetTrackSlugCounts();
-            return saved.Count + inserted.Count();
-        }
-
         private IEnumerable<Link> LinksForSource(
             Artist artist,
             Source dbSource,
@@ -711,18 +649,6 @@ namespace Relisten.Import
             return await _sourceReviewService.UpdateAll(source, reviews);
         }
 
-        private SourceSet CreateSetForSource(Source source)
-        {
-            return new SourceSet
-            {
-                source_id = source.id,
-                index = 0,
-                is_encore = false,
-                name = "Set",
-                updated_at = source.updated_at,
-            };
-        }
-
         private static Source CreateSourceForMetadata(
             Artist artist,
             RootObject detailsRoot,
@@ -768,36 +694,6 @@ namespace Relisten.Import
             };
             effective.ApplyTo(source);
             return source;
-        }
-
-        private SourceTrack CreateSourceTrackForFile(
-            Artist artist,
-            Source dbSource,
-            Metadata meta,
-            ArchivePlayback track,
-            SourceSet set
-        )
-        {
-            var file = track.Mp3;
-            var flac = track.Flac;
-            return new SourceTrack
-            {
-                title = track.Title,
-                track_position = track.Position,
-                source_set_id = set?.id ?? -1,
-                source_id = dbSource.id,
-                duration = track.Seconds,
-                slug = SlugifyTrack(track.Title),
-                mp3_url = track.Url(meta.identifier),
-                mp3_md5 = file.md5,
-                flac_url =
-                    flac == null
-                        ? null
-                        : $"https://archive.org/download/{meta.identifier}/{flac.name}",
-                flac_md5 = flac?.md5,
-                updated_at = dbSource.updated_at,
-                artist_id = artist.id,
-            };
         }
 
         private HashSet<int> retryRecordings = [];
