@@ -123,10 +123,7 @@ internal sealed class ArchivePlaybackState
         return playback.All(track =>
         {
             var row = rows[track.Position - 1];
-            var index = Math.Max(
-                0,
-                Array.FindLastIndex(edits.Sets, s => s.StartTrack <= track.Position)
-            );
+            var index = edits.SetIndex(track.Position);
             var display = titles.GetValueOrDefault(track.Position, track.Title);
             return row.Title == display
                 && (row.UpstreamTitle ?? row.Title) == track.Title
