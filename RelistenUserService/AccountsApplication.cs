@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
@@ -53,16 +54,10 @@ public static class AccountsApplication
             );
         builder.Services.AddRelistenAccounts(builder.Configuration, builder.Environment, runtime);
 
-        if (!string.IsNullOrWhiteSpace(runtime.Options.PreviewOriginsFile))
-        {
-            // The control listener is never routed by public ingress. NetworkPolicy
-            // admits only the trusted preview gateway to port 8082.
-            builder.WebHost.ConfigureKestrel(options =>
-            {
-                options.ListenAnyIP(8080);
-                options.ListenAnyIP(PreviewControlMiddleware.Port);
-            });
-        }
+        var key = builder.Configuration["PLAYLIST_MODERATION_KEY"]?.Trim();
+        var moderationKey = key is { Length: >= 32 } ? key : null;
+        ConfigureListeners(builder, runtime, moderationKey is not null);
+        builder.Services.AddScoped<PlaylistModerationService>();
 
         var (temporalAddress, temporalNamespace) = ReadTemporalSettings(builder);
         builder.Services.AddTemporalClient(temporalAddress, temporalNamespace);
@@ -131,6 +126,14 @@ public static class AccountsApplication
             .ForCatalogV4();
 
         var app = builder.Build();
+        // Check the transport port before processing forwarded headers or browser credentials.
+        app.MapWhen(
+            context => context.Connection.LocalPort == PlaylistModerationEndpoint.Port,
+            branch =>
+                branch.Run(context =>
+                    PlaylistModerationEndpoint.HandleAsync(context, moderationKey)
+                )
+        );
         app.UseMiddleware<PreviewControlMiddleware>();
         // TLS terminates at the cluster ingress. Only configured ingress networks may tell
         // OpenIddict that the original request was HTTPS or select a public Relisten host.
@@ -217,6 +220,59 @@ public static class AccountsApplication
                 .Services.GetRequiredService<DevelopmentDatabaseInitializer>()
                 .InitializeAsync(cancellationToken);
         }
+    }
+
+    private static void ConfigureListeners(
+        WebApplicationBuilder builder,
+        AccountsRuntimeConfiguration runtime,
+        bool moderation
+    )
+    {
+        var preview = !string.IsNullOrWhiteSpace(runtime.Options.PreviewOriginsFile);
+        if (!preview && !moderation)
+        {
+            return;
+        }
+
+        builder.WebHost.ConfigureKestrel(options =>
+        {
+            // Explicit listeners replace the launch profile's URLs. Keep the local
+            // issuer on HTTPS and avoid exposing development controls off-machine.
+            if (runtime.IsLocalDevelopment)
+            {
+                options.Listen(
+                    IPAddress.Loopback,
+                    runtime.Issuer.Port,
+                    endpoint => endpoint.UseHttps()
+                );
+            }
+            else
+            {
+                ListenHttp(8080);
+            }
+
+            // In the cluster each private port has its own NetworkPolicy.
+            if (preview)
+            {
+                ListenHttp(PreviewControlMiddleware.Port);
+            }
+            if (moderation)
+            {
+                ListenHttp(PlaylistModerationEndpoint.Port);
+            }
+
+            void ListenHttp(int port)
+            {
+                if (builder.Environment.IsDevelopment())
+                {
+                    options.ListenLocalhost(port);
+                }
+                else
+                {
+                    options.ListenAnyIP(port);
+                }
+            }
+        });
     }
 
     // The client connects lazily, so a wrong default would surface only as a 503 on

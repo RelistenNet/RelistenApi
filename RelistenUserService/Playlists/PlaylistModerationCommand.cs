@@ -38,16 +38,13 @@ internal static class PlaylistModerationCommand
         )
         {
             await using var database = openDatabase();
-            var now = TimeProvider.System.GetUtcNow();
-            var changed = await database
-                .PlaylistReports.Where(row => row.Id == reportId && row.ClosedAt == null)
-                .ExecuteUpdateAsync(
-                    set => set.SetProperty(row => row.ClosedAt, now),
-                    cancellationToken
-                );
-            await output.WriteLineAsync(
-                changed == 1 ? "Report closed." : "No matching open report."
+            var moderation = new PlaylistModerationService(
+                database,
+                new LibraryStateStore(database),
+                TimeProvider.System
             );
+            var changed = await moderation.CloseReportAsync(reportId, cancellationToken);
+            await output.WriteLineAsync(changed ? "Report closed." : "No matching open report.");
             return 0;
         }
 
