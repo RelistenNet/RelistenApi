@@ -44,22 +44,23 @@ internal static class PlaylistDiscordBackfill
             var workflowId = PlaylistDiscordJob.Id(id);
             try
             {
-                await client.StartWorkflowAsync(
+                var run = await client.StartWorkflowAsync(
                     (PlaylistDiscordWorkflow workflow) => workflow.RunAsync(id),
                     new WorkflowOptions(workflowId, PlaylistDiscordJob.Queue)
                     {
                         IdReusePolicy = WorkflowIdReusePolicy.RejectDuplicate,
                     }
                 );
+
+                var message = await run.GetResultAsync();
+                Console.WriteLine($"{workflowId} — {message ?? "No longer public"}");
+                await Task.Delay(TimeSpan.FromSeconds(2));
             }
             catch (WorkflowAlreadyStartedException)
             {
-                // Resume an interrupted backfill by waiting for the original delivery below.
+                // Leave live publications on their original 30-minute timer.
+                Console.WriteLine($"{workflowId} — already scheduled or retained, skipping");
             }
-
-            var message = await client.GetWorkflowHandle(workflowId).GetResultAsync<string?>();
-            Console.WriteLine($"{workflowId} — {message ?? "No longer public"}");
-            await Task.Delay(TimeSpan.FromSeconds(2));
         }
     }
 }
