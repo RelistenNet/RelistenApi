@@ -254,6 +254,16 @@ summary as `GET /api/v4/collections/{id}`. Use the returned `collection_…` ID
 for the artists, years and shows routes. Unknown slugs and collections with no
 available shows return 404.
 
+To sort collections alongside artists, use `popularity` from `GET /api/v4/collections`
+or either detail route. Popular uses `windows["1y"].plays` and Trending uses
+`momentum_score`. A missing or null score sorts as zero. Search results omit
+these scores.
+
+NYCTaper and Aadam Jacobs count plays of their own eligible recordings, even
+when a show also offers other tapes. Jerry Garcia counts all recordings by the
+artists in the family. Scores refresh nightly, so new shows can appear before
+their plays count.
+
 For an all-years table, fetch these two lists in parallel and join on `artist_id`.
 
 - `GET /api/v4/collections/{id}/shows` returns all show summaries, earliest first.

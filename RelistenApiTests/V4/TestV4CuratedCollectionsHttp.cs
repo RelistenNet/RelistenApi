@@ -2,8 +2,11 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Dapper;
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Relisten.Catalog;
 using Relisten.Identifiers;
+using Relisten.Services.Popularity;
 
 namespace RelistenApiTests.V4;
 
@@ -25,6 +28,94 @@ public sealed partial class TestV4CatalogHttp
             """,
             new { tag, sourceIds }
         );
+
+    [Test, Category("CuratedCollections")]
+    public async Task CollectionPopularityCountsOnlyMemberTapesAndKeepsTheLastCompleteRefresh()
+    {
+        await using var db = await MigratedTestDatabase.OpenAsync();
+        var catalog = app.Services.GetRequiredService<Relisten.DbService>();
+        var store = new PopularityStore(catalog);
+        var now = DateTime.UtcNow;
+        Guid? id = null;
+        var path = $"{CollectionsPath}/by-slug/nyctaper";
+        try
+        {
+            await AddArchiveRecordings(db, "NYCTaper", 910001, 910004);
+            // The second recording of show 4 belongs to another taper.
+            await db.ExecuteAsync("UPDATE sources SET show_id=910004 WHERE id=910010");
+            id = CuratedCollectionId.Parse((await GetJson(path))["id"]!.ToString()).Value;
+            var memberships = await CuratedCollectionReader.RecordingsByArtist(catalog, default);
+            var members = memberships[id.Value];
+            var tapes = (
+                await db.QueryAsync<(int Id, Guid Artist, Guid Tape)>(
+                    """
+                    SELECT s.id,a.uuid,s.uuid FROM sources s JOIN artists a ON a.id=s.artist_id
+                    WHERE s.id IN (910001,910004,910010)
+                    """
+                )
+            ).ToDictionary(row => row.Id);
+
+            static PlayPopularity Plays(long count) =>
+                new()
+                {
+                    Plays30d = count,
+                    Plays90d = count,
+                    Plays1y = count,
+                };
+
+            var batch = new CollectionPlayback(id.Value, members);
+            batch.IncludeArtist(
+                tapes[910001].Artist,
+                new Dictionary<Guid, PlayPopularity> { [tapes[910001].Tape] = Plays(1) }
+            );
+            batch.IncludeArtist(
+                tapes[910004].Artist,
+                new Dictionary<Guid, PlayPopularity>
+                {
+                    [tapes[910004].Tape] = Plays(3),
+                    [tapes[910010].Tape] = Plays(20),
+                }
+            );
+
+            // All trend ratios tie at zero. Four plays puts this collection at the median.
+            await store.PublishCollections(
+                [batch],
+                [Plays(1).ToMetrics(), Plays(4).ToMetrics(), Plays(9).ToMetrics()],
+                now,
+                default
+            );
+
+            var listed = (await GetJson(CollectionsPath))
+                .AsArray()
+                .Single(x => x!["slug"]!.ToString() == "nyctaper")!;
+            var score = listed["popularity"]!;
+            score["windows"]!["1y"]!["plays"]!.GetValue<int>().Should().Be(4);
+            score["windows"]!["30d"]!["hot_score"]!.GetValue<double>().Should().Be(2);
+            score["momentum_score"]!.GetValue<double>().Should().Be(0.5);
+
+            var noPlays = new Dictionary<Guid, PlayPopularity>();
+            var retry = new CollectionPlayback(id.Value, members);
+            retry.IncludeArtist(tapes[910001].Artist, noPlays);
+            await store.PublishCollections([retry], [], now.AddMinutes(1), default);
+            JsonNode.DeepEquals(listed, await GetJson(path)).Should().BeTrue();
+
+            retry.IncludeArtist(tapes[910004].Artist, noPlays);
+            await store.PublishCollections([retry], [], now.AddMinutes(2), default);
+            (await GetJson(path))["popularity"].Should().BeNull();
+        }
+        finally
+        {
+            await db.ExecuteAsync(
+                """
+                DELETE FROM collection_popularity WHERE uuid=@id;
+                DELETE FROM links WHERE label='test-collection';
+                UPDATE sources SET upstream_collections=NULL WHERE id IN (910001,910004);
+                UPDATE sources SET show_id=910010 WHERE id=910010;
+                """,
+                new { id }
+            );
+        }
+    }
 
     [Test, Category("CuratedCollections")]
     public async Task ListedNYCTaperOpensFromBrowseAndSearchWithOnlyItsOwnShows()

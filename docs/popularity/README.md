@@ -72,6 +72,22 @@ refresh visits every catalog artist and clears scores for plays that aged out.
 Existing read-triggered refreshes still cover the artist, show, and year
 populations a request uses.
 
+## Curated collections
+
+Migration 44 adds `collection_popularity`, keyed by collection UUID. The nightly
+job takes a snapshot of recording membership and sums the recording windows
+it already reads for each artist. It ranks each collection against artists with
+plays in the last 30 days. Collections never change an artist's rank.
+
+The six-hour and 48-hour counts use the last complete hours for recordings.
+Artists use hourly buckets starting within the last six or 48 hours. Plays in
+the boundary hours can give a collection and its only artist different scores.
+
+If an artist fails, each affected collection keeps its previous score until a
+complete refresh succeeds. A complete refresh with no plays writes a null score
+and advances `generated_at` so a late run cannot restore it. Collection reads
+use the stored result and never queue a refresh.
+
 ## Publication and failure
 
 `PopularityService` owns calculations. Metric-map calculations publish their full

@@ -16,17 +16,22 @@ public partial class PopularityService
 {
     private const int DetailShowBatchSize = 64;
 
-    internal async Task<(long Performances, long Recordings, long Songs)> RefreshDetailPopulations(
+    internal async Task<(
+        long Performances,
+        Dictionary<Guid, PlayPopularity> Recordings,
+        long Songs
+    )> RefreshDetailPopulations(
         Guid artist,
+        DateTime generatedAt,
         CancellationToken cancellationToken,
         int showBatchSize = DetailShowBatchSize
     )
     {
-        var generatedAt = DateTime.UtcNow;
         var shows = await ReadDetailShowIds(artist, cancellationToken);
 
         var performances = new List<PerformancePlayback>();
-        var recordings = new List<RecordingPopularity>();
+        var recordings = new Dictionary<Guid, PlayPopularity>();
+        var recordingScores = new List<RecordingPopularity>();
         var importedSongs = new Dictionary<(Guid Show, string Title), string>();
         foreach (var batch in shows.Chunk(showBatchSize))
         {
@@ -37,7 +42,12 @@ public partial class PopularityService
                 cancellationToken
             );
             performances.AddRange(detail.Performances);
-            recordings.AddRange(detail.Recordings);
+            recordingScores.AddRange(detail.RecordingScores);
+            foreach (var (source, playback) in detail.Recordings)
+            {
+                recordings.Add(source, playback);
+            }
+
             foreach (var (key, song) in detail.ImportedSongs)
             {
                 importedSongs.Add(key, song);
@@ -50,12 +60,12 @@ public partial class PopularityService
         await store.PublishDetails(
             artist,
             performanceScores,
-            recordings.ToArray(),
+            recordingScores.ToArray(),
             songs,
             generatedAt,
             cancellationToken
         );
-        return (performanceScores.Length, recordings.Count, songs.Length);
+        return (performanceScores.Length, recordings, songs.Length);
     }
 
     private async Task<IEnumerable<Guid>> ReadDetailShowIds(
@@ -125,12 +135,13 @@ public partial class PopularityService
         var (tracks, recordings) = DividePlayback(rows);
         var imports = await ReadImportedSongIds(connection, artist, shows, cancellationToken);
         var sources = ScoreRecordings(recordingTargets, recordings);
-        return new(SumPerformances(targets, tracks), sources, imports);
+        return new(SumPerformances(targets, tracks), sources, recordings, imports);
     }
 
     private sealed record DetailBatch(
         PerformancePlayback[] Performances,
-        RecordingPopularity[] Recordings,
+        RecordingPopularity[] RecordingScores,
+        Dictionary<Guid, PlayPopularity> Recordings,
         Dictionary<(Guid Show, string Title), string> ImportedSongs
     );
 

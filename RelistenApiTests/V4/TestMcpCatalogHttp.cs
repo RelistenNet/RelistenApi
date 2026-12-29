@@ -399,6 +399,7 @@ public sealed partial class TestV4CatalogHttp
                 );
                 await service.RefreshDetailPopulations(
                     artistUuid,
+                    DateTime.UtcNow,
                     CancellationToken.None,
                     showBatchSize
                 );
