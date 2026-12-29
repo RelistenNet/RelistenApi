@@ -6,6 +6,33 @@ namespace RelistenUserService.Authentication.Browser;
 /// </summary>
 public static class BrowserRouteBoundary
 {
+    internal static readonly PathString UserApiPrefix = new("/api/user");
+
+    // The gateway forwards the whole namespace. Resolve only reviewed resources
+    // before cache, host and session checks so every layer sees the same route.
+    // CSRF already has a browser-only route at its full path.
+    internal static Task RouteUserApi(HttpContext context, RequestDelegate next)
+    {
+        var request = context.Request;
+        if (
+            !request.Path.StartsWithSegments(UserApiPrefix, out var resource)
+            || IsCsrfPath(request.Path)
+        )
+        {
+            return next(context);
+        }
+
+        if (!IsSharedResourcePath(resource))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return Task.CompletedTask;
+        }
+
+        request.PathBase += UserApiPrefix;
+        request.Path = resource;
+        return next(context);
+    }
+
     public static bool CanRelay(PathString path) =>
         IsSessionLifecyclePath(path) || IsCsrfPath(path) || IsSharedResourcePath(path);
 

@@ -353,13 +353,10 @@ tests and the measurements below do not establish those release conditions.
 The checked-in
 [Flux account-host ingress](https://github.com/RelistenNet/relisten-flux/blob/main/clusters/relisten3-k3s/apps/relisten-user-service.yaml)
 sends all paths to the User Service.
-Same-origin production browser calls through `relisten.net` also need exact
-`/v1/playlists` and segment-safe `/v1/playlists/` routes to the User Service,
-matching the existing library rules in
-[relisten-web.yaml](https://github.com/RelistenNet/relisten-flux/blob/main/clusters/relisten3-k3s/apps/relisten-web.yaml),
-before enabling a web playlist consumer. The separate Flux performance change
-prepares database routing and resource budgets; it does not enable that web route
-or deploy the playlist API.
+Before switching the website to `/api/user/v1/playlists`, deploy the
+[User Service browser routes](accounts.md#browser-routes) and verify that
+[the web ingress](https://github.com/RelistenNet/relisten-flux/blob/main/clusters/relisten3-k3s/apps/relisten-web.yaml)
+forwards `/api/user/` to the service.
 
 Once `playlist_summary` rows exist, keep a compatible playlist/library reader
 available for rollback and recovery. A favorite-only application cannot safely

@@ -187,6 +187,46 @@ public sealed class TestPreviewOriginReload
     }
 
     [Test]
+    public async Task User_api_prefix_is_limited_to_reviewed_web_resources()
+    {
+        const string origin = AuthenticationConstants.CanonicalWebOrigin;
+        using var direct = _app.GetTestClient();
+        using var profile = await direct.GetAsync(origin + "/api/user/v1/me");
+        profile.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        profile.Headers.CacheControl!.Private.Should().BeTrue();
+        profile.Headers.CacheControl.NoStore.Should().BeTrue();
+
+        using var native = await direct.GetAsync(ProofBrowser.Accounts + "/v1/me");
+        native.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        using var unrelayed = await direct.GetAsync(ProofBrowser.Accounts + "/api/user/v1/me");
+        unrelayed.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        using var browser = Browser();
+        await _reload.ApplyAsync(1, [PreviewA]);
+        await browser.LoginAsync(PreviewA);
+
+        foreach (var prefix in new[] { "/api/user", "" })
+        {
+            using var expired = await browser.SendAsync(
+                PreviewA + prefix + "/v1/library/changes?after=expired"
+            );
+            expired.StatusCode.Should().Be(HttpStatusCode.Gone);
+            var problem = await expired.Content.ReadFromJsonAsync<JsonElement>();
+            problem
+                .GetProperty("snapshot_url")
+                .GetString()
+                .Should()
+                .Be(prefix + "/v1/library/snapshot");
+        }
+
+        foreach (var path in new[] { "/v1/history/plays", "/health/live", "/auth/session/start" })
+        {
+            using var rejected = await browser.SendAsync(PreviewA + "/api/user" + path);
+            rejected.StatusCode.Should().Be(HttpStatusCode.NotFound, path);
+        }
+    }
+
+    [Test]
     public async Task Browser_play_upload_requires_csrf_and_counts_a_retry_once()
     {
         await _database.LoadCatalogSchemaAsync();
@@ -207,20 +247,20 @@ public sealed class TestPreviewOriginReload
             origin = "live",
         };
 
-        Task<HttpResponseMessage> Upload(string? csrf) =>
+        Task<HttpResponseMessage> Upload(string prefix, string? csrf) =>
             browser.SendAsync(
-                origin + "/v1/history/plays:batch",
+                origin + prefix + "/v1/history/plays:batch",
                 HttpMethod.Post,
                 JsonContent.Create(new { contract_version = 1, plays = new[] { play } }),
                 origin,
                 csrf
             );
 
-        using var refused = await Upload(null);
+        using var refused = await Upload("/api/user", null);
         refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        foreach (var status in new[] { "accepted", "duplicate" })
+        foreach (var (prefix, status) in new[] { ("/api/user", "accepted"), ("", "duplicate") })
         {
-            using var response = await Upload(token);
+            using var response = await Upload(prefix, token);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             json.RootElement.GetProperty("results")[0]
@@ -851,7 +891,7 @@ public sealed class TestPreviewOriginReload
     private sealed class ProofBrowser(HttpMessageHandler handler) : IDisposable
     {
         public const string Issuer = "https://auth.relisten.localhost:5443";
-        private const string Accounts = "https://accounts.relisten.localhost:5443";
+        public const string Accounts = "https://accounts.relisten.localhost:5443";
         private readonly CookieContainer _cookies = new();
         private readonly HttpClient _client = new(handler);
 

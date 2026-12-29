@@ -51,7 +51,8 @@ public sealed class WebOriginRelayMiddleware(
             webOrigin = backendOrigin;
         }
         else if (
-            BrowserRouteBoundary.IsSharedResourcePath(context.Request.Path)
+            context.Request.PathBase != BrowserRouteBoundary.UserApiPrefix
+            && BrowserRouteBoundary.IsSharedResourcePath(context.Request.Path)
             && IsAccountsBackend(backendOrigin)
         )
         {
