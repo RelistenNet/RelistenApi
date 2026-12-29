@@ -145,7 +145,18 @@ public partial class ArchiveOrgImporter
             );
         }
 
-        if (detailsRoot.metadata?.date == null)
+        var originalDate = detailsRoot.metadata.date;
+        var properDate =
+            originalDate == null
+                ? ReviewedArchiveDates.For(doc.identifier, null)
+                : ResolveArchiveDate(
+                    artist,
+                    originalDate,
+                    doc.identifier,
+                    detailsRoot.metadata.description
+                );
+
+        if (originalDate == null && properDate == null)
         {
             log.LogWarning(
                 ImportEvents.ArchiveItemSkipped,
@@ -177,14 +188,6 @@ public partial class ArchiveOrgImporter
             return null;
         }
 
-        var properDate = ResolveArchiveDate(
-            artist,
-            detailsRoot.metadata.date,
-            doc.identifier,
-            detailsRoot.metadata.description
-        );
-
-        var originalDate = detailsRoot.metadata?.date;
         if (properDate != null && originalDate != null && properDate != originalDate)
         {
             log.LogInformation(

@@ -10,11 +10,9 @@ namespace Relisten.Vendor.ArchiveOrg;
 
 public sealed class ArchiveOrgSearchClient
 {
-    private const string IntakeScope =
+    private static readonly string IntakeScope =
         "(collection:"
-        + ArchiveItemScrapeClient.TapersSection
-        + " OR collection:"
-        + ArchiveItemScrapeClient.AadamJacobs
+        + string.Join(" OR collection:", ArchiveItemScrapeClient.IntakeCollections)
         + ")";
 
     private const int PageSize = 1000;

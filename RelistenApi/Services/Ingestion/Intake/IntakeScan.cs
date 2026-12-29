@@ -64,8 +64,12 @@ public sealed class IntakeScan(INormalizationDatabase database, ILogger<IntakeSc
     )
     {
         await ReconcileMembershipAsync(connection, transaction, items, cancellationToken);
-        var state = await ReadCatalogAsync(connection, transaction, items, cancellationToken);
-        var classified = Classify(items, state);
+
+        // A tape can belong to several collections. Keep every membership above, but
+        // count the recording once for review, using the first listing's metadata.
+        var recordings = items.DistinctBy(item => item.Identifier).ToArray();
+        var state = await ReadCatalogAsync(connection, transaction, recordings, cancellationToken);
+        var classified = Classify(recordings, state);
         var run = await NormStore.BeginAsync(
             connection,
             transaction,
@@ -92,14 +96,14 @@ public sealed class IntakeScan(INormalizationDatabase database, ILogger<IntakeSc
         );
         await run.FinishAsync();
 
-        ReportWaitingByCollection(classified.Waiting, log);
-        return new(items.Count, classified.Waiting.Count, questions.Length, moderatorOwned)
+        ReportWaitingByCollection(items, classified.Waiting, log);
+        return new(recordings.Length, classified.Waiting.Count, questions.Length, moderatorOwned)
         {
             UnmappedCreators = CreatorsForNewMappings(classified.Decided, state.MaterializedLabels),
         };
     }
 
-    // Both listings are complete here. Review classification skips already imported
+    // All listings are complete here. Review classification skips already imported
     // tapes, but their membership can change without any other metadata changing.
     private static Task ReconcileMembershipAsync(
         NpgsqlConnection connection,
@@ -144,16 +148,31 @@ public sealed class IntakeScan(INormalizationDatabase database, ILogger<IntakeSc
             )
         );
 
-    private static void ReportWaitingByCollection(IReadOnlyList<LabeledTape> waiting, ILogger? log)
+    private static void ReportWaitingByCollection(
+        IReadOnlyList<IntakeItem> items,
+        IReadOnlyList<LabeledTape> waiting,
+        ILogger? log
+    )
     {
+        if (log == null)
+        {
+            return;
+        }
+
+        var labels = waiting.ToDictionary(tape => tape.Item.Identifier, tape => tape.Label);
         foreach (var collection in ArchiveItemScrapeClient.IntakeCollections)
         {
-            var tapes = waiting.Where(tape => tape.Item.Collection == collection).ToArray();
-            log?.LogInformation(
+            var pending = items
+                .Where(item => item.Collection == collection)
+                .Select(item => labels.GetValueOrDefault(item.Identifier))
+                .OfType<string>()
+                .ToArray();
+
+            log.LogInformation(
                 "Archive intake has {Waiting} items waiting in {Collection} across {Labels} labels",
-                tapes.Length,
+                pending.Length,
                 collection,
-                tapes.Select(tape => tape.Label).Distinct().Count()
+                pending.Distinct().Count()
             );
         }
     }
@@ -201,7 +220,7 @@ public sealed class IntakeScan(INormalizationDatabase database, ILogger<IntakeSc
                 """,
                 new
                 {
-                    identifiers = items.Select(item => item.Identifier).Distinct().ToArray(),
+                    identifiers = items.Select(item => item.Identifier).ToArray(),
                     intake = ArchiveItemScrapeClient.TapersSection,
                 },
                 transaction,

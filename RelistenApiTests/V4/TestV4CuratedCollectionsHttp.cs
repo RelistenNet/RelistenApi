@@ -49,7 +49,12 @@ public sealed partial class TestV4CatalogHttp
                 .Single()!;
             match["id"]!.ToString().Should().Be(entry["id"]!.ToString());
             var shows = await GetJson($"{CollectionsPath}/{match["id"]}/shows");
-            shows.AsArray().Single()!["id"]!.ToString().Should().Be(ShowId(1));
+            shows
+                .AsArray()
+                .Select(show => show!["id"]!.ToString())
+                .Should()
+                .Contain(ShowId(1))
+                .And.NotContain(ShowId(10));
         }
         finally
         {

@@ -28,7 +28,8 @@ public sealed class ArchiveItemScrapeClient(HttpClient http)
 {
     public const string TapersSection = "taperssection";
     public const string AadamJacobs = "aadamjacobs";
-    internal static readonly string[] IntakeCollections = [TapersSection, AadamJacobs];
+    public const string NYCTaper = "NYCTaper";
+    internal static readonly string[] IntakeCollections = [TapersSection, AadamJacobs, NYCTaper];
     public const string Fields = "identifier,creator,date,title,venue,coverage";
 
     public async Task<ArchiveItemPage> ListAsync(
@@ -37,7 +38,7 @@ public sealed class ArchiveItemScrapeClient(HttpClient http)
         CancellationToken cancellationToken
     )
     {
-        if (collection is not (TapersSection or AadamJacobs))
+        if (!IntakeCollections.Contains(collection, StringComparer.Ordinal))
         {
             throw new ArgumentOutOfRangeException(nameof(collection));
         }

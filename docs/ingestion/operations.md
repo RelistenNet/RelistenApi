@@ -63,13 +63,13 @@ year rules. A small local seed does not limit a full artist import.
 
 Archive artist discovery finishes with `Intake.Scan` on `ingest-archive` and
 `Intake.SyncLabels` on `ingest-db`.
-The scan logs the number of items listed, items waiting for review, and labels
-waiting per collection. An incomplete listing fails the activity before it
-changes the review queue or source memberships. Check the activity error and let Temporal retry before
+The scan counts each recording once for review. The per-collection logs count
+a shared recording in each listing, so their totals can overlap. An incomplete
+listing fails the activity before it changes the review queue or source memberships. Check the activity error and let Temporal retry before
 using the queue counts to assess that day's discovery.
 
 Sync retains the `taperssection` mapping for intake artists. Refresh searches
-both Taper’s Section and Aadam Jacobs for approved creators and assigned IDs.
+Taper’s Section, Aadam Jacobs and [NYCTaper](nyctaper.md) for approved creators and assigned IDs.
 Artists with their own Archive collections keep that mapping and can receive
 extra tapes by ID. Both full and targeted imports recheck the current credit
 before writing. An explicit item credit takes precedence over a label.

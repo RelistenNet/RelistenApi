@@ -8,6 +8,7 @@ using Dapper;
 using Relisten.Api.Models.Api.V4;
 using Relisten.Identifiers;
 using Relisten.Search;
+using Relisten.Vendor.ArchiveOrg;
 
 namespace Relisten.Catalog;
 
@@ -90,20 +91,22 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
                 ),
             ],
             ArchiveMembership,
-            new { tag = "aadamjacobs" }
+            new { tag = ArchiveItemScrapeClient.AadamJacobs }
         ),
         new(
             new("d614a453-926f-4b35-99e5-9b779cfe3475"),
             "nyctaper",
             "NYCTaper",
             ArtistVisibility.Listed,
-            "Live recordings from New York City and beyond, shared by the tapers who contribute to NYCTaper.",
+            "NYCTaper started in 2007 as a music blog where fans could download concert recordings. "
+                + "Its tapers have recorded shows everywhere from Brooklyn backyards to Madison Square Garden. "
+                + "This collection brings together the tapes they’ve shared on the Internet Archive.",
             [
                 new("NYCTaper", "https://www.nyctaper.com/"),
                 new("Tapes on Internet Archive", "https://archive.org/details/NYCTaper"),
             ],
             ArchiveMembership,
-            new { tag = "NYCTaper" }
+            new { tag = ArchiveItemScrapeClient.NYCTaper }
         ),
         new(
             new("9d83d55a-33eb-4719-a611-d8eb2f945814"),

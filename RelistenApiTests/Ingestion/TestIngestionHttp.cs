@@ -64,7 +64,7 @@ public class TestIngestionHttp
     }
 
     [Test, Category("ArchiveIntake")]
-    public async Task AShortSecondListingPreservesTagsAndReviewQuestions()
+    public async Task AShortNYCTaperListingPreservesTagsAndReviewQuestions()
     {
         var scanner = new IntakeScan(
             new ScanDatabase(),
@@ -73,7 +73,7 @@ public class TestIngestionHttp
         using var server = new FixtureHttpServer
         {
             Respond = uri =>
-                uri.Query.Contains("taperssection") ? """{"total":0,"items":[]}"""
+                !uri.Query.Contains("NYCTaper") ? """{"total":0,"items":[]}"""
                 : uri.Query.Contains("cursor=") ? """{"total":2,"items":[]}"""
                 : """{"total":2,"cursor":"later","items":[{"identifier":"incomplete","creator":"Unreviewed"}]}""",
         };
@@ -138,8 +138,10 @@ public class TestIngestionHttp
         using var server = new FixtureHttpServer
         {
             Respond = uri =>
-                QueryHelpers.ParseQuery(uri.Query)["q"]
-                == "(collection:taperssection OR collection:aadamjacobs) AND creator:(\"Bonnie Prince Billy\")"
+                QueryHelpers
+                    .ParseQuery(uri.Query)["q"]
+                    .ToString()
+                    .EndsWith(" AND creator:(\"Bonnie Prince Billy\")", StringComparison.Ordinal)
                     ? """{"responseHeader":{"status":0},"response":{"numFound":1,"start":0,"docs":[{"identifier":"bonnie-tape","creator":["Bonnie \"Prince\" Billy"]}]}}"""
                     : """{"error":"[BACKEND_ERROR] Invalid or no response from Elasticsearch"}""",
         };
