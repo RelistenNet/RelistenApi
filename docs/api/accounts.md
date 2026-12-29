@@ -34,8 +34,9 @@ and publishing use their own routes.
 Store unfamiliar favorite kinds with their IDs. Apply additions and removals
 in the same transaction that advances the cursor.
 Keep them out of display and catalog lookups until the client supports them.
-A client that previously skipped these favorites needs a fresh snapshot on
-upgrade.
+Keep the cursor on upgrade. If an older build skipped a favorite, it can
+remain missing on that device until the next full snapshot or a new change
+for that target.
 
 A snapshot establishes account membership; changes apply explicit ordered events
 and advance the protected cursor atomically. Invalid/expired cursors require a
