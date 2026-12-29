@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -90,6 +91,36 @@ public sealed class CatalogSearchController(
             request.ReadingId
         );
         Response.Headers.CacheControl = "no-store";
+
+        CatalogSearchEnvelope result;
+        try
+        {
+            result = await SearchWithCollections(input, cancellationToken);
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            // Superseded typeahead requests disconnect while Typesense is running.
+            // Keep the disconnect distinct from the coordinator's own deadline.
+            return StatusCode(StatusCodes.Status499ClientClosedRequest);
+        }
+
+        var json = exchange
+            ? System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(result, SearchJson.Options)
+            : System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
+                SearchResponse.From(
+                    result.Page,
+                    result.Candidates.Select(candidate => candidate.Result).ToArray()
+                ),
+                SearchJson.Options
+            );
+        return File(json, "application/json");
+    }
+
+    private async Task<CatalogSearchEnvelope> SearchWithCollections(
+        SearchInput input,
+        CancellationToken cancellationToken
+    )
+    {
         var result = await coordinator.Search(input, cancellationToken);
         if (input is { Scope: SearchScope.All, AddTracks: false, ArtistId: null, Page: 1 })
         {
@@ -107,16 +138,7 @@ public sealed class CatalogSearchController(
             }
         }
 
-        var json = exchange
-            ? System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(result, SearchJson.Options)
-            : System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
-                SearchResponse.From(
-                    result.Page,
-                    result.Candidates.Select(candidate => candidate.Result).ToArray()
-                ),
-                SearchJson.Options
-            );
-        return File(json, "application/json");
+        return result;
     }
 
     private bool AuthorizedService()

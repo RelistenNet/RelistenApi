@@ -44,7 +44,8 @@ internal sealed class CatalogBrowseTools(
             var result = await search.Run(
                 request,
                 token => authorization.OptionalViewerAsync(RelistenScopes.LibraryRead, token),
-                cancellationToken
+                cancellationToken,
+                SearchCaller.Mcp
             );
             if (result.Availability is { Catalog: "unavailable", Playlists: "unavailable" })
             {

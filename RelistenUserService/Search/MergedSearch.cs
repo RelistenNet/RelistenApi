@@ -1,8 +1,15 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Npgsql;
 using Relisten.Search;
 
 namespace RelistenUserService.Search;
+
+internal enum SearchCaller
+{
+    Http,
+    Mcp,
+}
 
 internal sealed class MergedSearch(
     CatalogSearchClient catalog,
@@ -12,6 +19,43 @@ internal sealed class MergedSearch(
 )
 {
     public async Task<SearchResponse> Run(
+        MergedSearchRequest request,
+        Func<CancellationToken, Task<UserId?>>? viewer,
+        CancellationToken cancellationToken,
+        SearchCaller caller = SearchCaller.Http
+    )
+    {
+        var started = Stopwatch.GetTimestamp();
+        SearchResponse page;
+        try
+        {
+            page = await SearchSources(request, viewer, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            logger.LogInformation(
+                "Search {Caller} typing={Typing} canceled elapsed_ms={ElapsedMs}",
+                caller,
+                request.Typing,
+                Stopwatch.GetElapsedTime(started).TotalMilliseconds
+            );
+            throw;
+        }
+
+        // Both transports can return success with a missing half. Record the
+        // outcome without retaining query text, listener identity or results.
+        logger.LogInformation(
+            "Search {Caller} typing={Typing} catalog={Catalog} playlists={Playlists} elapsed_ms={ElapsedMs}",
+            caller,
+            request.Typing,
+            page.Availability.Catalog,
+            page.Availability.Playlists,
+            Stopwatch.GetElapsedTime(started).TotalMilliseconds
+        );
+        return page;
+    }
+
+    private async Task<SearchResponse> SearchSources(
         MergedSearchRequest request,
         Func<CancellationToken, Task<UserId?>>? viewer,
         CancellationToken cancellationToken
