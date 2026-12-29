@@ -14,7 +14,7 @@ public class TestRaveTapes
             "1994-12-31 - Dreamscape - 'Dreamscape XV vs XVI' [The Sanctuary, Milton Keynes] - ";
         var show = RaveCatalog
             .Group(
-                "rave-tapes-1994",
+                new() { identifier = "rave-tapes-1994", title = "Rave Tapes (1994)" },
                 [
                     Tape(night + "2.01 - Brisk", "a", "1"),
                     Tape(night + "1.02 - Grooverider", "b", "2"),
@@ -31,6 +31,8 @@ public class TestRaveTapes
         show.Tracks.Select(t => t.Title).Should().Equal("Slipmatt", "Grooverider", "Brisk");
         show.Packs.Select(p => p.StartTrack).Should().Equal(1, 3);
         show.Packs.Last().Label.Should().Contain("Pack 2");
+        show.Source.Should().Be("Rave Tapes (1994) · 3 MP3s");
+        show.Notes.Should().Be("Dreamscape XV vs XVI\nCompiled by Baguette4334");
     }
 
     [Test]
@@ -38,7 +40,7 @@ public class TestRaveTapes
     {
         var show = RaveCatalog
             .Group(
-                "rave-tapes-1988-1991",
+                new() { identifier = "rave-tapes-1988-1991", title = "Rave Tapes (1988-1991)" },
                 [
                     Tape(
                         "1991-12-27 - Bangin Tunes' - 'The Second Coming' [The Eclipse, Coventry] - Grooverider [Part 2]",

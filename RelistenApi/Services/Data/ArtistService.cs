@@ -542,6 +542,18 @@ namespace Relisten.Data
             return sb.ToString();
         }
 
+        /// <summary>Advertise recording credits without rewriting the artist or unrelated feature settings.</summary>
+        public Task EnableSourceNotes(int artistId) =>
+            db.WithWriteConnection(connection =>
+                connection.ExecuteAsync(
+                    """
+                    UPDATE features SET source_information = true, taper_notes = true
+                    WHERE artist_id = @artistId
+                    """,
+                    new { artistId }
+                )
+            );
+
         public async Task<SlimArtistWithFeatures> Save(SlimArtistWithFeatures artist)
         {
             if (artist.id != 0)

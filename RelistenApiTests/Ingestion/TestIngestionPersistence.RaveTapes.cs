@@ -13,10 +13,9 @@ public partial class TestIngestionPersistence
     [Test]
     public async Task RaveVolumeSplitsSameNightBySeriesAndKeepsPlayableLinksOnRetry()
     {
-        const string item = "rave-tapes-1994";
         var shows = RaveCatalog
             .Group(
-                item,
+                new() { identifier = "rave-tapes-1994", title = "Rave Tapes (1994)" },
                 new[] { "Quest", "Amazon" }.Select(series =>
                     RaveTape.Parse(
                         new ArchiveFile
@@ -46,10 +45,14 @@ public partial class TestIngestionPersistence
                         SELECT t.uuid FROM source_tracks t
                         JOIN sources s ON s.id=t.source_id
                         JOIN links l ON l.source_id=s.id
+                        JOIN features f ON f.artist_id=s.artist_id AND f.source_information AND f.taper_notes
                         WHERE 'uk-rave-tapes'=ANY(s.upstream_collections) AND NOT t.is_orphaned
                           AND l.url='https://archive.org/details/rave-tapes-1994'
                           AND t.mp3_url LIKE 'https://archive.org/download/rave-tapes-1994/%'
                           AND t.title='DJ Rap [Part 2]'
+                          AND s.source='Rave Tapes (1994) · 1 MP3'
+                          AND s.taper_notes LIKE '%Compiled by Baguette4334'
+                          AND s.taper IS NULL AND s.transferrer IS NULL
                         ORDER BY t.uuid
                         """
                     )
@@ -59,6 +62,16 @@ public partial class TestIngestionPersistence
         await importer.ImportAsync(shows, default);
         var first = await PublishedTracks();
         first.Should().HaveCount(2);
+
+        // Series created by the first version only advertised descriptions.
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                """
+                UPDATE features SET source_information=false, taper_notes=false
+                WHERE artist_id IN (SELECT id FROM artists WHERE slug='uk-rave-quest')
+                """
+            )
+        );
         await importer.ImportAsync(shows, default);
 
         (await PublishedTracks()).Should().Equal(first);

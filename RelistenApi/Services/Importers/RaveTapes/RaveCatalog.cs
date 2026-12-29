@@ -10,6 +10,8 @@ namespace Relisten.Import.RaveTapes;
 
 internal sealed record RaveShow(
     string Item,
+    string VolumeTitle,
+    string[] Events,
     string Series,
     string Date,
     string? Venue,
@@ -17,6 +19,12 @@ internal sealed record RaveShow(
     ArchivePlayback[] Tracks
 )
 {
+    public string Source =>
+        $"{VolumeTitle} · {Tracks.Length} {(Tracks.Length == 1 ? "MP3" : "MP3s")}";
+
+    // The uploader compiled existing recordings. No taper or transfer credit is implied.
+    public string Notes => string.Join("\n", Events) + "\nCompiled by Baguette4334";
+
     public string SourceKey => $"{Item}:{Date}";
     public string Slug => "uk-rave-" + SlugUtils.Slugify(Series);
 }
@@ -55,6 +63,7 @@ internal static class RaveCatalog
                 .ToArray();
             if (
                 volume.metadata?.identifier != item
+                || string.IsNullOrWhiteSpace(volume.metadata.title)
                 || volume.is_dark == true
                 || files?.Length != count
                 || files.Select(f => f.name).Distinct().Count() != count
@@ -63,13 +72,13 @@ internal static class RaveCatalog
                 throw new InvalidDataException($"Expected {count} original MP3s in {item}.");
             }
 
-            shows.AddRange(Group(item, files.Select(RaveTape.Parse)));
+            shows.AddRange(Group(volume.metadata, files.Select(RaveTape.Parse)));
         }
 
         return shows.ToArray();
     }
 
-    internal static IEnumerable<RaveShow> Group(string item, IEnumerable<RaveTape> tapes)
+    internal static IEnumerable<RaveShow> Group(Metadata volume, IEnumerable<RaveTape> tapes)
     {
         // One series and display date identify a Relisten show. Keep different
         // bills on that date as named sets, including when only the year is known.
@@ -81,7 +90,8 @@ internal static class RaveCatalog
             var bills = UniqueTapes(show)
                 .GroupBy(t => (t.Event, t.Pack))
                 .OrderBy(bill => bill.Key.Event, StringComparer.Ordinal)
-                .ThenBy(bill => bill.Key.Pack);
+                .ThenBy(bill => bill.Key.Pack)
+                .ToArray();
 
             foreach (var bill in bills)
             {
@@ -104,7 +114,9 @@ internal static class RaveCatalog
             }
 
             yield return new(
-                item,
+                volume.identifier,
+                volume.title,
+                bills.Select(b => b.Key.Event).Distinct().ToArray(),
                 show.Key.Series,
                 show.Key.DisplayDate,
                 venues[0],

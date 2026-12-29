@@ -68,6 +68,8 @@ internal sealed class RaveTapeImport(
                     features = new Features
                     {
                         descriptions = true,
+                        source_information = true,
+                        taper_notes = true,
                         sets = true,
                         years = true,
                         track_names = true,
@@ -85,13 +87,28 @@ internal sealed class RaveTapeImport(
             throw new InvalidOperationException($"Cannot assign UK rave tapes to {slug}.");
         }
 
+        // Earlier imports only populated the description. Upgrade those series
+        // after verifying ownership, without changing their listing settings.
+        if (!artist.features.source_information || !artist.features.taper_notes)
+        {
+            await artists.EnableSourceNotes(artist.id);
+        }
+
         return artist;
     }
 
     private async Task SaveShow(Artist artist, RaveShow show)
     {
         var existing = await sources.ForUpstreamIdentifierFromPrimary(artist, show.SourceKey);
-        var updated = existing?.updated_at ?? DateTime.UtcNow;
+        var description = string.Join("\n", show.Packs.Select(p => p.Label));
+        var updated =
+            existing != null
+            && existing.source == show.Source
+            && existing.taper_notes == show.Notes
+            && existing.description == description
+                ? existing.updated_at
+                : DateTime.UtcNow;
+
         var source = await sources.Save(
             new Source
             {
@@ -102,8 +119,9 @@ internal sealed class RaveTapeImport(
                 display_date = show.Date,
                 updated_at = updated,
                 venue_id = await SaveVenue(artist, show.Venue, updated),
-                description = string.Join("\n", show.Packs.Select(p => p.Label)),
-                taper_notes = "",
+                description = description,
+                source = show.Source,
+                taper_notes = show.Notes,
             }
         );
 
