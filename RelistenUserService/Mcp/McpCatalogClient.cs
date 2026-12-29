@@ -138,14 +138,19 @@ internal sealed class McpCatalogClient(HttpClient client, McpReviewSearchBudget 
                 await response.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ProblemDetails>(
                     cancellationToken
                 );
-            if (
-                problem?.Extensions.TryGetValue("code", out var code) == true
-                && code?.ToString() == "invalid_cursor"
-            )
+            if (problem?.Extensions.TryGetValue("code", out var code) == true)
             {
-                throw new McpCatalogException(
-                    "The cursor is invalid for this search. Restart without a cursor."
-                );
+                switch (code?.ToString())
+                {
+                    case "invalid_cursor":
+                        throw new McpCatalogException(
+                            "The cursor is invalid for this search. Restart without a cursor."
+                        );
+                    case "review_search_timeout":
+                        throw new McpCatalogException(
+                            "Review search timed out. Narrow the search to a show, a year, or a more specific phrase."
+                        );
+                }
             }
         }
         var error = response.StatusCode switch

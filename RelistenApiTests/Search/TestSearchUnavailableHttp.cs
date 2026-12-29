@@ -5,6 +5,8 @@ using System.Text.Json.Nodes;
 using FluentAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -17,6 +19,52 @@ namespace RelistenApiTests.Search;
 [TestFixture]
 public sealed class TestSearchUnavailableHttp
 {
+    [Test]
+    public async Task AbortedSearchReportsClientDisconnect()
+    {
+        using var http = new HttpClient(new DisplayFailure(500, "unused"));
+        TypesenseClient.Configure(http, "http://127.0.0.1:18108", "unused");
+        var coordinator = new CatalogSearchCoordinator(
+            new TypesenseClient(http),
+            PublishedEvidence(),
+            null,
+            NullLogger<CatalogSearchCoordinator>.Instance,
+            "test"
+        );
+        var context = new DefaultHttpContext { RequestAborted = new CancellationToken(true) };
+        var controller = new CatalogSearchController(
+            coordinator,
+            null!,
+            null!,
+            NullLogger<CatalogSearchController>.Instance
+        )
+        {
+            ControllerContext = new ControllerContext { HttpContext = context },
+        };
+
+        var result = await controller.Search(
+            new CatalogSearchParameters { Q = "twist", Scope = "shows" },
+            context.RequestAborted
+        );
+
+        result.Should().BeOfType<StatusCodeResult>().Which.StatusCode.Should().Be(499);
+    }
+
+    private static CatalogQueryEvidenceStore PublishedEvidence()
+    {
+        var evidence = new CatalogQueryEvidenceStore();
+        evidence.Publish(
+            new CatalogQueryEvidence(
+                "entities_fixture",
+                SearchVocabulary.Empty,
+                SearchPassages.Empty,
+                FrozenDictionary<string, long>.Empty,
+                FrozenSet<string>.Empty
+            )
+        );
+        return evidence;
+    }
+
     [Test]
     public async Task UnreachableTypesenseReturnsUnavailableWithEmptyResults()
     {
@@ -131,16 +179,7 @@ public sealed class TestSearchUnavailableHttp
         HttpStatusCode UnauthorizedExchange
     )> Search(HttpClient typesenseHttp, string query, DisplayFailure? aliasProbe = null)
     {
-        var evidence = new CatalogQueryEvidenceStore();
-        evidence.Publish(
-            new CatalogQueryEvidence(
-                "entities_fixture",
-                SearchVocabulary.Empty,
-                SearchPassages.Empty,
-                FrozenDictionary<string, long>.Empty,
-                FrozenSet<string>.Empty
-            )
-        );
+        var evidence = PublishedEvidence();
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton(new Relisten.Catalog.CuratedCollectionReader(null!, null!));
         var typesense = new TypesenseClient(typesenseHttp);

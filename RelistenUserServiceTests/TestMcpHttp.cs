@@ -371,6 +371,25 @@ public sealed partial class TestMcpHttp
         catalog.ShowQueries.Should().BeEmpty();
     }
 
+    [Test]
+    public async Task ReviewTimeoutAsksForANarrowerSearch()
+    {
+        await StartApp(catalogResponse: _ => new HttpResponseMessage(
+            HttpStatusCode.UnprocessableEntity
+        )
+        {
+            Content = JsonContent.Create(
+                new { code = "review_search_timeout" },
+                new System.Net.Http.Headers.MediaTypeHeaderValue("application/problem+json")
+            ),
+        });
+        var artist = new Relisten.Identifiers.ArtistId(Guid.NewGuid()).ToString();
+
+        var reply = await Call("search_reviews", new { artist, query = "Dark Star" });
+
+        ErrorText(reply).Should().Contain("timed out").And.Contain("year");
+    }
+
     [TestCase(422, "cursor")]
     [TestCase(429, "7 seconds")]
     public async Task FinderReportsHowToRecoverFromCatalogErrors(int status, string guidance)
