@@ -103,13 +103,17 @@ internal sealed class RaveTapeImport(
         var description = string.Join("\n", show.Packs.Select(p => p.Label));
         var updated =
             existing != null
+            && existing.is_soundboard
+            && existing.recording_type == "SBD"
             && existing.source == show.Source
             && existing.taper_notes == show.Notes
             && existing.description == description
                 ? existing.updated_at
                 : DateTime.UtcNow;
 
-        var source = await sources.Save(
+        // UK Rave Tapes is classified as soundboard by editorial decision.
+        // The Archive volumes do not specify how each set was recorded.
+        var source = await sources.SaveSoundboard(
             new Source
             {
                 artist_id = artist.id,

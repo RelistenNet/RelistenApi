@@ -44,13 +44,15 @@ public partial class TestIngestionPersistence
                         """
                         SELECT t.uuid FROM source_tracks t
                         JOIN sources s ON s.id=t.source_id
+                        JOIN show_source_information info ON info.show_id=s.show_id
                         JOIN links l ON l.source_id=s.id
                         JOIN features f ON f.artist_id=s.artist_id AND f.source_information AND f.taper_notes
                         WHERE 'uk-rave-tapes'=ANY(s.upstream_collections) AND NOT t.is_orphaned
                           AND l.url='https://archive.org/details/rave-tapes-1994'
                           AND t.mp3_url LIKE 'https://archive.org/download/rave-tapes-1994/%'
                           AND t.title='DJ Rap [Part 2]'
-                          AND s.source='Rave Tapes (1994) · 1 MP3'
+                          AND s.source='Rave Tapes (1994), 1 MP3'
+                          AND s.is_soundboard AND s.recording_type='SBD' AND info.has_soundboard_source
                           AND s.taper_notes LIKE '%Compiled by Baguette4334'
                           AND s.taper IS NULL AND s.transferrer IS NULL
                         ORDER BY t.uuid

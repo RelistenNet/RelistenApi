@@ -30,8 +30,8 @@ public class TestRaveTapes
 
         show.Tracks.Select(t => t.Title).Should().Equal("Slipmatt", "Grooverider", "Brisk");
         show.Packs.Select(p => p.StartTrack).Should().Equal(1, 3);
-        show.Packs.Last().Label.Should().Contain("Pack 2");
-        show.Source.Should().Be("Rave Tapes (1994) · 3 MP3s");
+        show.Packs.Last().Label.Should().Be("Dreamscape XV vs XVI, Pack 2");
+        show.Source.Should().Be("Rave Tapes (1994), 3 MP3s");
         show.Notes.Should().Be("Dreamscape XV vs XVI\nCompiled by Baguette4334");
     }
 

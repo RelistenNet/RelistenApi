@@ -398,6 +398,28 @@ namespace Relisten.Data
                 )
             );
 
+        /// <summary>
+        /// Save a known soundboard in the caller's import transaction. The filter flag
+        /// also covers some matrices, so ordinary Save cannot infer the recording type.
+        /// </summary>
+        internal async Task<Source> SaveSoundboard(Source source)
+        {
+            source.is_soundboard = true;
+            var saved = await Save(source);
+            if (saved.recording_type != "SBD")
+            {
+                await db.WithWriteConnection(connection =>
+                    connection.ExecuteAsync(
+                        "UPDATE sources SET recording_type='SBD' WHERE id=@id",
+                        new { saved.id }
+                    )
+                );
+                saved.recording_type = "SBD";
+            }
+
+            return saved;
+        }
+
         public async Task<Source> Save(Source source)
         {
             var p = new

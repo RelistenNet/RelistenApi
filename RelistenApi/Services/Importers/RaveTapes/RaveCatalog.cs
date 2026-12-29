@@ -20,7 +20,7 @@ internal sealed record RaveShow(
 )
 {
     public string Source =>
-        $"{VolumeTitle} · {Tracks.Length} {(Tracks.Length == 1 ? "MP3" : "MP3s")}";
+        $"{VolumeTitle}, {Tracks.Length} {(Tracks.Length == 1 ? "MP3" : "MP3s")}";
 
     // The uploader compiled existing recordings. No taper or transfer credit is implied.
     public string Notes => string.Join("\n", Events) + "\nCompiled by Baguette4334";
@@ -96,7 +96,7 @@ internal static class RaveCatalog
             foreach (var bill in bills)
             {
                 var (name, pack) = bill.Key;
-                packs.Add(new(pack == 0 ? name : $"{name} · Pack {pack}", tracks.Count + 1, null));
+                packs.Add(new(pack == 0 ? name : $"{name}, Pack {pack}", tracks.Count + 1, null));
                 foreach (var tape in bill.OrderBy(t => t.Number))
                 {
                     tracks.Add(new(tracks.Count + 1, tape.File, null, tape.Dj, tape.Seconds));
