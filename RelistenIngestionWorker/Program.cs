@@ -7,6 +7,7 @@ using Newtonsoft.Json;
 using Relisten;
 using Relisten.Accounts.Contracts.Deletion;
 using Relisten.Accounts.Contracts.Identifiers;
+using Relisten.Accounts.Contracts.Playlists;
 using Relisten.Api.Models;
 using Relisten.Data;
 using Relisten.Ingestion;
@@ -14,6 +15,7 @@ using Relisten.Persistence;
 using Relisten.Search;
 using RelistenIngestionWorker;
 using RelistenIngestionWorker.AccountDeletion;
+using RelistenIngestionWorker.PlaylistDiscord;
 using RelistenIngestionWorker.PlaylistSearch;
 using Sentry;
 using SimpleMigrations;
@@ -34,7 +36,8 @@ if (purgeAccount && (args is not [_, "--user", var user] || !UserId.TryParse(use
 
 if (
     args.LastOrDefault()
-    is "--assign-archive-item"
+    is "--playlist-discord-backfill"
+        or "--assign-archive-item"
         or "--assign-archive-items"
         or "--export-artist-labels"
 )
@@ -92,6 +95,7 @@ var operations = new[]
     "repair-jerry-venues",
     "search-build",
     "playlist-search-build",
+    "playlist-discord-backfill",
 }
     .Where(key => builder.Configuration[key] != null)
     .ToArray();
@@ -142,6 +146,23 @@ try
         }
 
         await host.RunAsync();
+        return;
+    }
+
+    if (operations[0] == "playlist-discord-backfill")
+    {
+        var mode = builder.Configuration["playlist-discord-backfill"];
+        if (mode is not ("preview" or "send"))
+        {
+            throw new InvalidDataException("Use --playlist-discord-backfill preview or send.");
+        }
+        var accounts =
+            builder.Configuration["ACCOUNTS_DATABASE_URL"]
+            ?? throw new InvalidDataException("ACCOUNTS_DATABASE_URL is required.");
+        await PlaylistDiscordBackfill.Run(
+            PostgresConnectionString.Normalize(accounts),
+            mode == "send" ? host.Services.GetRequiredService<ITemporalClient>() : null
+        );
         return;
     }
 
@@ -242,6 +263,15 @@ static HostApplicationBuilder CreateWorkerBuilder(string[] arguments)
             .AddWorkflow<ScheduledPlaylistSearchWorkflow>()
             .AddScopedActivities<AccountDeletionActivities>()
             .AddScopedActivities<PlaylistSearchActivities>();
+
+        if (builder.Configuration["PLAYLIST_DISCORD_WEBHOOK_URL"] is { Length: > 0 } url)
+        {
+            builder.Services.AddSingleton(_ => PlaylistDiscordActivities.Create(accounts, url));
+            builder
+                .Services.AddHostedTemporalWorker(PlaylistDiscordJob.Queue)
+                .AddWorkflow<PlaylistDiscordWorkflow>()
+                .AddSingletonActivities<PlaylistDiscordActivities>();
+        }
     }
 
     return builder;

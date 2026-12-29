@@ -20,7 +20,8 @@ public sealed partial class PlaylistWriteService(
     LibraryStateStore stateStore,
     TimeProvider timeProvider,
     PlaylistTrackResolver trackResolver,
-    PlaylistSearchNotifier? search = null
+    PlaylistSearchNotifier? search = null,
+    PlaylistDiscordNotifier? discord = null
 )
 {
     public async Task<(PlaylistCreated Response, bool Replayed)> CreateAsync(

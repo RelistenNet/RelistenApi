@@ -62,6 +62,11 @@ public static class AccountsApplication
         var (temporalAddress, temporalNamespace) = ReadTemporalSettings(builder);
         builder.Services.AddTemporalClient(temporalAddress, temporalNamespace);
         builder.Services.AddSingleton<PlaylistSearchNotifier>();
+        if (builder.Configuration.GetValue<bool>("PlaylistDiscord:Enabled"))
+        {
+            builder.Services.AddSingleton<PlaylistDiscordNotifier>();
+        }
+
         builder.Services.AddMergedSearch(runtime, builder.Configuration, builder.Environment);
         builder.Services.AddScoped<AccountDeletionJobs>();
         builder.Services.AddSingleton<AccountDeletionStarter>();
