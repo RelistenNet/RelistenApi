@@ -45,10 +45,13 @@ public sealed partial class PlaylistWriteService
         }
 
         await transaction.CommitAsync(cancellationToken);
-        if (search is not null && changed)
+        if (changed)
         {
-            await search.Changed(id);
+            var index = search?.Changed(id) ?? Task.CompletedTask;
+            var announce = request.Published ? discord?.Published(id) : null;
+            await Task.WhenAll(index, announce ?? Task.CompletedTask);
         }
+
         return new(
             1,
             generation,
