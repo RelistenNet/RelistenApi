@@ -6,6 +6,19 @@ Read this when adding account-owned data or connecting a client to the library.
 The distinction here is between personal membership and the catalog metadata used
 to display it.
 
+## Browser routes
+
+Native clients call `/v1/…` on the accounts host. On the website, use
+`/api/user/v1/…` for resources approved in
+[BrowserRouteBoundary](../../RelistenUserService/Authentication/Browser/BrowserRouteBoundary.cs).
+For example, the web app can upload plays at `/api/user/v1/history/plays:batch`,
+but history reads are native-only. Sign-in stays under `/auth/session/` and
+the CSRF token endpoint is `/api/user/v1/csrf`.
+
+The gateway forwards the entire `/api/user/` prefix. When adding a browser
+resource, review its endpoint policy and include its service path in
+`IsSharedResourcePath` if an existing family doesn't already cover it.
+
 ## Membership survives unavailable catalog data
 
 The User Service owns `identity` and `user_data`; the catalog API owns music

@@ -139,6 +139,7 @@ public static class AccountsApplication
         // TLS terminates at the cluster ingress. Only configured ingress networks may tell
         // OpenIddict that the original request was HTTPS or select a public Relisten host.
         app.UseForwardedHeaders();
+        app.Use(BrowserRouteBoundary.RouteUserApi);
         app.UseMiddleware<PrivateNoStoreMiddleware>();
         app.UseExceptionHandler(
             new ExceptionHandlerOptions

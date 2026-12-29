@@ -39,7 +39,7 @@ public sealed class LibraryController(
                 StatusCodes.Status410Gone,
                 LibraryErrorCodes.SyncCursorExpired,
                 "The library cursor is invalid or no longer retained. Fetch a new snapshot.",
-                new() { ["snapshot_url"] = "/v1/library/snapshot" }
+                new() { ["snapshot_url"] = Request.PathBase + "/v1/library/snapshot" }
             )
             : Ok(execution.Response!);
     }

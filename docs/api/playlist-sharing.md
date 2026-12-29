@@ -6,7 +6,8 @@ The web page and mobile integration are separate releases.
 
 ## Requests
 
-Use the accounts host and the existing library write policy for mutations.
+The paths below use the accounts host. For [browser requests](accounts.md#browser-routes),
+prefix each path with `/api/user`. Mutations require library write access.
 The public snapshot needs no credentials.
 
 | Method and path | Request and result |
@@ -198,7 +199,7 @@ Cloudflare's cache rule for public snapshots must also match the bare
 ## Search
 
 `GET /v1/search` searches the catalog and playlists in one request. Use the
-accounts host with the native app's bearer token or the relative path `/v1/search`
+accounts host with the native app's bearer token or `/api/user/v1/search`
 with the website's session cookie. Callers with library-read access can also
 find their own private playlists. Guests see public playlists. Responses use
 `Cache-Control: private, no-store`.
