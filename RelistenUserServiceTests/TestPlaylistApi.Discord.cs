@@ -18,7 +18,10 @@ public sealed partial class TestPlaylistApi
     public async Task Discord_announces_only_playlists_still_public_after_the_grace_period()
     {
         var artist = await SeedArtistAsync(420);
-        var published = PlaylistOf(artist.Tracks);
+        var published = PlaylistOf(artist.Tracks) with
+        {
+            Metadata = new("Discovery playlist", "My *favorite* version."),
+        };
         await Send(HttpMethod.Post, "/v1/playlists", published);
         var withdrawn = await Create(1);
 
@@ -78,15 +81,29 @@ public sealed partial class TestPlaylistApi
             await notifier.Published(published.PlaylistId);
             await temporal.DelayAsync(TimeSpan.FromMinutes(31));
             var message = discord.Messages.Should().ContainSingle().Which;
-            message
-                .GetProperty("content")
+            var embed = message.GetProperty("embeds").EnumerateArray().Single();
+            embed.GetProperty("title").GetString().Should().Be("Discovery playlist");
+            embed
+                .GetProperty("url")
                 .GetString()
                 .Should()
-                .Contain(
-                    $"[Discovery playlist](https://relisten.net/playlists/{publication.PublicCode})"
-                )
-                .And.Contain("1 track · 7m")
-                .And.Contain("Discovery artist");
+                .Be($"https://relisten.net/playlists/{publication.PublicCode}");
+            embed.GetProperty("description").GetString().Should().Be("My *favorite* version.");
+            embed
+                .GetProperty("author")
+                .GetProperty("name")
+                .GetString()
+                .Should()
+                .Contain("Discovery artist");
+            var fields = embed
+                .GetProperty("fields")
+                .EnumerateArray()
+                .ToDictionary(
+                    field => field.GetProperty("name").GetString()!,
+                    field => field.GetProperty("value").GetString()
+                );
+            fields["Tracks"].Should().Be("1");
+            fields["Duration"].Should().Be("7m");
             message
                 .GetProperty("allowed_mentions")
                 .GetProperty("parse")

@@ -1,4 +1,6 @@
-using System.Text.RegularExpressions;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Dapper;
 using Npgsql;
 using Relisten.Identifiers;
@@ -17,6 +19,7 @@ internal static class PlaylistAnnouncement
     {
         public required string Code { get; init; }
         public required string Name { get; init; }
+        public string? Description { get; init; }
         public required string Creator { get; init; }
         public int Tracks { get; init; }
         public int Seconds { get; init; }
@@ -25,14 +28,14 @@ internal static class PlaylistAnnouncement
 
     private sealed record Recording(string Artist, string? ShowDate);
 
-    public static async Task<string?> Read(string accounts, string id, CancellationToken token)
+    public static async Task<JsonElement?> Read(string accounts, string id, CancellationToken token)
     {
         await using var db = new NpgsqlConnection(accounts);
         await db.OpenAsync(token);
         var playlist = await db.QuerySingleOrDefaultAsync<Playlist>(
             new CommandDefinition(
                 $"""
-                SELECT p.public_code AS "Code", p.name AS "Name", u.username AS "Creator",
+                SELECT p.public_code AS "Code", p.name AS "Name", p.description AS "Description", u.username AS "Creator",
                        p.track_count AS "Tracks",
                        CASE WHEN p.catalog_indexed_revision = p.revision THEN p.catalog_duration_seconds ELSE 0 END AS "Seconds",
                        ARRAY(SELECT e.track_id FROM user_data.playlist_entries e
@@ -70,7 +73,14 @@ internal static class PlaylistAnnouncement
         return Format(playlist, recordings);
     }
 
-    private static string Format(Playlist playlist, Recording[] recordings)
+    private sealed record Field(string Name, string Value, bool Inline = true);
+
+    private static readonly JsonSerializerOptions WebhookJson = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    private static JsonElement Format(Playlist playlist, Recording[] recordings)
     {
         var artists = recordings
             .GroupBy(row => row.Artist)
@@ -85,38 +95,82 @@ internal static class PlaylistAnnouncement
             .Order(StringComparer.Ordinal)
             .ToArray();
 
-        var lines = new List<string>
-        {
-            $"**[{PlainText(playlist.Name)}](https://relisten.net/playlists/{playlist.Code})** by {PlainText(playlist.Creator)}",
-            $"{playlist.Tracks} {(playlist.Tracks == 1 ? "track" : "tracks")}"
-                + Duration(playlist.Seconds),
-        };
-
+        var fields = new List<Field>();
+        var byline = $"Playlist by {playlist.Creator}";
         if (artists.Length > 0)
         {
-            lines.Add(ArtistList(artists));
+            // Discord limits the author line to 256 characters. Give large mixes a separate field.
+            var withArtists = $"{string.Join(", ", artists)}  ·  {byline}";
+            if (withArtists.Length <= 256)
+            {
+                byline = withArtists;
+            }
+            else
+            {
+                fields.Add(new("Artists", ArtistList(artists), Inline: false));
+            }
+        }
+
+        fields.Add(new("Tracks", playlist.Tracks.ToString()));
+        if (playlist.Seconds > 0)
+        {
+            fields.Add(new("Duration", Duration(playlist.Seconds)));
         }
 
         if (dates.Length > 0)
         {
-            lines.Add(
-                dates.Length <= 6
-                    ? string.Join(" · ", dates)
-                    : $"{dates.Length} show dates · {dates[0]} to {dates[^1]}"
-            );
+            fields.Add(new("Show dates", dates.Length.ToString()));
         }
 
-        return string.Join("\n", lines);
+        var embed = new
+        {
+            author = new { name = byline },
+            title = playlist.Name,
+            url = $"https://relisten.net/playlists/{playlist.Code}",
+            color = 0x00B8E6,
+            description = playlist.Description?.Trim(),
+            fields,
+            footer = dates.Length == 0 ? null : new { text = ShowDates(dates) },
+        };
+
+        return JsonSerializer.SerializeToElement(
+            new
+            {
+                embeds = new[] { embed },
+                allowed_mentions = new { parse = Array.Empty<string>() },
+            },
+            WebhookJson
+        );
     }
+
+    private static string ShowDates(string[] dates)
+    {
+        if (dates.Length <= 6)
+        {
+            return string.Join(" · ", dates);
+        }
+
+        return $"{DisplayDate(dates[0])}  –  {DisplayDate(dates[^1])}";
+    }
+
+    private static string DisplayDate(string date) =>
+        DateOnly.TryParseExact(
+            date,
+            "yyyy-MM-dd",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out var day
+        )
+            ? day.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)
+            : date;
 
     private static string ArtistList(string[] artists)
     {
-        // Leave room in Discord's 2,000-character message for the link, byline and dates.
+        // Fit whole names in a 1,024-character field, leaving room for the count.
         var names = new System.Text.StringBuilder();
         for (var i = 0; i < artists.Length; i++)
         {
-            var name = PlainText(artists[i]);
-            if (names.Length + name.Length > 1200)
+            if (names.Length + artists[i].Length > 1000)
             {
                 return $"{names} + {artists.Length - i} more";
             }
@@ -125,7 +179,8 @@ internal static class PlaylistAnnouncement
             {
                 names.Append(", ");
             }
-            names.Append(name);
+
+            names.Append(artists[i]);
         }
 
         return names.ToString();
@@ -133,20 +188,12 @@ internal static class PlaylistAnnouncement
 
     private static string Duration(int seconds)
     {
-        if (seconds <= 0)
-        {
-            return "";
-        }
         var minutes = (seconds + 30) / 60;
         return minutes switch
         {
-            0 => $" · {seconds}s",
-            < 60 => $" · {minutes}m",
-            _ => $" · {minutes / 60}h {minutes % 60}m",
+            0 => $"{seconds}s",
+            < 60 => $"{minutes}m",
+            _ => $"{minutes / 60}h {minutes % 60}m",
         };
     }
-
-    // Keep a user-supplied title inside the link label, even if it contains Markdown.
-    private static string PlainText(string value) =>
-        Regex.Replace(value.ReplaceLineEndings(" "), @"([\\`*_~|\[\]<>])", @"\$1");
 }

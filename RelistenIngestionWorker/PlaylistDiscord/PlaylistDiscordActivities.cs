@@ -22,8 +22,8 @@ internal sealed class PlaylistDiscordActivities(string accounts, HttpClient webh
     public async Task<string?> AnnouncePlaylist(string id)
     {
         var token = ActivityExecutionContext.Current.CancellationToken;
-        var content = await PlaylistAnnouncement.Read(accounts, id, token);
-        if (content is null)
+        var payload = await PlaylistAnnouncement.Read(accounts, id, token);
+        if (payload is null)
         {
             return null;
         }
@@ -32,16 +32,7 @@ internal sealed class PlaylistDiscordActivities(string accounts, HttpClient webh
         HttpResponseMessage response;
         try
         {
-            response = await webhook.PostAsJsonAsync(
-                "?wait=true",
-                new
-                {
-                    content,
-                    flags = 4, // SUPPRESS_EMBEDS prevents a second preview of the playlist.
-                    allowed_mentions = new { parse = Array.Empty<string>() },
-                },
-                token
-            );
+            response = await webhook.PostAsJsonAsync("?wait=true", payload, token);
         }
         catch (HttpRequestException)
         {
