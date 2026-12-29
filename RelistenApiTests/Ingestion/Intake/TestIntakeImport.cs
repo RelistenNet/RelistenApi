@@ -58,6 +58,14 @@ public partial class TestIngestionPersistence
 
         await EndIntakeDecision(firstDecision);
         await EndIntakeDecision(secondDecision);
+        await SyncIntake();
+        // A moderator can feature the artist while it has no active labels.
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                "UPDATE artists SET featured = 1 WHERE id = @sharedArtist",
+                new { sharedArtist }
+            )
+        );
         await AddIntakeDecision(first, "new_artist", name: $"Allman Brothers Band {artistId}");
         await SyncIntake();
 

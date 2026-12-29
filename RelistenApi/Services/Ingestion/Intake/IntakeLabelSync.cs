@@ -247,7 +247,7 @@ public sealed partial class IntakeLabelSync(
                     """
                     SELECT a.id, a.uuid, a.slug, m.upstream_identifier AS mapping,
                            m.artist_id IS NOT NULL AND m.upstream_identifier IS DISTINCT FROM @Collection AS hasNativeMapping,
-                           a.name, a.featured = @autoCreated AND NOT a.predates_long_tail AS canReuseByName
+                           a.name, NOT a.predates_long_tail AS canReuseByName
                     FROM artists a
                     LEFT JOIN artists_upstream_sources m ON m.artist_id = a.id AND m.upstream_source_id = 1
                     ORDER BY a.id;
@@ -266,7 +266,7 @@ public sealed partial class IntakeLabelSync(
                     FROM intake_labels l LEFT JOIN norm.artist_label_decisions d ON d.uuid = l.decision_uuid
                     ORDER BY d.created_at, l.normalized_label;
                     """,
-                    new { Collection, autoCreated = (int)ArtistFeaturedFlags.AutoCreated },
+                    new { Collection },
                     cancellationToken: token
                 )
             );
@@ -292,7 +292,9 @@ public sealed partial class IntakeLabelSync(
             }
 
             // Ending the last label leaves the artist and its intake mapping available
-            // if a moderator later approves the same artist name again.
+            // if a moderator later approves the same artist name again. Admin may
+            // have changed featured since creation. Only consider post-launch
+            // artists with the intake mapping, regardless of directory placement.
             foreach (
                 var artist in artistRows.Where(artist =>
                     artist.Mapping == Collection && artist.CanReuseByName
