@@ -1,0 +1,82 @@
+using FluentAssertions;
+using Relisten.Import.RaveTapes;
+using File = Relisten.Vendor.ArchiveOrg.Metadata.File;
+
+namespace RelistenApiTests.Importers.ArchiveOrg;
+
+[TestFixture]
+public class TestRaveTapes
+{
+    [Test]
+    public void PackNumbersOverrideRestartedTrackTagsAndDuplicateAudioPlaysOnce()
+    {
+        const string night =
+            "1994-12-31 - Dreamscape - 'Dreamscape XV vs XVI' [The Sanctuary, Milton Keynes] - ";
+        var show = RaveCatalog
+            .Group(
+                "rave-tapes-1994",
+                [
+                    Tape(night + "2.01 - Brisk", "a", "1"),
+                    Tape(night + "1.02 - Grooverider", "b", "2"),
+                    Tape(night + "1.01 - Slipmatt", "c", "1"),
+                    Tape(
+                        night.Replace("XV vs XVI", "XV versus XVI") + "1.02 - Grooverider",
+                        "b",
+                        "2"
+                    ),
+                ]
+            )
+            .Single();
+
+        show.Tracks.Select(t => t.Title).Should().Equal("Slipmatt", "Grooverider", "Brisk");
+        show.Packs.Select(p => p.StartTrack).Should().Equal(1, 3);
+        show.Packs.Last().Label.Should().Contain("Pack 2");
+    }
+
+    [Test]
+    public void UnnumberedSidesFollowTrackTagsEvenWhenTheSeriesSpellingChanges()
+    {
+        var show = RaveCatalog
+            .Group(
+                "rave-tapes-1988-1991",
+                [
+                    Tape(
+                        "1991-12-27 - Bangin Tunes' - 'The Second Coming' [The Eclipse, Coventry] - Grooverider [Part 2]",
+                        "b",
+                        "2"
+                    ),
+                    Tape(
+                        "1991-12-27 - Bangin' Tunes - 'The Second Coming' [The Eclipse, Coventry] - Grooverider [Part 1]",
+                        "a",
+                        "1"
+                    ),
+                ]
+            )
+            .Single();
+
+        show.Packs.Should().ContainSingle();
+        show.Tracks.Select(t => t.Title)
+            .Should()
+            .Equal("Grooverider [Part 1]", "Grooverider [Part 2]");
+    }
+
+    [TestCase("1992-05-22-29", "1992-05-XX", "22–29 May 1992")]
+    [TestCase("1994-10-xx & 1994-11-xx", "1994-XX-XX", "October–November 1994")]
+    public void RangeStaysOnTheBillWithoutInventingADay(string dates, string display, string range)
+    {
+        var tape = Tape($"{dates} - Amazon [First Base, Wolverhampton] - 01 - DJ Hype", "a", "1");
+        tape.DisplayDate.Should().Be(display);
+        tape.Event.Should().Contain(range);
+    }
+
+    private static RaveTape Tape(string name, string checksum, string track) =>
+        RaveTape.Parse(
+            new File
+            {
+                name = name + ".mp3",
+                md5 = checksum,
+                track = track,
+                length = "2250.1",
+            }
+        );
+}

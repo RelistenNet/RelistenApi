@@ -10,6 +10,7 @@ using Relisten.Accounts.Contracts.Identifiers;
 using Relisten.Accounts.Contracts.Playlists;
 using Relisten.Api.Models;
 using Relisten.Data;
+using Relisten.Import.RaveTapes;
 using Relisten.Ingestion;
 using Relisten.Persistence;
 using Relisten.Search;
@@ -39,6 +40,7 @@ if (
     is "--playlist-discord-backfill"
         or "--assign-archive-item"
         or "--assign-archive-items"
+        or "--import-rave-tapes"
         or "--export-artist-labels"
 )
 {
@@ -88,6 +90,7 @@ var operations = new[]
     "rebuild-artist",
     "norm-songs",
     "norm-artist-labels",
+    "import-rave-tapes",
     "export-artist-labels",
     "assign-archive-item",
     "assign-archive-items",
@@ -166,6 +169,15 @@ try
         return;
     }
 
+    if (operations[0] == "import-rave-tapes")
+    {
+        using var importScope = host.Services.CreateScope();
+        var importer = importScope.ServiceProvider.GetRequiredService<RaveTapeImport>();
+        var shows = RaveCatalog.Read(builder.Configuration["import-rave-tapes"]!);
+        Console.WriteLine(await importer.ImportAsync(shows, CancellationToken.None));
+        return;
+    }
+
     if (operations[0] == "export-artist-labels")
     {
         Console.WriteLine(
@@ -238,6 +250,7 @@ static HostApplicationBuilder CreateWorkerBuilder(string[] arguments)
     builder.Services.AddRelistenCatalogServices();
     builder.Services.AddTemporalIngestionWorkers(builder.Configuration);
     builder.Services.AddScoped<IngestionOperatorCommands>();
+    builder.Services.AddScoped<RaveTapeImport>();
     if (builder.Configuration["ACCOUNTS_DATABASE_URL"] is { Length: > 0 } accountsUrl)
     {
         var accounts = PostgresConnectionString.Normalize(accountsUrl);

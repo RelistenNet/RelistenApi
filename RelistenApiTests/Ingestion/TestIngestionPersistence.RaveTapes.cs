@@ -1,0 +1,69 @@
+using Dapper;
+using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Relisten.Catalog;
+using Relisten.Import.RaveTapes;
+using ArchiveFile = Relisten.Vendor.ArchiveOrg.Metadata.File;
+
+namespace RelistenApiTests.Ingestion;
+
+public partial class TestIngestionPersistence
+{
+    [Test]
+    public async Task RaveVolumeSplitsSameNightBySeriesAndKeepsPlayableLinksOnRetry()
+    {
+        const string item = "rave-tapes-1994";
+        var shows = RaveCatalog
+            .Group(
+                item,
+                new[] { "Quest", "Amazon" }.Select(series =>
+                    RaveTape.Parse(
+                        new ArchiveFile
+                        {
+                            name =
+                                $"Rave Tapes (1994)/1994-12-31 - {series} [Club, London] - DJ Rap [Part 2].mp3",
+                            title = "Part 2",
+                            length = "45:00",
+                            md5 = series,
+                        }
+                    )
+                )
+            )
+            .ToArray();
+        using var scope = host.Services.CreateScope();
+        var importer = ActivatorUtilities.CreateInstance<RaveTapeImport>(scope.ServiceProvider);
+        var collections = new CuratedCollectionReader(
+            db,
+            new(new(), new(NullLogger<CatalogVenueMetadataReader>.Instance), new(), new(), new())
+        );
+
+        async Task<Guid[]> PublishedTracks() =>
+            (
+                await db.WithWriteConnection(c =>
+                    c.QueryAsync<Guid>(
+                        """
+                        SELECT t.uuid FROM source_tracks t
+                        JOIN sources s ON s.id=t.source_id
+                        JOIN links l ON l.source_id=s.id
+                        WHERE 'uk-rave-tapes'=ANY(s.upstream_collections) AND NOT t.is_orphaned
+                          AND l.url='https://archive.org/details/rave-tapes-1994'
+                          AND t.mp3_url LIKE 'https://archive.org/download/rave-tapes-1994/%'
+                          AND t.title='DJ Rap [Part 2]'
+                        ORDER BY t.uuid
+                        """
+                    )
+                )
+            ).ToArray();
+
+        await importer.ImportAsync(shows, default);
+        var first = await PublishedTracks();
+        first.Should().HaveCount(2);
+        await importer.ImportAsync(shows, default);
+
+        (await PublishedTracks()).Should().Equal(first);
+        var collection = await collections.BySlug("uk-rave-tapes", default);
+        collection!.ShowCount.Should().Be(2);
+        collection.ArtistCount.Should().Be(2);
+    }
+}

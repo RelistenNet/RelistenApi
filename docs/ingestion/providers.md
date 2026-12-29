@@ -89,6 +89,30 @@ global lock before loading existing artists because slug allocation can affect
 other artists. A retry uses the recorded page and finds an existing mapping
 instead of creating another artist.
 
+### Import UK Rave Tapes from five saved volumes
+
+Run this one-off command with `DATABASE_URL` and `REDIS_URL` set for a migrated
+local catalog. It reads metadata from disk and leaves audio on archive.org.
+Save each response from `https://archive.org/metadata/rave-tapes-{years}` as
+`rave-tapes-{years}.json` in one directory. The five values for `{years}` are
+`1988-1991`, `1992`, `1993`, `1994` and `1995`.
+
+```sh
+dotnet run --project RelistenIngestionWorker -- --import-rave-tapes /path/to/metadata
+```
+
+Open **Artists** at `/collections/uk-rave-tapes` in Relisten Web to browse
+all series and clubs. Each series or club has one show per display date.
+Separate tape packs on that date appear as named sets. The importer keeps
+one copy of each MP3 per show by checksum. A partial date can group
+recordings from different nights.
+
+The worker checks all five volumes before writing. If a file count changes,
+review the volume against [RaveCatalog](../../RelistenApi/Services/Importers/RaveTapes/RaveCatalog.cs)
+before accepting it. Each series commits separately. If a write or rebuild
+fails, rerun with the same files. The worker reuses IDs and rebuilds shows
+and years. It does not remove shows absent from a later snapshot.
+
 ## Phish.in and Phish.net: creation followed by enrichment
 
 Phish.in runs before Phish.net, which enriches its recordings. Phish.in fetches

@@ -387,7 +387,7 @@ namespace Relisten.Data
                 FlexiblyParseArtistIdentifier(idOrSlug, ids, uuids, slugs);
             }
 
-            return await db.WithConnection(
+            var artists = await db.WithConnection(
                 async con =>
                 {
                     string where;
@@ -405,7 +405,7 @@ namespace Relisten.Data
                         where = $"({where}) AND {LegacyArtistScope.Predicate}";
                     }
 
-                    var artists = await con.QueryAsync(
+                    return await con.QueryAsync(
                         baseSql + where,
                         joiner,
                         new
@@ -415,11 +415,13 @@ namespace Relisten.Data
                             uuids,
                         }
                     );
-
-                    return await FillInUpstreamSources(artists, readOnly);
                 },
                 readOnly: readOnly
             );
+
+            // Release the first connection before reading mappings so both queries
+            // can reuse the same enlisted connection inside a catalog transaction.
+            return await FillInUpstreamSources(artists, readOnly);
         }
 
         private static void FlexiblyParseArtistIdentifier(
