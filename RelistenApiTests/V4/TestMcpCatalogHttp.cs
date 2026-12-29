@@ -2,9 +2,11 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Dapper;
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Logging.Abstractions;
 using Relisten;
+using Relisten.Catalog;
 using Relisten.Identifiers;
 using Relisten.Services.Popularity;
 using RelistenApiTests.Popularity;
@@ -16,10 +18,10 @@ public sealed partial class TestV4CatalogHttp
 {
     private const string ReviewServiceKey = "synthetic-catalog-review-key-for-tests-only";
 
+    private static readonly Guid McpArtistUuid = Guid.Parse("00000000-0000-0000-0000-000000000014");
+
     private static string McpArtistPath(string suffix) =>
-        "/api/v4/artists/"
-        + UuidTypeId.Format("artist", Guid.Parse("00000000-0000-0000-0000-000000000014"))
-        + suffix;
+        "/api/v4/artists/" + UuidTypeId.Format("artist", McpArtistUuid) + suffix;
 
     [Test]
     public async Task Mcp_performance_page_groups_by_show_and_song_and_reports_a_segue()
@@ -136,8 +138,13 @@ public sealed partial class TestV4CatalogHttp
         }
     }
 
-    [Test]
-    public async Task Mcp_performance_timeout_suggests_a_narrower_query_and_allows_retry()
+    [TestCase("/performances", "norm.track_songs", "performance_query_timeout")]
+    [TestCase("/reviews/search?q=Scarlet", "source_reviews", "review_search_timeout")]
+    public async Task Mcp_search_timeout_suggests_a_narrower_query_and_allows_retry(
+        string endpoint,
+        string table,
+        string code
+    )
     {
         // Isolate this pool so the timeout falls on the first auto-prepare
         // and the retry uses the same connector, regardless of test order.
@@ -148,20 +155,20 @@ public sealed partial class TestV4CatalogHttp
             pool,
             async () =>
             {
-                var path = McpArtistPath("/performances");
+                var path = McpArtistPath(endpoint);
                 await GetJson(path);
 
                 await using var connection = await MigratedTestDatabase.OpenAsync();
                 await using var transaction = await connection.BeginTransactionAsync();
                 await connection.ExecuteAsync(
-                    "LOCK TABLE norm.track_songs IN ACCESS EXCLUSIVE MODE",
+                    $"LOCK TABLE {table} IN ACCESS EXCLUSIVE MODE",
                     transaction: transaction
                 );
 
                 using var response = await http.GetAsync(path);
                 response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
                 var problem = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
-                problem["code"]!.GetValue<string>().Should().Be("performance_query_timeout");
+                problem["code"]!.GetValue<string>().Should().Be(code);
                 problem["title"]!.GetValue<string>().Should().Contain("Narrow");
                 await transaction.RollbackAsync();
                 await GetJson(path);
@@ -236,21 +243,57 @@ public sealed partial class TestV4CatalogHttp
         }
     }
 
-    [Test]
-    public async Task Mcp_review_search_times_out_with_narrow_search_advice()
+    [TestCase(2)]
+    [TestCase(5)]
+    public async Task Review_search_preserves_rank_with_and_without_lower_rated_matches(int limit)
     {
         await using var connection = await MigratedTestDatabase.OpenAsync();
-        await using var transaction = await connection.BeginTransactionAsync();
-        await connection.ExecuteAsync(
-            "LOCK TABLE source_reviews IN ACCESS EXCLUSIVE MODE",
-            transaction: transaction
-        );
+        var marker = Guid.NewGuid().ToString("N");
+        var ids = Enumerable.Range(0, 5).Select(_ => Guid.NewGuid()).Order().ToArray();
+        var sample = app.Services.GetRequiredService<ReviewSearchSample>();
 
-        using var response = await http.GetAsync(McpArtistPath("/reviews/search?q=Scarlet"));
-        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-        var problem = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
-        problem["code"]!.GetValue<string>().Should().Be("review_search_timeout");
-        problem["title"]!.GetValue<string>().Should().Contain("Narrow");
+        // The title puts review 3 first. Reviews 1 and 2 tie on length
+        // and sort by UUID. The two longest bodies will lose on rating.
+        await connection.ExecuteAsync(
+            """
+            INSERT INTO source_reviews (uuid, source_id, rating, title, review, updated_at)
+            VALUES ((@ids)[1], 910004, 10, NULL, @marker || ' abc', now()),
+                   ((@ids)[2], 910004, 10, NULL, @marker || ' xyz', now()),
+                   ((@ids)[3], 910004, 10, 'Title', @marker, now()),
+                   ((@ids)[4], 910004, 10, NULL, @marker || repeat('d', 40), now()),
+                   ((@ids)[5], 910004, 10, NULL, @marker || repeat('e', 80), now())
+            """,
+            new { ids, marker }
+        );
+        try
+        {
+            // Demote two reviews after sampling so the larger page must
+            // recover them from the live catalog despite the stale prediction.
+            var query = new CatalogReviewQuery(marker, null, null, null, limit);
+            await sample.Refresh(CancellationToken.None);
+            sample.ProbeSize(910004, query).Should().BePositive();
+
+            await connection.ExecuteAsync(
+                """
+                UPDATE source_reviews SET rating=CASE WHEN uuid=@d THEN 8 ELSE NULL END
+                WHERE uuid IN (@d,@e)
+                """,
+                new { d = ids[3], e = ids[4] }
+            );
+
+            var search = app.Services.GetRequiredService<CatalogReviewSearch>();
+            var hits = await search.Read(McpArtistUuid, query, CancellationToken.None);
+            var expected = new[] { ids[2], ids[0], ids[1], ids[3], ids[4] };
+            hits!.Select(hit => hit.Id.Value).Should().Equal(expected.Take(limit));
+        }
+        finally
+        {
+            await connection.ExecuteAsync(
+                "DELETE FROM source_reviews WHERE uuid=ANY(@ids)",
+                new { ids }
+            );
+            await sample.Refresh(CancellationToken.None);
+        }
     }
 
     [Test]

@@ -17,7 +17,11 @@ public sealed record CatalogReviewQuery(
     int Limit
 );
 
-public sealed class CatalogReviewSearch(DbService db, CatalogSongMetadataReader songs)
+public sealed class CatalogReviewSearch(
+    DbService db,
+    CatalogSongMetadataReader songs,
+    ReviewSearchSample sample
+)
 {
     public Task<CatalogReviewHit[]?> Read(
         Guid artistUuid,
@@ -38,9 +42,13 @@ public sealed class CatalogReviewSearch(DbService db, CatalogSongMetadataReader 
         CancellationToken cancellationToken
     )
     {
+        // A generic prepared plan can scan every source for an artist even when
+        // the trigram index would reject the phrase immediately. Plan with this
+        // request's filters for the lifetime of the read transaction.
         var artist = await session.Connection.QuerySingleOrDefaultAsync<ReviewArtist>(
             session.Command(
                 """
+                SET LOCAL plan_cache_mode = force_custom_plan;
                 SELECT a.id, coalesce(f.norm_catalogue,false) AS approved
                 FROM artists a LEFT JOIN features f ON f.artist_id=a.id WHERE a.uuid=@artistUuid
                 """,
@@ -75,7 +83,7 @@ public sealed class CatalogReviewSearch(DbService db, CatalogSongMetadataReader 
 
         var rows = await session.Connection.QueryAsync<ReviewRow>(
             session.Command(
-                SearchSql(query.Text is not null, pattern is not null),
+                ReviewSearchSql.Page(query, sample.ProbeSize(artist.Id, query)),
                 new
                 {
                     Artist = artist.Id,
@@ -157,56 +165,8 @@ public sealed class CatalogReviewSearch(DbService db, CatalogSongMetadataReader 
     // PostgreSQL's word characters for \m and \M: alphanumerics and underscore.
     private static bool IsWordCharacter(char value) => char.IsLetterOrDigit(value) || value == '_';
 
-    // Must match the expression indexed by migration 22.
-    private const string ReviewBody = "coalesce(r.title || ' — ', '') || r.review";
-
-    // An excerpt starts this many characters before the match and is this long.
-    private const int ExcerptLead = 80;
-    private const int ExcerptLength = 300;
-
     private static string LiteralPattern(string text) =>
         "%" + text.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_") + "%";
-
-    private static string SearchSql(bool hasText, bool hasPattern)
-    {
-        var filter =
-            hasPattern ? $"AND ({ReviewBody}) ~* @pattern"
-            : hasText ? $"AND ({ReviewBody}) ILIKE @literal ESCAPE '!'"
-            : "";
-
-        // Select candidates with the indexable predicate, then find the precise
-        // excerpt offset only for the returned page.
-        return $"""
-            WITH matching AS (
-                SELECT r.uuid, r.rating, r.source_id, sh.uuid AS show_uuid, sh.display_date,
-                       {ReviewBody} AS body
-                FROM shows sh JOIN sources s ON s.show_id=sh.id
-                JOIN source_reviews r ON r.source_id=s.id
-                WHERE sh.artist_id=@artist AND (@showUuid::uuid IS NULL OR sh.uuid=@showUuid)
-                  AND (@years::int[] IS NULL OR extract(year from sh.date)::int=ANY(@years))
-                  {filter}
-            ), page AS MATERIALIZED (
-                SELECT * FROM matching
-                ORDER BY rating DESC NULLS LAST, length(body) DESC, uuid LIMIT @limit
-            ), excerpts AS (
-                SELECT p.*,
-                       CASE WHEN @pattern::text IS NOT NULL THEN regexp_instr(body,@pattern,1,1,0,'i')
-                            WHEN @text::text IS NOT NULL THEN strpos(lower(body),lower(@text))
-                            ELSE 1 END AS match_at
-                FROM page p
-            )
-            SELECT p.uuid, p.show_uuid AS ShowUuid, s.uuid AS SourceUuid, a.slug AS ArtistSlug,
-                   p.display_date AS DisplayDate, p.rating,
-                   (CASE WHEN p.match_at>{ExcerptLead + 1} THEN '…' ELSE '' END) ||
-                     substring(body,greatest(1,p.match_at-{ExcerptLead}),{ExcerptLength}) ||
-                     (CASE WHEN length(body)>=greatest(1,p.match_at-{ExcerptLead})+{ExcerptLength} THEN '…' ELSE '' END) AS Excerpt,
-                   ARRAY(SELECT t.uuid FROM source_tracks t JOIN source_sets sets ON sets.id=t.source_set_id
-                         WHERE t.source_id=s.id AND NOT t.is_orphaned AND (t.mp3_url IS NOT NULL OR t.flac_url IS NOT NULL)
-                         ORDER BY sets.index,t.track_position,t.uuid LIMIT 100) AS TrackUuids
-            FROM excerpts p JOIN sources s ON s.id=p.source_id JOIN artists a ON a.id=s.artist_id
-            ORDER BY p.rating DESC NULLS LAST, length(p.body) DESC, p.uuid
-            """;
-    }
 
     private sealed record ReviewArtist(int Id, bool Approved);
 

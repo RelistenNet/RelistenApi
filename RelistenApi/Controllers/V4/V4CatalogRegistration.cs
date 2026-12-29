@@ -71,6 +71,8 @@ public static class V4CatalogRegistration
         services.AddTransient<CatalogLiveSummaryReader>();
         services.TryAddScoped<Relisten.Data.SourceTrackPlaysService>();
         services.AddTransient<CatalogSourceReviewReader>();
+        services.AddSingleton<ReviewSearchSample>();
+        services.AddHostedService(provider => provider.GetRequiredService<ReviewSearchSample>());
         services.AddTransient<CatalogReviewSearch>();
         services.AddTransient<CatalogPerformances>();
         services.AddTransient<ShowFinderPage>();
