@@ -19,6 +19,30 @@ namespace RelistenApiTests.Ingestion;
 public partial class TestIngestionPersistence
 {
     [Test, Category("ArchiveIntake")]
+    public async Task ReviewedTapeWithNoArchiveDateImportsOnTheConfirmedShowDate()
+    {
+        const string id = "TheseArePowers2009-01-23.nyctaper";
+        var creator = $"Powers {artistId}";
+        await MapIntakeArtist(creator);
+        var details = JObject.Parse(FixtureMetadata(id));
+        details["metadata"]!["date"] = null;
+        details["metadata"]!["collection"] = "NYCTaper";
+        upstream.Respond = uri =>
+            uri.AbsolutePath.StartsWith("/metadata/")
+                ? details.ToString()
+                : IntakeListing((id, creator));
+
+        (await Import(item: id)).CompletedItems.Should().Be(1);
+        var date = await db.WithWriteConnection(c =>
+            c.QuerySingleAsync<string>(
+                "SELECT display_date FROM sources WHERE artist_id=@artistId AND upstream_identifier=@id",
+                new { artistId, id }
+            )
+        );
+        date.Should().Be("2009-01-23");
+    }
+
+    [Test, Category("ArchiveIntake")]
     public async Task NewArtistDecisionCreatesOneArtistAcrossReruns()
     {
         var label = $"alice {artistId}";
@@ -256,7 +280,7 @@ public partial class TestIngestionPersistence
         var input = new Dictionary<string, JToken>
         {
             [first] = "taperssection",
-            [second] = "aadamjacobs",
+            [second] = "NYCTaper",
             [shared] = new JArray("taperssection", "fav-private", "aadamjacobs", "aadamjacobs"),
         };
 
@@ -276,7 +300,7 @@ public partial class TestIngestionPersistence
                 return IntakeListing((shared, creator));
             }
             return query.StartsWith(
-                "(collection:taperssection OR collection:aadamjacobs) AND year:2000 AND creator:("
+                "(collection:taperssection OR collection:aadamjacobs OR collection:NYCTaper) AND year:2000 AND creator:("
             )
                 ? IntakeListing(
                     (first, creator),
@@ -295,7 +319,7 @@ public partial class TestIngestionPersistence
             """,
             new { artistId }
         );
-        tags.Should().BeEquivalentTo("aadamjacobs", "taperssection", "aadamjacobs,taperssection");
+        tags.Should().BeEquivalentTo("NYCTaper", "taperssection", "aadamjacobs,taperssection");
 
         await connection.ExecuteAsync(
             """

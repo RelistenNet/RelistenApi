@@ -14,6 +14,33 @@ namespace RelistenApiTests.Importers.ArchiveOrg;
 [TestFixture]
 public class TestArchiveRecording
 {
+    [TestCase("2010-10-10", "2010-10-21", null)]
+    [TestCase("2010-10-22", "2010-10-22", "2010-10-10")]
+    public void OnlyTheReviewedDateResolvesTheConflictWithTheTitle(
+        string upstreamDate,
+        string expectedDate,
+        string? conflict
+    )
+    {
+        var item = new ArchiveRecording(
+            "commonprayer2010-10-10.acidjack",
+            $$"""
+            {
+              "metadata": {
+                "identifier":"commonprayer2010-10-10.acidjack",
+                "title":"Common Prayer on 2010-10-10","date":"{{upstreamDate}}"
+              },
+              "files": [{"name":"01.mp3","format":"VBR MP3","length":"87"}]
+            }
+            """
+        );
+
+        var input = item.Read(new Dictionary<string, string>());
+
+        input.Date.Should().Be(expectedDate);
+        input.ConflictingDate.Should().Be(conflict);
+    }
+
     [Test]
     public void SeparatesDisguisedContactInfoFromTheCreditAndVenue()
     {

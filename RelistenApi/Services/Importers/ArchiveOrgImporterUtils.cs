@@ -20,6 +20,11 @@ public static class ArchiveOrgImporterUtils
 
     public static string? FixDisplayDate(string? date, string? identifier = null)
     {
+        if (ReviewedArchiveDates.For(identifier, date) is { } reviewed)
+        {
+            return reviewed;
+        }
+
         if (string.IsNullOrEmpty(date))
         {
             return null;

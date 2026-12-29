@@ -11,16 +11,61 @@ public sealed partial class TestV4CatalogHttp
 {
     private const string CollectionsPath = "/api/v4/collections";
 
-    private static Task AddAadamRecordings(NpgsqlConnection db, params int[] sourceIds) =>
+    private static Task AddArchiveRecordings(
+        NpgsqlConnection db,
+        string tag,
+        params int[] sourceIds
+    ) =>
         db.ExecuteAsync(
             """
             INSERT INTO upstream_sources(id,name) VALUES (1,'archive.org') ON CONFLICT DO NOTHING;
-            UPDATE sources SET upstream_collections=ARRAY['aadamjacobs'] WHERE id=ANY(@sourceIds);
+            UPDATE sources SET upstream_collections=ARRAY[@tag] WHERE id=ANY(@sourceIds);
             INSERT INTO links (source_id,upstream_source_id,url,label,for_source,for_ratings,for_reviews)
-            SELECT id,1,'https://archive.org/','test-aadam',true,false,false FROM sources WHERE id=ANY(@sourceIds);
+            SELECT id,1,'https://archive.org/','test-collection',true,false,false FROM sources WHERE id=ANY(@sourceIds);
             """,
-            new { sourceIds }
+            new { tag, sourceIds }
         );
+
+    [Test, Category("CuratedCollections")]
+    public async Task ListedNYCTaperOpensFromBrowseAndSearchWithOnlyItsOwnShows()
+    {
+        await using var db = await MigratedTestDatabase.OpenAsync();
+        try
+        {
+            await AddArchiveRecordings(db, "aadamjacobs", 910010);
+            await AddArchiveRecordings(db, "NYCTaper", 910001);
+
+            var entry = (await GetJson(CollectionsPath))
+                .AsArray()
+                .Single(x => x!["slug"]!.ToString() == "nyctaper")!;
+            entry["visibility"]!.ToString().Should().Be("listed");
+            JsonNode
+                .DeepEquals(entry, await GetJson($"{CollectionsPath}/by-slug/nyctaper"))
+                .Should()
+                .BeTrue();
+
+            var match = (await GetJson("/api/v4/search?q=nyctaper"))["collections"]!
+                .AsArray()
+                .Single()!;
+            match["id"]!.ToString().Should().Be(entry["id"]!.ToString());
+            var shows = await GetJson($"{CollectionsPath}/{match["id"]}/shows");
+            shows
+                .AsArray()
+                .Select(show => show!["id"]!.ToString())
+                .Should()
+                .Contain(ShowId(1))
+                .And.NotContain(ShowId(10));
+        }
+        finally
+        {
+            await db.ExecuteAsync(
+                """
+                DELETE FROM links WHERE label='test-collection';
+                UPDATE sources SET upstream_collections=NULL WHERE id IN (910010,910001);
+                """
+            );
+        }
+    }
 
     [Test, Category("CuratedCollections")]
     public async Task AllYearsFiltersPerformersWithinTheCollection()
@@ -29,7 +74,7 @@ public sealed partial class TestV4CatalogHttp
         try
         {
             // The 1994 performer also has a 1995 show outside the collection.
-            await AddAadamRecordings(db, 910010, 910001);
+            await AddArchiveRecordings(db, "aadamjacobs", 910010, 910001);
 
             var collection = await GetJson($"{CollectionsPath}/by-slug/aadam-jacobs");
             var path = $"{CollectionsPath}/{collection["id"]}";
@@ -55,7 +100,7 @@ public sealed partial class TestV4CatalogHttp
         {
             await db.ExecuteAsync(
                 """
-                DELETE FROM links WHERE label='test-aadam';
+                DELETE FROM links WHERE label='test-collection';
                 UPDATE sources SET upstream_collections=NULL WHERE id IN (910010,910001);
                 """
             );
@@ -68,7 +113,7 @@ public sealed partial class TestV4CatalogHttp
         await using var db = await MigratedTestDatabase.OpenAsync();
         try
         {
-            await AddAadamRecordings(db, 910004, 910010);
+            await AddArchiveRecordings(db, "aadamjacobs", 910004, 910010);
             await db.ExecuteAsync(
                 """
                 UPDATE sources SET show_id=910004 WHERE id=910010;
@@ -79,6 +124,7 @@ public sealed partial class TestV4CatalogHttp
             var entry = (await GetJson(CollectionsPath))
                 .AsArray()
                 .Single(x => x!["slug"]!.ToString() == "aadam-jacobs")!;
+            entry["visibility"]!.ToString().Should().Be("featured");
             entry["show_count"]!.GetValue<int>().Should().Be(1);
 
             var matches = (await GetJson("/api/v4/search?q=JACOBS&typing=true"))["collections"]!;
@@ -133,7 +179,7 @@ public sealed partial class TestV4CatalogHttp
         {
             await db.ExecuteAsync(
                 """
-                DELETE FROM links WHERE label='test-aadam';
+                DELETE FROM links WHERE label='test-collection';
                 DELETE FROM show_source_information WHERE show_id=910004;
                 UPDATE sources SET show_id=id, upstream_collections=NULL WHERE id IN (910004,910010);
                 UPDATE source_tracks SET is_orphaned=false WHERE id=910010;
@@ -183,6 +229,7 @@ public sealed partial class TestV4CatalogHttp
             var entry = (await GetJson(CollectionsPath))
                 .AsArray()
                 .Single(x => x!["slug"]!.ToString() == "jerry-garcia-family")!;
+            entry["visibility"]!.ToString().Should().Be("featured");
             var path = $"{CollectionsPath}/{entry["id"]}";
 
             var search = await GetJson("/api/v4/search?q=jerry%20garcia%20collection");

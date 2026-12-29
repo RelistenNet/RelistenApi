@@ -5,8 +5,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Dapper;
+using Relisten.Api.Models.Api.V4;
 using Relisten.Identifiers;
 using Relisten.Search;
+using Relisten.Vendor.ArchiveOrg;
 
 namespace Relisten.Catalog;
 
@@ -14,6 +16,7 @@ public sealed record CuratedCollectionSummary(
     CuratedCollectionId Id,
     string Slug,
     string Name,
+    ArtistVisibility Visibility,
     string Description,
     CollectionLink[] Links,
     int ShowCount,
@@ -39,9 +42,11 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
         Guid Id,
         string Slug,
         string Name,
+        ArtistVisibility Visibility,
         string Description,
         CollectionLink[] Links,
-        string MembershipSql
+        string MembershipSql,
+        object Parameters
     );
 
     private sealed record Member(Guid ShowId, Guid ArtistId, string Name, string Slug, int Year);
@@ -59,12 +64,22 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
         "merl-saunders-jerry-garcia",
     ];
 
+    private const string ArchiveMembership = """
+        SELECT DISTINCT src.show_id
+        FROM sources src
+        WHERE @tag = ANY(src.upstream_collections)
+          AND src.show_id IS NOT NULL
+          AND EXISTS (SELECT FROM links l WHERE l.source_id=src.id AND l.upstream_source_id=1)
+          AND EXISTS (SELECT FROM source_tracks t WHERE t.source_id=src.id AND NOT COALESCE(t.is_orphaned,false))
+        """;
+
     private static readonly Definition[] Collections =
     [
         new(
             new("270f8a33-9e45-4afb-b35e-99ac89852a5a"),
             "aadam-jacobs",
             "Aadam Jacobs",
+            ArtistVisibility.Featured,
             "Starting in 1984, Aadam Jacobs recorded thousands of concerts, mostly in Chicago clubs. "
                 + "He often taped the opening acts as well as the headliners. "
                 + "These are the shows volunteers have digitized from his tapes and shared on the Internet Archive.",
@@ -75,19 +90,29 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
                     "https://chicago.suntimes.com/music/2026/05/04/aadam-jacobs-online-archive-tapes-concerts"
                 ),
             ],
-            """
-            SELECT DISTINCT src.show_id
-            FROM sources src
-            WHERE 'aadamjacobs' = ANY(src.upstream_collections)
-              AND src.show_id IS NOT NULL
-              AND EXISTS (SELECT FROM links l WHERE l.source_id=src.id AND l.upstream_source_id=1)
-              AND EXISTS (SELECT FROM source_tracks t WHERE t.source_id=src.id AND NOT COALESCE(t.is_orphaned,false))
-            """
+            ArchiveMembership,
+            new { tag = ArchiveItemScrapeClient.AadamJacobs }
+        ),
+        new(
+            new("d614a453-926f-4b35-99e5-9b779cfe3475"),
+            "nyctaper",
+            "NYCTaper",
+            ArtistVisibility.Listed,
+            "NYCTaper started in 2007 as a music blog where fans could download concert recordings. "
+                + "Its tapers have recorded shows everywhere from Brooklyn backyards to Madison Square Garden. "
+                + "This collection brings together the tapes they’ve shared on the Internet Archive.",
+            [
+                new("NYCTaper", "https://www.nyctaper.com/"),
+                new("Tapes on Internet Archive", "https://archive.org/details/NYCTaper"),
+            ],
+            ArchiveMembership,
+            new { tag = ArchiveItemScrapeClient.NYCTaper }
         ),
         new(
             new("9d83d55a-33eb-4719-a611-d8eb2f945814"),
             "jerry-garcia-family",
             "Jerry Garcia",
+            ArtistVisibility.Featured,
             "This collection covers Jerry Garcia’s work outside the Grateful Dead, including his solo shows, "
                 + "the Jerry Garcia Band and his collaborations with John Kahn, Merl Saunders and David Grisman.",
             [],
@@ -96,7 +121,8 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
             WITH family AS (SELECT id, slug FROM artists WHERE slug=ANY(@artists))
             SELECT s.id AS show_id FROM shows s JOIN family f ON f.id=s.artist_id
             WHERE (SELECT count(*)=cardinality(@artists) AND count(DISTINCT slug)=cardinality(@artists) FROM family)
-            """
+            """,
+            new { artists = GarciaArtists }
         ),
     ];
 
@@ -113,7 +139,7 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
             """;
         return (
             await session.Connection.QueryAsync<Member>(
-                session.Command(sql, new { artists = GarciaArtists }, token)
+                session.Command(sql, collection.Parameters, token)
             )
         ).ToArray();
     }
@@ -134,7 +160,7 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
 
     internal async Task<SearchCollection[]> Search(string text, CancellationToken token)
     {
-        // Match the two names before opening a database connection. A collection
+        // Match names before opening a database connection. A collection
         // must have the same playable shows here as it does in browse.
         var query = SearchText.Fold(text);
         if (query.Length < 2)
@@ -162,7 +188,7 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
 
     private static bool MatchesName(string name, string query)
     {
-        // “Collection” alone lists both, but typing “co” should not promote every collection.
+        // “Collection” alone lists all collections, but typing “co” should not promote every collection.
         if (query is "collection" or "collections")
         {
             return true;
@@ -188,7 +214,7 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
                 JOIN shows s ON s.id=members.show_id
                 """;
             var (shows, artists) = await session.Connection.QuerySingleAsync<(int, int)>(
-                session.Command(sql, new { artists = GarciaArtists }, token)
+                session.Command(sql, collection.Parameters, token)
             );
             if (shows != 0)
             {
@@ -197,6 +223,7 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
                         new(collection.Id),
                         collection.Slug,
                         collection.Name,
+                        collection.Visibility,
                         collection.Description,
                         collection.Links,
                         shows,

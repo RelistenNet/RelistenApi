@@ -62,8 +62,9 @@ public class TestIntakeScan
         );
 
         var added = Tape("shared", "Other Performer", collection: "aadamjacobs");
-        await Scan(added);
-        await Scan(added);
+        var shared = Tape("shared", "Other Performer", collection: "NYCTaper");
+        await Scan(added, shared);
+        await Scan(added, shared);
 
         var tags = await db.QueryAsync<string>(
             "SELECT array_to_string(upstream_collections,',') FROM sources WHERE artist_id=ANY(@artists) ORDER BY upstream_identifier DESC,artist_id",
@@ -71,7 +72,12 @@ public class TestIntakeScan
             tx
         );
         tags.Should()
-            .Equal("Mekons,aadamjacobs", "Mekons,aadamjacobs", "Mekons,taperssection", "Mekons");
+            .Equal(
+                "Mekons,NYCTaper,aadamjacobs",
+                "Mekons,NYCTaper,aadamjacobs",
+                "Mekons,taperssection",
+                "Mekons"
+            );
     }
 
     [Test]
@@ -79,6 +85,7 @@ public class TestIntakeScan
     {
         var result = await Scan(
             Tape("third", "Tyler Childers", 3),
+            Tape("third", "Tyler Childers", 3, collection: "NYCTaper"),
             Tape("first", "The Tyler Childers", 1),
             Tape("second", "tyler childers.", 2),
             Tape("fourth", "The Food Stamps"),
@@ -86,6 +93,7 @@ public class TestIntakeScan
         );
         var reviews = await Reviews();
 
+        result.Listed.Should().Be(5);
         result.Waiting.Should().Be(5);
         result.Labels.Should().Be(2);
         reviews["tyler childers"].Shows.Should().Be(3);

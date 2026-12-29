@@ -13,6 +13,16 @@ public class TestArchiveOrgFixDisplayDate
         return ArchiveOrgImporterUtils.FixDisplayDate(date, "test-id")!;
     }
 
+    [TestCase("2010-10")]
+    [TestCase("2010-10-01T00:00:00Z")]
+    public void SearchAndMetadataAgreeOnTheReviewedMonthOnlyDate(string date)
+    {
+        ArchiveOrgImporterUtils
+            .FixDisplayDate(date, "courtesy-tier-2010-07-10.nyctaper")
+            .Should()
+            .Be("2010-07-10");
+    }
+
     [Test]
     public void FixDisplayDate_ShouldHandleZeroMonthOrDayAcrossYears()
     {

@@ -437,7 +437,8 @@ public sealed partial class ArchiveRecording
             date != null
             && other != null
             && other != date
-            && ArchiveOrgImporterUtils.DateInFileName(metadata.title ?? "") == other;
+            && ArchiveOrgImporterUtils.DateInFileName(metadata.title ?? "") == other
+            && ReviewedArchiveDates.For(metadata.identifier, metadata.date) == null;
 
         var creators =
             metadata.creator is JArray names
