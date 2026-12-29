@@ -83,10 +83,29 @@ public partial class PopularityService
         CancellationToken cancellationToken
     )
     {
-        await RefreshArtistPopularityMap();
+        // Use one cutoff for every recording, even when the job crosses an hour or midnight.
+        var generatedAt = DateTime.UtcNow;
+        var artistMetrics = await PublishArtistPopularity();
         await RefreshGlobalShowPopularityMap();
         await RefreshGlobalYearPopularityMap();
 
+        var collections = await LoadCollections(failures, cancellationToken);
+        await RefreshArtistDetails(collections, generatedAt, failures, cancellationToken);
+        await store.PublishCollections(
+            collections,
+            artistMetrics.Values,
+            generatedAt,
+            cancellationToken
+        );
+    }
+
+    private async Task RefreshArtistDetails(
+        CollectionPlayback[] collections,
+        DateTime generatedAt,
+        List<Exception> failures,
+        CancellationToken cancellationToken
+    )
+    {
         var artists = await ReadOwners(cancellationToken);
         var started = Stopwatch.StartNew();
         long performances = 0;
@@ -100,10 +119,19 @@ public partial class PopularityService
             {
                 await RefreshShowPopularityMapForArtist(artist);
                 await RefreshYearPopularityMapForArtist(artist);
-                var counts = await RefreshDetailPopulations(artist, cancellationToken);
-                performances += counts.Performances;
-                recordings += counts.Recordings;
-                songs += counts.Songs;
+                var details = await RefreshDetailPopulations(
+                    artist,
+                    generatedAt,
+                    cancellationToken
+                );
+                foreach (var collection in collections)
+                {
+                    collection.IncludeArtist(artist, details.Recordings);
+                }
+
+                performances += details.Performances;
+                recordings += details.Recordings.Count;
+                songs += details.Songs;
             }
             catch (Exception error) when (!cancellationToken.IsCancellationRequested)
             {

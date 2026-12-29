@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Dapper;
@@ -20,7 +21,8 @@ public sealed record CuratedCollectionSummary(
     string Description,
     CollectionLink[] Links,
     int ShowCount,
-    int ArtistCount
+    int ArtistCount,
+    PopularityResource? Popularity
 );
 
 public sealed record CollectionLink(string Label, string Url);
@@ -45,9 +47,14 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
         ArtistVisibility Visibility,
         string Description,
         CollectionLink[] Links,
-        string MembershipSql,
+        string RecordingsSql,
         object Parameters
-    );
+    )
+    {
+        // Several tapes can qualify the same show. Browse lists the show once,
+        // while popularity credits only the recordings selected here.
+        public string MembershipSql => $"SELECT DISTINCT show_id FROM ({RecordingsSql}) tapes";
+    }
 
     private sealed record Member(Guid ShowId, Guid ArtistId, string Name, string Slug, int Year);
 
@@ -65,7 +72,7 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
     ];
 
     private const string ArchiveMembership = """
-        SELECT DISTINCT src.show_id
+        SELECT src.show_id, src.uuid AS source_uuid
         FROM sources src
         WHERE @tag = ANY(src.upstream_collections)
           AND src.show_id IS NOT NULL
@@ -119,12 +126,37 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
             """
             -- A partially populated catalog would show a misleading family page.
             WITH family AS (SELECT id, slug FROM artists WHERE slug=ANY(@artists))
-            SELECT s.id AS show_id FROM shows s JOIN family f ON f.id=s.artist_id
+            SELECT s.id AS show_id, src.uuid AS source_uuid
+            FROM shows s JOIN family f ON f.id=s.artist_id
+            LEFT JOIN sources src ON src.show_id=s.id
             WHERE (SELECT count(*)=cardinality(@artists) AND count(DISTINCT slug)=cardinality(@artists) FROM family)
             """,
             new { artists = GarciaArtists }
         ),
     ];
+
+    internal static async Task<Dictionary<Guid, ILookup<Guid, Guid>>> RecordingsByArtist(
+        DbService db,
+        CancellationToken token
+    )
+    {
+        await using var session = await CatalogReadSession.Open(db, token);
+        var result = new Dictionary<Guid, ILookup<Guid, Guid>>();
+        foreach (var collection in Collections)
+        {
+            var sql = $"""
+                SELECT a.uuid, tapes.source_uuid
+                FROM ({collection.RecordingsSql}) tapes
+                JOIN shows s ON s.id=tapes.show_id JOIN artists a ON a.id=s.artist_id
+                WHERE tapes.source_uuid IS NOT NULL
+                """;
+            var rows = await session.Connection.QueryAsync<(Guid Artist, Guid Source)>(
+                session.Command(sql, collection.Parameters, token)
+            );
+            result[collection.Id] = rows.ToLookup(row => row.Artist, row => row.Source);
+        }
+        return result;
+    }
 
     private static async Task<Member[]> Members(
         CatalogReadSession session,
@@ -209,13 +241,18 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
         foreach (var collection in definitions)
         {
             var sql = $"""
-                SELECT count(*)::int AS shows, count(DISTINCT s.artist_id)::int AS artists
+                SELECT count(*)::int AS shows, count(DISTINCT s.artist_id)::int AS artists,
+                    (SELECT popularity::text FROM collection_popularity WHERE uuid=@collectionId) AS popularity
                 FROM ({collection.MembershipSql}) members
                 JOIN shows s ON s.id=members.show_id
                 """;
-            var (shows, artists) = await session.Connection.QuerySingleAsync<(int, int)>(
-                session.Command(sql, collection.Parameters, token)
-            );
+            var parameters = new DynamicParameters(collection.Parameters);
+            parameters.Add("collectionId", collection.Id);
+            var (shows, artists, popularity) = await session.Connection.QuerySingleAsync<(
+                int,
+                int,
+                string?
+            )>(session.Command(sql, parameters, token));
             if (shows != 0)
             {
                 summaries.Add(
@@ -227,7 +264,10 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
                         collection.Description,
                         collection.Links,
                         shows,
-                        artists
+                        artists,
+                        popularity == null
+                            ? null
+                            : JsonSerializer.Deserialize<PopularityResource>(popularity)
                     )
                 );
             }

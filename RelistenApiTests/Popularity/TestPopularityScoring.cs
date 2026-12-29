@@ -11,6 +11,23 @@ namespace RelistenApiTests.Popularity;
 public class TestPopularityScoring
 {
     [Test]
+    public void MatchingAnArtistGivesTheCollectionTheSameMomentumIncludingTies()
+    {
+        var artists = new[]
+        {
+            PopularityService.CreateMetrics(50, 20, 2, 10, 100, 0, 0, 0),
+            PopularityService.CreateMetrics(100, 40, 8, 10, 100, 0, 0, 0),
+            PopularityService.CreateMetrics(200, 60, 1, 30, 300, 0, 0, 0),
+            PopularityService.CreateMetrics(300, 80, 4, 50, 400, 0, 0, 0),
+        };
+        var scores = PopularityService.CalculateMomentumScores(artists);
+        for (var i = 0; i < artists.Length; i++)
+        {
+            PopularityService.MomentumAgainstArtists(artists[i], artists).Should().Be(scores[i]);
+        }
+    }
+
+    [Test]
     public void ComputeTrendRatio_ShouldReturnExpectedRatio()
     {
         var ratio = PopularityService.ComputeTrendRatio(plays48h: 96, plays90d: 4320);

@@ -332,10 +332,13 @@ namespace Relisten.Services.Popularity
             );
         }
 
-        public async Task RefreshArtistPopularityMap()
+        public Task RefreshArtistPopularityMap() => PublishArtistPopularity();
+
+        private async Task<Dictionary<Guid, PopularityMetrics>> PublishArtistPopularity()
         {
             var map = await ComputeArtistPopularityMap();
             await cache.SetAsync("popularity:artists:map:30d-48h", NewCacheEntry(map));
+            return map;
         }
 
         public async Task RefreshShowPopularityMapForArtist(Guid artistUuid)
@@ -1447,6 +1450,38 @@ namespace Relisten.Services.Popularity
             }
         }
 
+        private static double ShortTrend(PopularityMetrics metrics) =>
+            ComputeShortTrendRatio(metrics.plays_6h, metrics.windows.days_7d.plays);
+
+        private static double Momentum(double trend, double shortTrend, double hot) =>
+            Math.Clamp(0.6 * trend + 0.2 * shortTrend + 0.2 * hot, 0, 1);
+
+        // Rank a collection on the artist scale without adding it to the artist population.
+        internal static double MomentumAgainstArtists(
+            PopularityMetrics collection,
+            IReadOnlyList<PopularityMetrics> artists
+        )
+        {
+            double Rank(Func<PopularityMetrics, double> measure)
+            {
+                var value = measure(collection);
+                // PercentileRanks assigns ties the first rank, or 0.5 for a uniform population.
+                if (artists.All(artist => measure(artist) == value))
+                {
+                    return artists.Count == 1 ? 1 : 0.5;
+                }
+
+                var lower = artists.Count(artist => measure(artist) < value);
+                return Math.Min(1, lower / (double)Math.Max(1, artists.Count - 1));
+            }
+
+            return Momentum(
+                Rank(item => item.trend_ratio),
+                Rank(ShortTrend),
+                Rank(item => item.windows.days_30d.hot_score)
+            );
+        }
+
         internal static double[] CalculateMomentumScores(
             IReadOnlyList<PopularityMetrics> metrics,
             IReadOnlyList<double>? shortTrends = null
@@ -1467,12 +1502,7 @@ namespace Relisten.Services.Popularity
                 metrics.Select(item => item.windows.days_30d.hot_score).ToList()
             );
             var shortTrendRanks = PercentileRanks(
-                shortTrends
-                    ?? metrics
-                        .Select(item =>
-                            ComputeShortTrendRatio(item.plays_6h, item.windows.days_7d.plays)
-                        )
-                        .ToArray()
+                shortTrends ?? metrics.Select(ShortTrend).ToArray()
             );
 
             var scores = new double[metrics.Count];
@@ -1481,7 +1511,7 @@ namespace Relisten.Services.Popularity
                 var trendNorm = trendRanks[i];
                 var hotNorm = hotRanks[i];
                 var shortNorm = shortTrendRanks[i];
-                scores[i] = Math.Clamp(0.6 * trendNorm + 0.2 * shortNorm + 0.2 * hotNorm, 0, 1);
+                scores[i] = Momentum(trendNorm, shortNorm, hotNorm);
             }
 
             return scores;
