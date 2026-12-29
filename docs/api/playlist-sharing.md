@@ -89,7 +89,12 @@ inflated.
 
 ## Moderation
 
-Run these commands with the User Service image and its accounts migration
+Admin sends moderation requests to the User Service on the private listener
+at port 8083. The service requires the shared `PLAYLIST_MODERATION_KEY`.
+If the playlist changed since review, the service rejects a conflicting
+request with HTTP 409. Reload and review the current playlist before retrying.
+
+As an alternative to Admin, use the User Service image with its accounts migration
 connection pointed at the writer. Set `Temporal__Address` and
 `Temporal__Namespace` for takedowns and lifts to wake playlist indexing.
 The commands exit without starting the HTTP service.
@@ -105,7 +110,8 @@ List returns the 100 oldest open reports. Closing a report allows that listener
 to report the playlist again, subject to the same rate limit. Takedown hides
 public reads, blocks new follows and copies, and blocks the owner from
 publishing. The owner can still edit privately. Lifting a takedown restores
-public access if the playlist remains published and unarchived. Close the
+public access if the playlist remains published and unarchived
+and the owner is active. Close the
 reviewed reports separately. Existing copies keep their contents and state.
 Takedown and lift send the owner a new summary but leave its `updated_at`
 alone, so operator actions do not reorder the owner's list. An owner's publish

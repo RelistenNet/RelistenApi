@@ -7,6 +7,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
@@ -55,7 +56,7 @@ public sealed partial class TestPlaylistApi
         _client = CreateClient(_app);
     }
 
-    private async Task<WebApplication> StartApp()
+    private async Task<WebApplication> StartApp(string? moderationKey = null)
     {
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions
@@ -69,6 +70,7 @@ public sealed partial class TestPlaylistApi
         builder.Configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
+                ["PLAYLIST_MODERATION_KEY"] = moderationKey,
                 ["ACCOUNTS_DATABASE_URL"] = _database.ConnectionString,
                 ["ACCOUNTS_LOCK_DATABASE_URL"] = _database.ConnectionString,
                 ["AllowedHosts"] = "auth.relisten.net;accounts.relisten.net;relisten.net",
@@ -80,7 +82,14 @@ public sealed partial class TestPlaylistApi
             }
         );
         builder.Logging.ClearProviders();
-        builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
+        if (moderationKey is null)
+        {
+            builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
+        }
+        else
+        {
+            builder.WebHost.UseTestServer();
+        }
         builder
             .Services.AddAuthentication()
             .AddScheme<AuthenticationSchemeOptions, ProofAuthentication>("proof", _ => { });

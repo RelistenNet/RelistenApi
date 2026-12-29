@@ -5,7 +5,7 @@ using RelistenUserService.Search;
 
 namespace RelistenUserService.Playlists;
 
-/// <summary>Operator moderation of any existing playlist, run from the moderation command.</summary>
+/// <summary>Operator moderation of any existing playlist, shared by the CLI and Admin.</summary>
 internal sealed class PlaylistModerationService(
     AccountsDbContext database,
     LibraryStateStore stateStore,
@@ -13,20 +13,36 @@ internal sealed class PlaylistModerationService(
     PlaylistSearchNotifier? search = null
 )
 {
+    internal async Task<bool> CloseReportAsync(
+        PlaylistReportId id,
+        CancellationToken cancellationToken
+    )
+    {
+        var now = clock.GetUtcNow();
+        var changed = await database
+            .PlaylistReports.Where(row => row.Id == id && row.ClosedAt == null)
+            .ExecuteUpdateAsync(
+                set => set.SetProperty(row => row.ClosedAt, now),
+                cancellationToken
+            );
+        return changed == 1;
+    }
+
     internal async Task<bool> SetTakedownAsync(
         PlaylistId id,
         bool takenDown,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        string? expectedVersion = null
     )
     {
         await using var transaction = await database.Database.BeginTransactionAsync(
             cancellationToken
         );
-        var owner = await database
+        var ownerId = await database
             .Playlists.Where(row => row.Id == id)
             .Select(row => (UserId?)row.OwnerId)
             .SingleOrDefaultAsync(cancellationToken);
-        if (owner is null)
+        if (ownerId is not { } owner)
         {
             throw PlaylistVisibility.NotFound();
         }
@@ -36,7 +52,7 @@ internal sealed class PlaylistModerationService(
         if (
             !await PlaylistAccountLock.AcquireAsync(
                 database,
-                owner.Value,
+                owner,
                 requireActive: false,
                 cancellationToken
             )
@@ -46,16 +62,33 @@ internal sealed class PlaylistModerationService(
         }
 
         var now = clock.GetUtcNow();
-        var state = await stateStore.GetOrCreateForUpdateAsync(owner.Value, now, cancellationToken);
+        var state = await stateStore.GetOrCreateForUpdateAsync(owner, now, cancellationToken);
         var playlist = await PlaylistWriteService.LockOwnedPlaylistAsync(
             database,
-            owner.Value,
+            owner,
             id,
             cancellationToken
         );
         if (playlist.TakenDown == takenDown)
         {
             return false;
+        }
+
+        // Edits, publication, archive and moderation all append a summary.
+        // The content revision misses the last three, and a row version would
+        // invalidate reviews on every follow. Check only this list's summary
+        // under the owner lock. CLI callers act on the current state directly.
+        if (expectedVersion is not null)
+        {
+            var current = await LatestSummaryVersionAsync(owner, id, cancellationToken);
+            if (current != expectedVersion)
+            {
+                throw new PlaylistException(
+                    409,
+                    "playlist_changed",
+                    "Reload the playlist before moderating it."
+                );
+            }
         }
 
         // The owner's devices still learn the new state through a summary, but an operator
@@ -69,5 +102,23 @@ internal sealed class PlaylistModerationService(
             await search.Changed(id);
         }
         return true;
+    }
+
+    private async Task<string> LatestSummaryVersionAsync(
+        UserId owner,
+        PlaylistId id,
+        CancellationToken cancellationToken
+    )
+    {
+        return await database
+            .Database.SqlQuery<string>(
+                $"""
+                SELECT coalesce(max(revision),0)::text AS "Value"
+                  FROM user_data.library_changes
+                 WHERE user_id = {owner.Value} AND change_type = 'playlist_summary'
+                   AND playlist_json->>'playlist_id' = {id.Value}
+                """
+            )
+            .SingleAsync(cancellationToken);
     }
 }
