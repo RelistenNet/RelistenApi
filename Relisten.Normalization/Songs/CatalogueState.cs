@@ -120,13 +120,15 @@ public sealed class CatalogueState
             tx
         );
 
-        // Titles repeat across sources: parse each (title, position) once.
-        var parsed = new Dictionary<(string, int), ParsedTitle>();
-        ParsedTitle Parse(string title, int position)
+        // A Phish Archive spelling can identify a song on one side of a slash.
+        var lookup = new SongLookup(artist.Songs, artist.Aliases, artist.ExactOnlyAliases);
+        var parsed = new Dictionary<(string, int, bool), ParsedTitle>();
+        ParsedTitle Parse(string title, int position, bool phishArchive)
         {
-            if (!parsed.TryGetValue((title, position), out var result))
+            var key = (title, position, phishArchive);
+            if (!parsed.TryGetValue(key, out var result))
             {
-                parsed[(title, position)] = result = TitleParser.Parse(title, position);
+                parsed[key] = result = lookup.ParseTrack(title, position, phishArchive);
             }
 
             return result;
@@ -172,7 +174,7 @@ public sealed class CatalogueState
                 .Select(t => new CatalogueTrack(
                     t.Uuid,
                     t.ShowId,
-                    Parse(t.Title, t.Position),
+                    Parse(t.Title, t.Position, t.IsPhishArchiveRecording),
                     t.SourceId,
                     t.Taper,
                     t.Duration

@@ -9,6 +9,18 @@ namespace RelistenApiTests.Importers.ArchiveOrg;
 [TestFixture]
 internal class TestTrackFootnotes
 {
+    [TestCase("Ringo--> &")]
+    [TestCase(@"Willie The Pimp -> \#&@")]
+    public void AttachThePrintedReferenceAfterACompleteTransition(string title)
+    {
+        var reader = new TrackFootnotes(title + "\n& Voodoo Chile teases", null, []);
+        var notes = reader.Read([(1, title)]).Single();
+        notes
+            .Where(n => n.Text != null)
+            .Should()
+            .Equal(new TrackFootnote("&", "Voodoo Chile teases", title.IndexOf('&'), 1));
+    }
+
     [Test]
     public void KeepTheLiteralMarkerWhenAnotherListGivesTheSameCredit()
     {

@@ -24,6 +24,11 @@ public static partial class TrackNotation
     )]
     private static partial Regex Suffix();
 
+    // A reference printed after an arrow still belongs to the previous song.
+    // Tapers also print escapes or cuts at the edges ("-> \#&@", "> //&").
+    internal static bool IsReferenceOnly(string segment) =>
+        Suffix().Match(segment.Trim(' ', '\t', '\\', '/', '-')) is { Success: true, Index: 0 };
+
     [GeneratedRegex(@"\b[A-G]#\z|\d%\z|\p{L}!\z", RegexOptions.IgnoreCase, Timeout)]
     private static partial Regex LiteralSuffix();
 
@@ -56,8 +61,12 @@ public static partial class TrackNotation
     // Record UTF-16 offsets before folding case or normalizing combining accents.
     private static void ReadPart(string segment, int offset, List<Part> parts)
     {
+        var referenceOnly = parts.Count > 0 && IsReferenceOnly(segment);
         var suffix = Suffix().Match(segment);
-        var end = suffix.Success ? suffix.Index : segment.Length;
+        var end =
+            referenceOnly ? 0
+            : suffix.Success ? suffix.Index
+            : segment.Length;
         // The ! in Slipknot!, a musical sharp and a percentage stay in
         // the name, even when followed by a genuine reference.
         if (end > 0 && end < segment.Length && LiteralSuffix().IsMatch(segment[..(end + 1)]))
@@ -72,7 +81,7 @@ public static partial class TrackNotation
             references.Add(new("+", offset + name.Length - text.Length));
             text = text[1..].TrimStart();
         }
-        if (suffix.Success)
+        if (referenceOnly || suffix.Success)
         {
             foreach (Match marker in Marker().Matches(segment, end))
             {

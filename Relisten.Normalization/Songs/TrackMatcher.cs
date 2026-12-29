@@ -43,7 +43,7 @@ public sealed record MatchResult(
 /// Archive names. A person's row locks the track.
 public static class TrackMatcher
 {
-    public const string Author = "title-matcher@2.4.0";
+    public const string Author = "title-matcher@2.5.0";
     public const float Threshold = 0.9f;
     internal const float Exact = 0.95f;
 
