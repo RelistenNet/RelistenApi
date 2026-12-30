@@ -93,10 +93,10 @@ instead of creating another artist.
 
 One command publishes both collections. The worker includes the additional
 [reviewed shows](../../RelistenApi/Services/Importers/RaveTapes/ReviewedShows.json).
-Supply the same five UK volumes used for the first import. Each series or
-club appears as an artist with one show per display date. Separate packs
-appear as named sets. A partial date in the original volumes can group
-recordings from different nights.
+Supply the same five UK volumes used for the first import. Each event series,
+club or tape series appears as an artist with one show per display date.
+A partial date can group different nights. Each tape or pack gets its own
+set so listeners can see which sides belong together.
 
 Run this one-off command with `DATABASE_URL` and `REDIS_URL` set for a migrated
 local catalog. It reads metadata from disk and leaves audio on archive.org.
@@ -116,12 +116,20 @@ rebuilds shows and years. Removing a show from the snapshot does not delete it.
 
 #### Reviewing another upload
 
-Include [Rave Tapes](https://archive.org/details/ravetapes) recordings when
-you can identify the live event or club, the DJ and at least the year. A radio
-broadcast qualifies if it captures the performance. Skip podcasts, studio
-mixes and promos without a live set.
+For each [Rave Tapes](https://archive.org/details/ravetapes) upload, check
+the DJ credit, year and evidence of a live performance. Prefer the event or
+club when known. A broadcast qualifies if it captures the performance.
+Skip podcasts, studio mixes and promos without a live set.
 
-Use the performance date. Keep unknown parts as `XX`, even if Archive search
+If the event is unknown, use a named tape series when the sleeve or uploader
+explicitly identifies a live recording. For example, the [August 1995 Billy
+Nasty tape](https://archive.org/details/billy-nasty-love-of-life-august-95)
+belongs under Love of Life. Leave `Venue` unset and use `UK: false` unless the
+recording location is known to be in the UK. A label's home country alone
+doesn't establish where the DJ played.
+
+Use the performance date when known. Otherwise identify the tape date in
+the source label. Keep unknown parts as `XX`, even if Archive search
 fills in January 1. For example, the [BCM tape](https://archive.org/details/carl-cox-bcm-dancemission-96)
 identifies summer 1996 in Mallorca, so its date is `1996-XX-XX`. Check tape
 labels and flyers as well as the metadata. To add tracks to an original UK
@@ -138,6 +146,11 @@ Add one entry per series and display date in the reviewed file. List playable
 MP3s in listening order with each file's Archive identifier, exact filename,
 MD5, rounded duration in seconds and DJ billing. Keep side labels even if a
 side is missing. Mark UK events with `UK: true` to list them in both collections.
+
+When separate tapes share a display date, put the set name in `StartsTape`
+on the first track of each tape. Leave it off subsequent sides, even across
+Archive items. The 1997 Love of Life entry has five files but three tapes.
+The sets start on tracks 1, 2 and 4.
 
 Compare likely overlaps by ear or decoded audio as well as by checksum.
 For example, the [April World Dance upload](https://archive.org/details/World_Dance_-_April_2nd__1994)
@@ -183,9 +196,9 @@ the deployment leaves imported rows in place. **Do not rerun the old
 five-volume worker after this import.** It replaces the tracks on shared
 shows and can orphan the additional sets.
 
-Expect the worker to report **2,067 tracks across 749 shows and 284 series**.
+Expect the worker to report **2,093 tracks across 761 shows and 287 series**.
 Check the [Rave Tapes API](https://api.relisten.net/api/v4/collections/by-slug/rave-tapes)
-for 749 shows and 284 artists. The [UK subset](https://api.relisten.net/api/v4/collections/by-slug/uk-rave-tapes)
+for 761 shows and 287 artists. The [UK subset](https://api.relisten.net/api/v4/collections/by-slug/uk-rave-tapes)
 has 565 shows and 144 artists. Web caches the collection list for 30 minutes.
 
 On [Dreamscape, December 31, 1995](https://relisten.net/uk-rave-dreamscape/1995/12/31),

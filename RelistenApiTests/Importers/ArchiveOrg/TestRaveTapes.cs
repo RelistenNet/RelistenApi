@@ -85,6 +85,33 @@ public class TestRaveTapes
     }
 
     [Test]
+    public void ASharedTapeYearKeepsSeparateRecordingsAndPairsTheirSides()
+    {
+        var show = ReviewedRaveShows
+            .Combine([], ReviewedRaveShows.Read())
+            .Single(s => s.Series == "Love of Life" && s.Date == "1997-XX-XX");
+
+        show.Venue.Should().BeNull();
+        show.UK.Should().BeFalse();
+        show.Packs.Select(p => (p.Label, p.StartTrack))
+            .Should()
+            .Equal(
+                ("Billy Nasty, Love of Life ’97", 1),
+                ("Billy Nasty, Spotted Globes", 2),
+                ("Carl Cox, Untitled", 4)
+            );
+        show.Tracks.Skip(1)
+            .Select(t => t.Title)
+            .Should()
+            .Equal(
+                "Billy Nasty [Side A]",
+                "Billy Nasty [Side B]",
+                "Carl Cox [Side A]",
+                "Carl Cox [Side B]"
+            );
+    }
+
+    [Test]
     public void ASecondUploadOfVolumeAudioFailsBeforePublicationEvenUnderAnotherDate()
     {
         var volumes = RaveCatalog.Group(

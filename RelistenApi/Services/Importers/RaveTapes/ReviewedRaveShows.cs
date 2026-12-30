@@ -15,7 +15,8 @@ internal sealed record ReviewedTrack(
     string Item,
     string File,
     string Md5,
-    int Seconds
+    int Seconds,
+    string? StartsTape = null
 );
 
 internal sealed record ReviewedShow(
@@ -25,7 +26,10 @@ internal sealed record ReviewedShow(
     ReviewedTrack[] Tracks,
     string? Venue = null,
     string? Bill = null
-);
+)
+{
+    internal string Label => Bill ?? Series;
+}
 
 internal static class ReviewedRaveShows
 {
@@ -121,8 +125,7 @@ internal static class ReviewedRaveShows
                     )
             )
             .ToArray();
-        var label = show.Bill ?? show.Series;
-        var pack = new SetStart(label, first, null);
+        var packs = TapeBoundaries(show, first);
         var files = RaveShow.FileCount(tracks.Length);
         var notes = Credits(show, original);
 
@@ -130,7 +133,7 @@ internal static class ReviewedRaveShows
         {
             return original with
             {
-                Packs = [.. original.Packs, pack],
+                Packs = [.. original.Packs, .. packs],
                 Tracks = [.. original.Tracks, .. tracks],
                 Source = $"{original.Source} plus {string.Join(", ", tracks.Select(t => t.Title))}",
                 Notes = $"{original.Notes}\n\n{notes}",
@@ -142,12 +145,29 @@ internal static class ReviewedRaveShows
             show.Series,
             show.Date,
             show.Venue,
-            [pack],
+            packs,
             tracks,
-            $"{label}, {files}",
+            $"{show.Label}, {files}",
             notes,
             show.UK
         );
+    }
+
+    // One partial date can cover unrelated tapes. Only the first side starts
+    // a set, even when the other side comes from a different Archive upload.
+    private static SetStart[] TapeBoundaries(ReviewedShow show, int first)
+    {
+        var packs = new List<SetStart>();
+        for (var i = 0; i < show.Tracks.Length; i++)
+        {
+            var tape = show.Tracks[i].StartsTape;
+            if (i == 0 || tape != null)
+            {
+                packs.Add(new(tape ?? show.Label, first + i, null));
+            }
+        }
+
+        return packs.ToArray();
     }
 
     // Track IDs depend on the stored URL. Preserve existing paths unless a

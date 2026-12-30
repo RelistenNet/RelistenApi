@@ -408,6 +408,9 @@
   {"Series": "Kabal", "Date": "2005-04-07", "UK": false, "Venue": "Kabal, Kansas City", "Tracks": [
     {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-kabal-kansas-city-usa-april-7-2005", "File": "Cari Lekebusch @ Kabal, Kansas City, USA (April 7, 2005).mp3", "Md5": "9317303a7fa85166863d9913c9b91e75", "Seconds": 7662}
   ]},
+  {"Series": "Kesselhaus Augsburg", "Date": "2016-XX-XX", "UK": false, "Venue": "Kesselhaus, Augsburg", "Bill": "Christmas DJ Mix No. 5", "Tracks": [
+    {"Title": "Boris Brejcha", "Item": "boris-brejcha-live-pa-christmas-dj-mix-number-05-december-27-2016", "File": "Boris Brejcha (Live PA) - Christmas DJ Mix Number 05 (December 27, 2016).mp3", "Md5": "1b5e77ac8ee77f1161772f4c12d44eda", "Seconds": 7194}
+  ]},
   {"Series": "KicKit", "Date": "1996-04-XX", "UK": false, "Bill": "East Meets West, Toronto", "Tracks": [
     {"Title": "John E B2B Czech", "Item": "john-e-vs.-czech-kikin-it-east-meets-west-back-2-back", "File": "John E vs. Czech - Kikin It - East Meets West Back 2 Back.mp3", "Md5": "4453997d6de60b3871152d1da48c6c67", "Seconds": 5421}
   ]},
@@ -431,6 +434,48 @@
   ]},
   {"Series": "Love Weekend", "Date": "2001-07-21", "UK": false, "Venue": "WMF, Berlin", "Tracks": [
     {"Title": "Acid Maria", "Item": "acid-maria-love-weekend-wmf-berlin-july-21-2001", "File": "Acid Maria @ LoveWeekend, WMF, Berlin (July 21, 2001).mp3", "Md5": "d2cbfe5a52f66be372925c269714b4fb", "Seconds": 7310}
+  ]},
+  {"Series": "Love of Life", "Date": "1992-XX-XX", "UK": false, "Bill": "2 Hours of Pure Hardcore, Tape 1, venue unknown", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-love-of-life-carl-cox-dj-ratty-2-hours-of-pure-hardcore-1992", "File": "Carl Cox - Love of Life - Carl Cox & DJ Ratty - 2 Hours Of Pure Hardcore (1992).mp3", "Md5": "850479b27104fd3534fc8e46232e9a5b", "Seconds": 3568}
+  ]},
+  {"Series": "Love of Life", "Date": "1995-01-XX", "UK": false, "Bill": "House, January 1995, venue unknown", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-love-of-life-house-jan-95", "File": "Carl Cox - Love of Life - House, Jan '95.mp3", "Md5": "788d9191e14ec9856b68c7ca17603121", "Seconds": 5527}
+  ]},
+  {"Series": "Love of Life", "Date": "1995-03-XX", "UK": false, "Bill": "Love of Life, March 1995 tapes, venues unknown", "Tracks": [
+    {"Title": "Andy Weatherall", "Item": "andy-weatherall-love-of-life-march-95", "File": "Andy Weatherall - Love Of Life (March '95).mp3", "Md5": "71dfa1a90c44530057b9c61c1d662d9a", "Seconds": 5417, "StartsTape": "Andy Weatherall"},
+    {"Title": "Carl Cox", "Item": "carl-cox-love-of-life-techno-march-95", "File": "Carl Cox - Love of Life - Techno March '95.mp3", "Md5": "0530239647010b675dbbbb4aca1e0fb4", "Seconds": 5491, "StartsTape": "Carl Cox, Techno"}
+  ]},
+  {"Series": "Love of Life", "Date": "1995-05-XX", "UK": false, "Bill": "Love of Life, May 1995 tapes, venues unknown", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-may-95", "File": "Billy Nasty - May '95.mp3", "Md5": "e1f32760ae95a098b8012c147016fcfe", "Seconds": 5586, "StartsTape": "Billy Nasty"},
+    {"Title": "Carl Cox", "Item": "carl-cox-love-of-life-may-95", "File": "Carl Cox - Love Of Life - May '95.mp3", "Md5": "63ae8b51f88f5b990052492f6ffdcc5b", "Seconds": 3000, "StartsTape": "Carl Cox"}
+  ]},
+  {"Series": "Love of Life", "Date": "1995-08-XX", "UK": false, "Bill": "Love of Life, August 1995, venue unknown", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-love-of-life-august-95", "File": "Billy Nasty - Love of Life - August '95.mp3", "Md5": "3df4170c28e8cc4bb03934c3aa6eca56", "Seconds": 5471}
+  ]},
+  {"Series": "Love of Life", "Date": "1995-09-XX", "UK": false, "Bill": "Love of Life, September 1995, venue unknown", "Tracks": [
+    {"Title": "Billy Nasty [Side A]", "Item": "billy-nasty-love-of-life-sept.-95-side-a", "File": "Billy Nasty - Love Of Life (Sept. '95) Side A.mp3", "Md5": "f1303c6ea476740e2bd9e768e0b77248", "Seconds": 2677},
+    {"Title": "Billy Nasty [Side B]", "Item": "billy-nasty-love-of-life-sept.-95-side-b", "File": "Billy Nasty - Love Of Life (Sept. '95) Side B.mp3", "Md5": "26425e993b76bea74c4e8b3db1a460e3", "Seconds": 2485}
+  ]},
+  {"Series": "Love of Life", "Date": "1995-12-XX", "UK": false, "Bill": "Love of Life, December 1995, venue unknown", "Tracks": [
+    {"Title": "Billy Nasty [Side A]", "Item": "billy-nasty-love-of-life-dec.-95-a", "File": "Billy Nasty - Love Of Life (Dec. '95) A.mp3", "Md5": "8d337ecc711fc524011ef2d7a0214ffd", "Seconds": 2839},
+    {"Title": "Billy Nasty [Side B]", "Item": "billy-nasty-love-of-life-dec.-95-b", "File": "Billy Nasty - Love Of Life (Dec. '95) B.mp3", "Md5": "5b6e9f829c5e9235324d4282d081f1f3", "Seconds": 2822}
+  ]},
+  {"Series": "Love of Life", "Date": "1995-XX-XX", "UK": false, "Bill": "Love of Life, 1995 tapes, venues unknown", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-love-of-life-1995", "File": "Billy Nasty - Love Of Life (1995).mp3", "Md5": "40b79268580e1ee03c909c72cf08f383", "Seconds": 5563, "StartsTape": "Billy Nasty"},
+    {"Title": "Carl Cox", "Item": "carl-cox-love-of-live-untitled-1995-bank-vault-cover", "File": "Carl Cox - Love of Live -  Untitled (1995) [Bank Vault Cover].mp3", "Md5": "ed945421579a14c09b17d1d9fccc531b", "Seconds": 3646, "StartsTape": "Carl Cox, Bank Vault"}
+  ]},
+  {"Series": "Love of Life", "Date": "1996-XX-XX", "UK": false, "Bill": "Love of Life, 1996 tapes, venues unknown", "Tracks": [
+    {"Title": "Billy Nasty [0037]", "Item": "billy-nasty-love-of-life-0037-1996", "File": "Billy Nasty - Love Of Life [0037] (1996).mp3", "Md5": "4d8b29522214e486a74aa133241179e7", "Seconds": 3747, "StartsTape": "Billy Nasty, 0037"},
+    {"Title": "Carl Cox [Techno]", "Item": "carl-cox-love-of-life-techno-1996", "File": "Carl Cox - Love of Life - Techno 1996.mp3", "Md5": "7a456327ccac21a741842f16c35ba604", "Seconds": 3769, "StartsTape": "Carl Cox, Techno"},
+    {"Title": "Carl Cox [Side A]", "Item": "carl-cox-love-of-life-untitled-1996-side-a", "File": "Carl Cox - Love Of Life - Untitled (1996) Side A.mp3", "Md5": "53a533263f2dbff20cad106bfecdb7b4", "Seconds": 1890, "StartsTape": "Carl Cox, Untitled"},
+    {"Title": "Carl Cox [Side B]", "Item": "carl-cox-love-of-life-untitled-1996-side-b", "File": "Carl Cox - Love Of Life - Untitled (1996) Side B.mp3", "Md5": "30002c496870b94dd69ef0fa04648382", "Seconds": 1894}
+  ]},
+  {"Series": "Love of Life", "Date": "1997-XX-XX", "UK": false, "Bill": "Love of Life, 1997 tapes, venues unknown", "Tracks": [
+    {"Title": "Billy Nasty [Love of Life ’97]", "Item": "billy-nasty-love-of-life-97", "File": "Billy Nasty - Love Of Life '97.mp3", "Md5": "1970eb20e3915166ceb73bf6945d3f2d", "Seconds": 3775, "StartsTape": "Billy Nasty, Love of Life ’97"},
+    {"Title": "Billy Nasty [Side A]", "Item": "billy-nasty-untitled-mix-love-of-life-1997-a", "File": "Billy Nasty - Untitled Mix [Love Of Life] (1997) A.mp3", "Md5": "6bf996c6263869d3ab5c412b896e7906", "Seconds": 1896, "StartsTape": "Billy Nasty, Spotted Globes"},
+    {"Title": "Billy Nasty [Side B]", "Item": "billy-nasty-untitled-mix-love-of-life-1997-b", "File": "Billy Nasty - Untitled Mix [Love Of Life] (1997) B.mp3", "Md5": "91747db931f16feaf90dd84f5798943b", "Seconds": 1886},
+    {"Title": "Carl Cox [Side A]", "Item": "carl-cox-love-of-life-untitled-1997-side-a", "File": "Carl Cox - Love Of Life - Untitled (1997) Side A.mp3", "Md5": "c4330b1441ba2fe4b325aaa8f1cfada4", "Seconds": 1887, "StartsTape": "Carl Cox, Untitled"},
+    {"Title": "Carl Cox [Side B]", "Item": "carl-cox-love-of-life-untitled-1997-side-b", "File": "Carl Cox - Love Of Life - Untitled (1997) Side B.mp3", "Md5": "827e1ea30a704cb34359fe4b2bb20a9d", "Seconds": 1892}
   ]},
   {"Series": "Mad Mondays", "Date": "2013-01-21", "UK": false, "Bill": "Mad Mondays, São Paulo", "Tracks": [
     {"Title": "Billy Nasty", "Item": "billy-nasty-mad-mondays-january-21-2013", "File": "Billy Nasty - Mad Mondays (January 21, 2013).mp3", "Md5": "dfefc0a48afc5e76471d9836d173e5f9", "Seconds": 4858}
@@ -462,6 +507,11 @@
   ]},
   {"Series": "Motor", "Date": "1998-XX-XX", "UK": false, "Venue": "Motor, Detroit", "Tracks": [
     {"Title": "Claude Young", "Item": "claude-young-motor-detroit-1998", "File": "Claude Young @ Motor, Detroit (1998).mp3", "Md5": "65543234c7240c7cf6b1bbce14ac6e29", "Seconds": 2872}
+  ]},
+  {"Series": "Moving Beats", "Date": "1996-XX-XX", "UK": false, "Bill": "Moving Beats, 1996 tapes, venues unknown", "Tracks": [
+    {"Title": "Billy Nasty [Volume 1]", "Item": "billy-nasty-moving-beats-volume-1-1996", "File": "Billy Nasty  # Moving Beats Volume 1 (1996).mp3", "Md5": "9272bffe665eceaadf18b8c368c1e470", "Seconds": 4100, "StartsTape": "Volume 1"},
+    {"Title": "Carl Craig", "Item": "carl-craig-moving-beats-volume-2-1996", "File": "Carl Craig - # Moving Beats Volume 2 (1996).mp3", "Md5": "31c8d3a0dbd8a5ce7f4d26cf3f23858e", "Seconds": 5309, "StartsTape": "Volume 2"},
+    {"Title": "Billy Nasty [Volume 3]", "Item": "billy-nasty-moving-beats-volume-3-1996", "File": "Billy Nasty - # Moving Beats Volume 3 (1996).mp3", "Md5": "9cea635789af6f074b2edb05ee5e4165", "Seconds": 3531, "StartsTape": "Volume 3"}
   ]},
   {"Series": "Music Republic", "Date": "2011-06-18", "UK": false, "Bill": "Music Republic, Rotterdam", "Tracks": [
     {"Title": "Billy Nasty", "Item": "billy-nasty-music-republic-rotterdam-june-18-2011", "File": "Billy Nasty @ Music Republic, Rotterdam (June 18, 2011).mp3", "Md5": "62f668ecaab1616b9346462ea50e2693", "Seconds": 4080}
