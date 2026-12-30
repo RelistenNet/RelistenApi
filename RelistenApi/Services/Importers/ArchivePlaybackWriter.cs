@@ -15,8 +15,8 @@ public sealed class ArchivePlaybackWriter(
     SourceTrackService tracks
 )
 {
-    // A compilation can supply many sources. Its download path always uses
-    // the parent item identifier, while the source owns the sets.
+    // A compilation can supply many sources. Individual tracks can also come
+    // from a different Archive upload of the same show.
     internal async Task<int> SaveAsync(
         Source source,
         string item,
@@ -44,7 +44,7 @@ public sealed class ArchivePlaybackWriter(
 
         var current = await ArchivePlaybackState.ReadAsync(db, source.id);
         var titles = current.ResolveTitles(item, playback, edits);
-        if (current.Matches(playback, rows, edits, titles))
+        if (current.Matches(item, playback, rows, edits, titles))
         {
             return 0;
         }
@@ -71,7 +71,7 @@ public sealed class ArchivePlaybackWriter(
                 flac_url =
                     track.Flac == null
                         ? null
-                        : $"https://archive.org/download/{item}/{track.Flac.name}",
+                        : $"https://archive.org/download/{track.Item ?? item}/{track.Flac.name}",
                 flac_md5 = track.Flac?.md5,
                 updated_at = source.updated_at,
                 artist_id = source.artist_id,

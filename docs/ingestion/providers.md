@@ -89,7 +89,14 @@ global lock before loading existing artists because slug allocation can affect
 other artists. A retry uses the recorded page and finds an existing mapping
 instead of creating another artist.
 
-### Import UK Rave Tapes from five saved volumes
+### Import Rave Tapes and UK Rave Tapes
+
+One command publishes both collections. The worker includes the additional
+[reviewed shows](../../RelistenApi/Services/Importers/RaveTapes/ReviewedShows.json).
+Supply the same five UK volumes used for the first import. Each series or
+club appears as an artist with one show per display date. Separate packs
+appear as named sets. A partial date in the original volumes can group
+recordings from different nights.
 
 Run this one-off command with `DATABASE_URL` and `REDIS_URL` set for a migrated
 local catalog. It reads metadata from disk and leaves audio on archive.org.
@@ -101,23 +108,47 @@ Save each response from `https://archive.org/metadata/rave-tapes-{years}` as
 dotnet run --project RelistenIngestionWorker -- --import-rave-tapes /path/to/metadata
 ```
 
-Open **Artists** at `/collections/uk-rave-tapes` in Relisten Web to browse
-all series and clubs. Each series or club has one show per display date.
-Separate tape packs on that date appear as named sets. The importer keeps
-one copy of each MP3 per show by checksum. A partial date can group
-recordings from different nights.
+The worker validates the volumes and reviewed shows before writing. If an
+original file count changes, review the volume against
+[RaveCatalog](../../RelistenApi/Services/Importers/RaveTapes/RaveCatalog.cs).
+Each series commits separately. A retry with the same files reuses IDs and
+rebuilds shows and years. Removing a show from the snapshot does not delete it.
 
-The worker checks all five volumes before writing. If a file count changes,
-review the volume against [RaveCatalog](../../RelistenApi/Services/Importers/RaveTapes/RaveCatalog.cs)
-before accepting it. Each series commits separately. If a write or rebuild
-fails, rerun with the same files. The worker reuses IDs and rebuilds shows
-and years. It does not remove shows absent from a later snapshot.
+#### Reviewing another upload
+
+Check each item in [Rave Tapes](https://archive.org/details/ravetapes) for a live
+performance, a named event or club, a DJ credit and at least a year. Keep
+unknown date parts as `XX`. Archive search can turn a year into January 1,
+so use the item's own metadata. Require a full matching date to extend an
+existing show. Exclude podcasts, radio programs, promos and studio mixes.
+
+Add one entry per series and display date in the reviewed file. List playable
+MP3s in listening order with each file's Archive identifier, exact filename,
+MD5, rounded duration in seconds and DJ billing. Keep side labels even if a
+side is missing. Mark UK events with `UK: true` to list them in both collections.
+
+Compare likely overlaps by ear or decoded audio as well as by checksum.
+For example, the [April World Dance upload](https://archive.org/details/World_Dance_-_April_2nd__1994)
+and the [1994 volume](https://archive.org/details/rave-tapes-1994) have
+Dr S Gachet files with different checksums. The April file matches the
+duration and opening audio of the July 30 recording, so we kept only the latter.
+The importer rejects repeated checksums in the additions. It cannot
+identify alternate encodings.
+
+When the Archive date conflicts with the tape label, check the event listing.
+For example, the [Ark lineup and track list](https://djworx.com/ark-leeds-university-1-july-1995/)
+place Vertigo and Carl Cox in Leeds on July 1, 1995. The Archive date has
+the month and day reversed. For packs without dates, see the
+[Energy 97 flyer](https://www.phatmedia.co.uk/flyers/event/helter-skelter-energy-97),
+[One Nation pack listings](https://houseofmusic.co.uk/product/one-nation-rave-club-events/)
+and [Hysteria pack listings](https://houseofmusic.co.uk/product/hysteria-rave-club-events/).
 
 #### Production import
 
 [Deploy the API and ingestion worker](operations.md#deploy-or-update) from
-the same revision containing `--import-rave-tapes`. An older worker can
-ignore the flag and start another poller. Deployment alone imports nothing.
+the same revision containing `ReviewedShows.json`. A worker from the first
+release of UK Rave Tapes recognizes the flag but imports only the original
+volumes. Deployment alone imports nothing.
 
 Use the same five JSON files you verified locally. From their directory,
 run this once in Bash. It streams the metadata into a temporary directory
@@ -134,17 +165,22 @@ COPYFILE_DISABLE=1 tar -cf - rave-tapes-{1988-1991,1992,1993,1994,1995}.json |
   '
 ```
 
-Series become visible as their shows rebuild. If the session disconnects,
-check the collection counts. Rerunning with the same files is safe even
-if some series have already committed. Reverting the deployment leaves imported rows in place.
+If the session disconnects, check for a running import before retrying.
+If it stopped early, rerun the same revision with all five files. Reverting
+the deployment leaves imported rows in place. **Do not rerun the old
+five-volume worker after this import.** It replaces the tracks on shared
+shows and can orphan the additional sets.
 
-The reviewed snapshot produced 1,730 tracks, 485 shows and 96 artists. Check
-[`/api/v4/collections/by-slug/uk-rave-tapes`](https://api.relisten.net/api/v4/collections/by-slug/uk-rave-tapes)
-for the show and artist totals. Web caches the collection list for 30 minutes.
-On [Dreamscape, December 31, 1994](https://relisten.net/uk-rave-dreamscape/1994/12/31),
-check for two packs, 21 tracks and the SBD badge. The soundboard classification
-is an editorial choice for this collection. Archive does not document the
-recording method for each tape.
+Expect the worker to report **2,029 tracks across 716 shows and 263 series**.
+Check the [Rave Tapes API](https://api.relisten.net/api/v4/collections/by-slug/rave-tapes)
+for 716 shows and 263 artists. The [UK subset](https://api.relisten.net/api/v4/collections/by-slug/uk-rave-tapes)
+has 555 shows and 138 artists. Web caches the collection list for 30 minutes.
+
+On [Dreamscape, December 31, 1995](https://relisten.net/uk-rave-dreamscape/1995/12/31),
+check that Colin Faver plays after the original seven tracks. Existing sources
+retain the editorial soundboard (SBD) classification. New standalone sources have an unknown
+recording method. On [pHryl, April 18, 1998](https://relisten.net/rave-phryl/1998/04/18),
+check Adam Beyer's sides A and B followed by Cari Lekebusch.
 
 The command does not refresh search. Wait for the next
 [catalog search scan](operations.md#catalog-search) or trigger that schedule

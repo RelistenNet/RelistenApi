@@ -69,6 +69,8 @@ public partial class TestIngestionPersistence
         await db.WithWriteConnection(c =>
             c.ExecuteAsync(
                 """
+                UPDATE sources SET upstream_collections=ARRAY['uk-rave-tapes']
+                WHERE 'uk-rave-tapes'=ANY(upstream_collections);
                 UPDATE features SET source_information=false, taper_notes=false
                 WHERE artist_id IN (SELECT id FROM artists WHERE slug='uk-rave-quest')
                 """
@@ -80,5 +82,68 @@ public partial class TestIngestionPersistence
         var collection = await collections.BySlug("uk-rave-tapes", default);
         collection!.ShowCount.Should().Be(2);
         collection.ArtistCount.Should().Be(2);
+        (await collections.BySlug("rave-tapes", default))!.ShowCount.Should().Be(2);
+
+        await VerifyRaveExpansion(importer, shows, first, collections);
+    }
+
+    private async Task VerifyRaveExpansion(
+        RaveTapeImport importer,
+        RaveShow[] volumes,
+        Guid[] originalTracks,
+        CuratedCollectionReader collections
+    )
+    {
+        var shows = ReviewedRaveShows.Combine(
+            volumes,
+            [
+                new(
+                    "Quest",
+                    "1994-12-31",
+                    true,
+                    [new("Colin Faver", "faver", "live.mp3", "extra", 2690)]
+                ),
+                new(
+                    "Fuse",
+                    "1998-11-07",
+                    false,
+                    [new("Cari Lekebusch", "fuse", "live.mp3", "belgium", 3400)]
+                ),
+            ]
+        );
+        await importer.ImportAsync(shows, default);
+
+        // Only the item changed. A filename-only comparison would leave the wrong URL.
+        await db.WithWriteConnection(c =>
+            c.ExecuteAsync(
+                "UPDATE source_tracks SET mp3_url='https://archive.org/download/other/live.mp3' WHERE mp3_md5='extra'"
+            )
+        );
+        await importer.ImportAsync(shows, default);
+
+        var tracks = (
+            await db.WithWriteConnection(c =>
+                c.QueryAsync<(Guid Id, int Source, string Url, bool Soundboard, string Notes)>(
+                    """
+                    SELECT t.uuid, s.id, t.mp3_url, s.is_soundboard, s.taper_notes
+                    FROM source_tracks t JOIN sources s ON t.source_id=s.id
+                    WHERE 'rave-tapes'=ANY(s.upstream_collections) AND NOT t.is_orphaned
+                    """
+                )
+            )
+        ).ToArray();
+        tracks.Should().HaveCount(4);
+        var originals = tracks.Where(t => originalTracks.Contains(t.Id)).ToArray();
+        originals.Should().HaveCount(2);
+        var extra = tracks.Single(t => t.Url == "https://archive.org/download/faver/live.mp3");
+        originals.Should().Contain(t => t.Source == extra.Source);
+        extra.Soundboard.Should().BeTrue();
+
+        var fuse = tracks.Single(t => t.Url == "https://archive.org/download/fuse/live.mp3");
+        fuse.Soundboard.Should().BeFalse();
+        fuse.Notes.Should().NotContain("Baguette4334");
+
+        (await collections.BySlug("rave-tapes", default))!.ShowCount.Should().Be(3);
+        (await collections.BySlug("uk-rave-tapes", default))!.ShowCount.Should().Be(2);
     }
 }

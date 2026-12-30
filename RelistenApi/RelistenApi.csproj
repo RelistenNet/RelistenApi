@@ -63,6 +63,10 @@
       Include="Services/Importers/ReviewedCredits.json"
       LogicalName="ReviewedCredits.json"
     />
+    <EmbeddedResource
+      Include="Services/Importers/RaveTapes/ReviewedShows.json"
+      LogicalName="RaveTapes.ReviewedShows.json"
+    />
     <EmbeddedResource Include="Migrations\Sql\*.sql" />
     <EmbeddedResource
       Include="Services/Search/Data/reviewed-place-aliases.json"

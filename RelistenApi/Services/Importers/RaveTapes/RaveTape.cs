@@ -137,24 +137,27 @@ internal sealed record RaveTape(
             return ("1994-XX-XX", "October–November 1994");
         }
 
-        if (
-            (
-                text.Contains("-xx-", StringComparison.Ordinal)
-                && !text.EndsWith("-xx", StringComparison.Ordinal)
-            )
-            || !DateOnly.TryParseExact(
-                text.Replace("-xx", "-01"),
-                "yyyy-MM-dd",
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.None,
-                out _
-            )
-        )
+        var date = text.ToUpperInvariant();
+        if (!IsDisplayDate(date))
         {
             throw new InvalidDataException($"Unexpected rave date: {text}");
         }
-        return (text.ToUpperInvariant(), null);
+
+        return (date, null);
     }
+
+    internal static bool IsDisplayDate(string date) =>
+        (
+            !date.Contains("-XX-", StringComparison.Ordinal)
+            || date.EndsWith("-XX", StringComparison.Ordinal)
+        )
+        && DateOnly.TryParseExact(
+            date.Replace("-XX", "-01"),
+            "yyyy-MM-dd",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out _
+        );
 
     private static string SeriesOf(string label, string venue)
     {

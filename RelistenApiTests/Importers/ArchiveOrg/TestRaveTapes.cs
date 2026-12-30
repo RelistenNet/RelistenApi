@@ -71,6 +71,43 @@ public class TestRaveTapes
         tape.Event.Should().Contain(range);
     }
 
+    [Test]
+    public void ReviewedCatalogKeepsTheTorontoSidesTogetherWithoutInventingDates()
+    {
+        var shows = ReviewedRaveShows.Combine([], ReviewedRaveShows.Read());
+        var toronto = shows.Single(s => s.Series == "pHryl" && s.Date == "1998-04-18");
+        toronto
+            .Tracks.Select(t => t.Title)
+            .Should()
+            .Equal("Adam Beyer [Side A]", "Adam Beyer [Side B]", "Cari Lekebusch");
+        toronto.Tracks.Select(t => t.Item).Should().OnlyHaveUniqueItems();
+        shows.Should().Contain(s => s.Series == "Haçienda" && s.Date == "1993-07-XX");
+    }
+
+    [Test]
+    public void ASecondUploadOfVolumeAudioFailsBeforePublicationEvenUnderAnotherDate()
+    {
+        var volumes = RaveCatalog.Group(
+            new() { identifier = "rave-tapes-1994", title = "Rave Tapes (1994)" },
+            [Tape("1994-07-30 - World Dance [Airport] - Dr S Gachet", "same", "1")]
+        );
+
+        var import = () =>
+            ReviewedRaveShows.Combine(
+                volumes,
+                [
+                    new(
+                        "World Dance",
+                        "1994-04-02",
+                        true,
+                        [new("Gachet", "april", "renamed.mp3", "same", 2250)]
+                    ),
+                ]
+            );
+
+        import.Should().Throw<InvalidDataException>().WithMessage("*renamed.mp3*");
+    }
+
     private static RaveTape Tape(string name, string checksum, string track) =>
         RaveTape.Parse(
             new File
