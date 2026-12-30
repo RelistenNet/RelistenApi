@@ -89,7 +89,14 @@ global lock before loading existing artists because slug allocation can affect
 other artists. A retry uses the recorded page and finds an existing mapping
 instead of creating another artist.
 
-### Import UK Rave Tapes from five saved volumes
+### Import Rave Tapes and UK Rave Tapes
+
+One command publishes both collections. The worker includes the additional
+[reviewed shows](../../RelistenApi/Services/Importers/RaveTapes/ReviewedShows.json).
+Supply the same five UK volumes used for the first import. Each event series,
+club or tape series appears as an artist with one show per display date.
+A partial date can group different nights. Each tape or pack gets its own
+set so listeners can see which sides belong together.
 
 Run this one-off command with `DATABASE_URL` and `REDIS_URL` set for a migrated
 local catalog. It reads metadata from disk and leaves audio on archive.org.
@@ -101,23 +108,109 @@ Save each response from `https://archive.org/metadata/rave-tapes-{years}` as
 dotnet run --project RelistenIngestionWorker -- --import-rave-tapes /path/to/metadata
 ```
 
-Open **Artists** at `/collections/uk-rave-tapes` in Relisten Web to browse
-all series and clubs. Each series or club has one show per display date.
-Separate tape packs on that date appear as named sets. The importer keeps
-one copy of each MP3 per show by checksum. A partial date can group
-recordings from different nights.
+The worker validates the volumes and reviewed shows before writing. Compare
+filenames and checksums when refreshing a volume. The [volume count check](../../RelistenApi/Services/Importers/RaveTapes/RaveCatalog.cs)
+can miss a file replacement if the number of playable original MP3s stays
+the same. Each series commits separately. A retry with the same files reuses
+IDs and rebuilds shows and years. Removing a show from the snapshot does
+not delete it.
 
-The worker checks all five volumes before writing. If a file count changes,
-review the volume against [RaveCatalog](../../RelistenApi/Services/Importers/RaveTapes/RaveCatalog.cs)
-before accepting it. Each series commits separately. If a write or rebuild
-fails, rerun with the same files. The worker reuses IDs and rebuilds shows
-and years. It does not remove shows absent from a later snapshot.
+#### Was this recorded at an event?
+
+Check each recording separately, including different mixes in the same
+pack. Look for evidence that the DJ played this set at an event, even if
+the venue is unknown. Read the sleeve, the full Archive description and
+the MP3 title and comment tags. Archive can truncate comments.
+
+- **Live recording.** Look for the DJ or uploader identifying the gig, a
+  sleeve explicitly calling this a live recording, or an introduction that
+  places the set at an event. [Bizzy B](https://archive.org/details/bizzy-b-jungle-vinyl-set-1994)
+  names Bass in Ya Face in the description. The [side B file](https://archive.org/details/aldo-bender-too-stoned-to-mix-b-1994-b)
+  of Too Stoned to Mix names Happy Wednesdays in its full comment.
+  [Simfonik](https://simfonik.com/tapes/aldo-bender-too-stoned-to-mix)
+  credits Aldo Bender as the source and dates the tape to 1994.
+- **Studio recording.** Skip mixes identified as studio sessions, even
+  if the DJ mixed in real time or the radio station broadcast them live.
+  [Carl Cox’s R.A.V.E. Day mix](https://archive.org/details/carl-cox-essential-selection-r.-a.-v.-e.-day-may-8-1995)
+  was performed in the Radio 1 studio.
+- **Unknown.** Hold the recording if the evidence conflicts or only says
+  “mixtape,” “live in the mix” or “90 minutes recording.” Crowd noise can
+  be sampled, and a direct feed can omit the crowd. Check for an MC naming
+  the event or a matching recording with better provenance.
+
+#### Where to list a live recording
+
+Require a DJ and at least a year. Prefer the event or club, including for
+broadcasts. Skip podcasts and promos without a live set. If you can’t
+identify an event, club or documented tape series, hold the recording
+until you can place it.
+
+When the event is unknown, use a documented tape series. For example,
+[the 1998 Billy Nasty cassette](https://disco.dog/release/6220584-untitled)
+is part of [Live Recording From Original DAT](https://disco.dog/label/210856-live-recording-from-original-dat).
+Leave `Venue` unset if unknown. Use `UK: false` unless the location
+is known to be in the UK. The label or DJ’s home country is insufficient.
+
+Use the performance date when known. Otherwise identify the tape date in
+the source label. Keep unknown parts as `XX`, even if Archive search
+fills in January 1. For example, the [BCM tape](https://archive.org/details/carl-cox-bcm-dancemission-96)
+identifies summer 1996 in Mallorca, so its date is `1996-XX-XX`. Check tape
+labels and flyers as well as the metadata. To add tracks to an original UK
+volume show, require a full matching date.
+
+Credit the broadcaster in the set label or, if only one DJ's set came from
+the broadcast, in that track's title. Keep a separate airdate in the label.
+For example, [Gatecrasher](https://rave-archive.com/gatecrasher-summer-99-lotherton-hall-leeds-19-20-6-99/)
+began on June 19, 1999. The [BBC broadcast](https://archive.org/details/carl-cox-gatecrasher-lotherton-hall-essential-mix-june-27-1999)
+aired on June 27. For a festival pack spanning several days, use the opening
+date for the show and give the full range in the label.
+
+#### Adding future uploads
+
+The worker does not discover new [Rave Tapes](https://archive.org/details/ravetapes)
+uploads. It reads the five volumes and the list in `ReviewedShows.json`
+embedded at build time.
+
+Add one entry per series and display date in the reviewed file. List playable
+MP3s in listening order with each file's Archive identifier, exact filename,
+MD5, rounded duration in seconds and DJ billing. Keep side labels even if a
+side is missing. Mark UK events with `UK: true` to list them in both collections.
+
+When separate tapes share a display date, put the set name in `StartsTape`
+on the first track of each tape. Leave it off subsequent sides, even across
+Archive items. The 1997 Love of Life entry has five files but three tapes.
+The sets start on tracks 1, 2 and 4.
+
+Compare likely overlaps by ear or decoded audio as well as by checksum.
+For example, the [April World Dance upload](https://archive.org/details/World_Dance_-_April_2nd__1994)
+and the [1994 volume](https://archive.org/details/rave-tapes-1994) have
+Dr S Gachet files with different checksums. The April file matches the
+duration and opening audio of the July 30 recording, so we kept only the latter.
+The importer rejects repeated checksums in the additions. It cannot
+identify alternate encodings.
+
+When the Archive date conflicts with the tape label, check the event listing.
+For example, the [Ark lineup and track list](https://djworx.com/ark-leeds-university-1-july-1995/)
+place Vertigo and Carl Cox in Leeds on July 1, 1995. The Archive date has
+the month and day reversed. For packs without dates, see the
+[Energy 97 flyer](https://www.phatmedia.co.uk/flyers/event/helter-skelter-energy-97),
+[One Nation pack listings](https://houseofmusic.co.uk/product/one-nation-rave-club-events/)
+and [Hysteria pack listings](https://houseofmusic.co.uk/product/hysteria-rave-club-events/).
+
+Keep previously published tracks in each entry. Each write replaces the
+source's track list. Changing a series name, UK classification or date can
+change the artist or source key and leave the old show in the catalog.
+Plan a data migration for those corrections.
+
+Rebuild the worker and run the local import with all five volumes. Confirm
+that new sets play and existing links still resolve before deploying.
 
 #### Production import
 
 [Deploy the API and ingestion worker](operations.md#deploy-or-update) from
-the same revision containing `--import-rave-tapes`. An older worker can
-ignore the flag and start another poller. Deployment alone imports nothing.
+the same revision containing `ReviewedShows.json`. A worker from the first
+release of UK Rave Tapes recognizes the flag but imports only the original
+volumes. Deployment alone imports nothing.
 
 Use the same five JSON files you verified locally. From their directory,
 run this once in Bash. It streams the metadata into a temporary directory
@@ -134,17 +227,22 @@ COPYFILE_DISABLE=1 tar -cf - rave-tapes-{1988-1991,1992,1993,1994,1995}.json |
   '
 ```
 
-Series become visible as their shows rebuild. If the session disconnects,
-check the collection counts. Rerunning with the same files is safe even
-if some series have already committed. Reverting the deployment leaves imported rows in place.
+If the session disconnects, check for a running import before retrying.
+If it stopped early, rerun the same revision with all five files. Reverting
+the deployment leaves imported rows in place. **Do not rerun the old
+five-volume worker after this import.** It replaces the tracks on shared
+shows and can orphan the additional sets.
 
-The reviewed snapshot produced 1,730 tracks, 485 shows and 96 artists. Check
-[`/api/v4/collections/by-slug/uk-rave-tapes`](https://api.relisten.net/api/v4/collections/by-slug/uk-rave-tapes)
-for the show and artist totals. Web caches the collection list for 30 minutes.
-On [Dreamscape, December 31, 1994](https://relisten.net/uk-rave-dreamscape/1994/12/31),
-check for two packs, 21 tracks and the SBD badge. The soundboard classification
-is an editorial choice for this collection. Archive does not document the
-recording method for each tape.
+Expect the worker to report **2,098 tracks across 765 shows and 291 series**.
+Check the [Rave Tapes API](https://api.relisten.net/api/v4/collections/by-slug/rave-tapes)
+for 765 shows and 291 artists. The [UK subset](https://api.relisten.net/api/v4/collections/by-slug/uk-rave-tapes)
+has 565 shows and 144 artists. Web caches the collection list for 30 minutes.
+
+On [Dreamscape, December 31, 1995](https://relisten.net/uk-rave-dreamscape/1995/12/31),
+check that Colin Faver plays after the original seven tracks. Existing sources
+retain the editorial soundboard (SBD) classification. New standalone sources have an unknown
+recording method. On [pHryl, April 18, 1998](https://relisten.net/rave-phryl/1998/04/18),
+check Adam Beyer's sides A and B followed by Cari Lekebusch.
 
 The command does not refresh search. Wait for the next
 [catalog search scan](operations.md#catalog-search) or trigger that schedule

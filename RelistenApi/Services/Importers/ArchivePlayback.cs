@@ -13,10 +13,12 @@ internal sealed record ArchivePlayback(
     File Mp3,
     File? Flac,
     string Title,
-    int Seconds
+    int Seconds,
+    string? Item = null
 )
 {
-    public string Url(string identifier) => $"https://archive.org/download/{identifier}/{Mp3.name}";
+    public string Url(string identifier) =>
+        $"https://archive.org/download/{Item ?? identifier}/{Mp3.name}";
 
     public static bool IsPlayable(File? file) =>
         file is { format: "VBR MP3", name: not null, length: not null };

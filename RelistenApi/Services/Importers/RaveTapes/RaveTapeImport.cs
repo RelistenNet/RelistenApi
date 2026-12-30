@@ -8,7 +8,7 @@ using Relisten.Data;
 
 namespace Relisten.Import.RaveTapes;
 
-/// <summary>Imports the five UK tape volumes from saved Archive metadata, without starting schedules.</summary>
+/// <summary>Publishes the reviewed catalog without starting schedules.</summary>
 internal sealed class RaveTapeImport(
     CatalogImportTransaction transaction,
     ArtistService artists,
@@ -21,7 +21,8 @@ internal sealed class RaveTapeImport(
 {
     internal async Task<string> ImportAsync(RaveShow[] shows, CancellationToken token)
     {
-        var series = shows.GroupBy(s => s.Series).ToArray();
+        var series = GroupByArtist(shows);
+
         foreach (var group in series)
         {
             var artist = await transaction.RunCollectionPageAsync(
@@ -38,7 +39,25 @@ internal sealed class RaveTapeImport(
         }
 
         var count = shows.Sum(s => s.Tracks.Length);
-        return $"Imported {count} UK rave tapes across {shows.Length} shows and {series.Length} series.";
+        return $"Imported {count} rave tapes across {shows.Length} shows and {series.Length} series.";
+    }
+
+    private static IGrouping<string, RaveShow>[] GroupByArtist(RaveShow[] shows)
+    {
+        var series = shows.GroupBy(s => s.Slug).ToArray();
+
+        // A slug owns the artist and all its source keys. Never let a spelling
+        // collision publish another series over that artist's recordings.
+        foreach (var group in series)
+        {
+            var name = group.First().Series;
+            if (group.Any(show => show.Series != name))
+            {
+                throw new InvalidOperationException($"Multiple rave series use {group.Key}.");
+            }
+        }
+
+        return series;
     }
 
     private async Task<Artist> SaveSeries(IGrouping<string, RaveShow> series)
@@ -84,7 +103,7 @@ internal sealed class RaveTapeImport(
 
         if (artist == null || artist.name != show.Series || artist.upstream_sources.Any())
         {
-            throw new InvalidOperationException($"Cannot assign UK rave tapes to {slug}.");
+            throw new InvalidOperationException($"Cannot assign rave tapes to {slug}.");
         }
 
         // Earlier imports only populated the description. Upgrade those series
@@ -103,31 +122,35 @@ internal sealed class RaveTapeImport(
         var description = string.Join("\n", show.Packs.Select(p => p.Label));
         var updated =
             existing != null
-            && existing.is_soundboard
-            && existing.recording_type == "SBD"
+            && existing.is_soundboard == show.FromVolume
+            && (!show.FromVolume || existing.recording_type == "SBD")
             && existing.source == show.Source
             && existing.taper_notes == show.Notes
             && existing.description == description
                 ? existing.updated_at
                 : DateTime.UtcNow;
 
-        // UK Rave Tapes is classified as soundboard by editorial decision.
-        // The Archive volumes do not specify how each set was recorded.
-        var source = await sources.SaveSoundboard(
-            new Source
-            {
-                artist_id = artist.id,
-                show_id = existing?.show_id,
-                upstream_identifier = show.SourceKey,
-                upstream_collections = [RaveCatalog.Tag],
-                display_date = show.Date,
-                updated_at = updated,
-                venue_id = await SaveVenue(artist, show.Venue, updated),
-                description = description,
-                source = show.Source,
-                taper_notes = show.Notes,
-            }
-        );
+        var recording = new Source
+        {
+            artist_id = artist.id,
+            show_id = existing?.show_id,
+            upstream_identifier = show.SourceKey,
+            upstream_collections = show.UK
+                ? [RaveCatalog.Tag, RaveCatalog.UkTag]
+                : [RaveCatalog.Tag],
+            display_date = show.Date,
+            updated_at = updated,
+            venue_id = await SaveVenue(artist, show.Venue, updated),
+            description = description,
+            source = show.Source,
+            taper_notes = show.Notes,
+        };
+
+        // The original five volumes retain their editorial SBD designation.
+        // An independent upload alone does not establish the recording method.
+        var source = show.FromVolume
+            ? await sources.SaveSoundboard(recording)
+            : await sources.Save(recording);
 
         await links.AddLinksForSource(
             source,
@@ -137,13 +160,18 @@ internal sealed class RaveTapeImport(
                     source_id = source.id,
                     upstream_source_id = 1,
                     for_source = true,
-                    url = $"https://archive.org/details/{show.Item}",
+                    url = $"https://archive.org/details/{show.PrimaryItem}",
                     label = "View on archive.org",
                 },
             ]
         );
 
-        await playback.SaveAsync(source, show.Item, show.Tracks, new ArchiveEdits([], show.Packs));
+        await playback.SaveAsync(
+            source,
+            show.PrimaryItem,
+            show.Tracks,
+            new ArchiveEdits([], show.Packs)
+        );
     }
 
     private async Task<int?> SaveVenue(Artist artist, string? place, DateTime updated)

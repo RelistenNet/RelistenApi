@@ -1,0 +1,940 @@
+[
+  {"Series": "ADN Genetik", "Date": "2001-09-01", "UK": false, "Bill": "ADN Genetik 2, Montreal", "Tracks": [
+    {"Title": "Aaron Liberator", "Item": "aaron-liberator-adn-genetik-2-montreal-september-1-2001", "File": "Aaron Liberator @ ADN Genetik 2,Montreal (September 1, 2001).mp3", "Md5": "19e4e87e905a9beae1005c3009c3a986", "Seconds": 2787}
+  ]},
+  {"Series": "Acid Test", "Date": "1991-XX-XX", "UK": false, "Bill": "Acid Test, Stockholm", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-acid-test-stockholm-1991", "File": "Cari Lekebusch @ Acid Test, Stockholm (1991).mp3", "Md5": "3b5d6add066fd0982f447ec439eddb0d", "Seconds": 4497}
+  ]},
+  {"Series": "Ah London Sumting", "Date": "1995-05-03", "UK": true, "Venue": "Samantha's Nightclub, London", "Tracks": [
+    {"Title": "Bryan Gee & MC Steela", "Item": "bryan-gee-mc-steela-ah...-london-sumting-samanthas-nightclub-1995", "File": "Bryan Gee & MC Steela - Ah... London Sumting, Samantha's Nightclub (1995).mp3", "Md5": "1b43de9917bad7f982ec1c3e2dbb6af1", "Seconds": 4696}
+  ]},
+  {"Series": "All Gone Pete Tong", "Date": "2019-03-28", "UK": false, "Venue": "Surfcomber Hotel, Miami Beach", "Bill": "Miami Music Week, BBC Radio 1 Essential Mix, aired March 30, 2019", "Tracks": [
+    {"Title": "Chris Liebing B2B Charlotte de Witte, Melé B2B Themba", "Item": "chris-liebing-b-2b-charlotte-de-witte-mele-b-2b-themba-all-gone-pete-tong-miami-", "File": "Chris Liebing b2b Charlotte de Witte, Melé b2b Themba @ All Gone Pete Tong, Miami Music Week (EM) March 30, 2019.mp3", "Md5": "45c69e8d9567459c842007ed9fb28c63", "Seconds": 7200}
+  ]},
+  {"Series": "Ambasada Gavioli", "Date": "2000-XX-XX", "UK": false, "Venue": "Ambasada Gavioli, Izola", "Tracks": [
+    {"Title": "Umek vs. Ben Long", "Item": "umek-vs.-ben-long-ambasada-gavioli-izola-slovenia-2000", "File": "Umek vs. Ben Long @ Ambasada Gavioli, Izola, Slovenia (2000).mp3", "Md5": "259194109b3abd4e047947d449ce23c9", "Seconds": 4438}
+  ]},
+  {"Series": "Apokalypsa", "Date": "2008-11-21", "UK": false, "Venue": "Hotel Bobycentrum, Brno", "Tracks": [
+    {"Title": "Space DJz", "Item": "space-djz-apokalypsa-hotel-bobycentrum-brno-czech-republic-nov.-21-2008", "File": "Space DJz @ Apokalypsa, Hotel Bobycentrum, Brno, Czech Republic (Nov. 21, 2008).mp3", "Md5": "690afc34aa6305fad1a13015ddad7dd3", "Seconds": 5273}
+  ]},
+  {"Series": "Ark", "Date": "1995-07-01", "UK": true, "Venue": "Leeds University, Leeds", "Tracks": [
+    {"Title": "DJ Vertigo & Carl Cox", "Item": "dj-vertigo-carl-cox-ark-leeds-july-1-1995", "File": "DJ Vertigo & Carl Cox @ Ark, Leeds (July 1, 1995).mp3", "Md5": "64ba989ea69c7e533226b7b60ec3167c", "Seconds": 5422}
+  ]},
+  {"Series": "Awakenings", "Date": "1998-10-30", "UK": false, "Venue": "Gashouder, Amsterdam", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-awakenings-gashouder-1998", "File": "Billy Nasty @ Awakenings, Gashouder (1998).mp3", "Md5": "7a4e4c6ae9a4ebe6a2d10baed0375de5", "Seconds": 2657}
+  ]},
+  {"Series": "Awakenings", "Date": "2003-07-05", "UK": false, "Venue": "Spaarnwoude, Netherlands", "Tracks": [
+    {"Title": "Alexander Kowalski feat. Raz O'Hara (Live PA)", "Item": "alexander-kowalski-feat.-raz-o-hara-live-pa-awakenings-spaarnwoude-july-5-2003", "File": "Alexander Kowalski feat. Raz O'Hara (Live PA) @ Awakenings, Spaarnwoude (July 5, 2003).mp3", "Md5": "19d09c1bca1ca8588dd889148aa75f80", "Seconds": 4243},
+    {"Title": "Alter Ego (Live PA)", "Item": "alter-ego-live-pa-awakenings-spaarnwoude-july-5-2003", "File": "Alter Ego (Live PA) @ Awakenings, Spaarnwoude (July 5, 2003).mp3", "Md5": "fd2b539d8b9c440dcf67c5d0d2cc9502", "Seconds": 2469}
+  ]},
+  {"Series": "Awakenings", "Date": "2004-04-11", "UK": false, "Venue": "NDSM Docklands, Amsterdam", "Bill": "Drumcode Night", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-awakenings-drumcode-night-ndsm-docklands-amsterdam-april-11-2004", "File": "Cari Lekebusch @ Awakenings - Drumcode Night, NDSM Docklands, Amsterdam (April 11, 2004).mp3", "Md5": "4d921a5ee7078cf2a6c8a8b156e508af", "Seconds": 4708}
+  ]},
+  {"Series": "Awakenings", "Date": "2005-07-02", "UK": false, "Venue": "Spaarnwoude, Netherlands", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-awakenings-spaarnwoude-deelplan-houtrak-amsterdam-july-2-2005", "File": "Cari Lekebusch @ Awakenings, Spaarnwoude (Deelplan Houtrak), Amsterdam (July 2, 2005).mp3", "Md5": "e1d0156582f4d75e0486e272d4251565", "Seconds": 6143}
+  ]},
+  {"Series": "Awakenings", "Date": "2005-11-26", "UK": false, "Bill": "Drumcode Label Special", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-awakenings-drumcode-label-special-november-26-2005", "File": "Cari Lekebusch @ Awakenings - Drumcode Label Special (November 26, 2005).mp3", "Md5": "b113e91521f8cf87e584869205a69d51", "Seconds": 6483}
+  ]},
+  {"Series": "Awakenings", "Date": "2006-07-01", "UK": false, "Venue": "Halfweg, Netherlands", "Tracks": [
+    {"Title": "Adam Beyer", "Item": "adam-beyer-awakenings-halfweg-amsterdam-july-01-2006", "File": "Adam Beyer @ Awakenings, Halfweg, Amsterdam (July 01, 2006).mp3", "Md5": "33494cc20b31c3878138a02173f18d16", "Seconds": 6267}
+  ]},
+  {"Series": "Awakenings", "Date": "2006-10-06", "UK": false, "Venue": "Westergasfabriek, Amsterdam", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-awakenings-westergasfabriek-amsterdam-nl-october-6-2006", "File": "Cari Lekebusch @ Awakenings, Westergasfabriek, Amsterdam, NL (October 6, 2006).mp3", "Md5": "20b21191f19c7cdf9607725e73cb30cf", "Seconds": 7312}
+  ]},
+  {"Series": "Awakenings", "Date": "2010-06-26", "UK": false, "Venue": "Spaarnwoude, Netherlands", "Bill": "10 Years Awakenings", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-10-years-awakenings-june-26-2010", "File": "Billy Nasty @ 10 Years Awakenings (June 26, 2010).mp3", "Md5": "749135be39e7b4dfd286e71ad1167caf", "Seconds": 5557}
+  ]},
+  {"Series": "Awakenings", "Date": "2011-04-24", "UK": false, "Venue": "Gashouder, Amsterdam", "Bill": "Easter Anniversary", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-awakenings-easter-anniversary-gashouder-amsterdam-2011", "File": "Billy Nasty @ Awakenings Easter Anniversary, Gashouder, Amsterdam (2011).mp3", "Md5": "7a7d8b49fe597d565e47904ae96fe789", "Seconds": 5133}
+  ]},
+  {"Series": "Awakenings", "Date": "2013-12-27", "UK": false, "Bill": "The 1997–2001 Special", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-awakenings-the-1997-2001-special-december-27-2013", "File": "Billy Nasty - Awakenings - The 1997 - 2001 Special (December 27, 2013).mp3", "Md5": "d3095930dc5fd20bd721d8259d83a03e", "Seconds": 3840}
+  ]},
+  {"Series": "BCM Dancemission", "Date": "1996-XX-XX", "UK": false, "Venue": "BCM Planet Dance, Mallorca", "Bill": "BCM Dancemission, summer 1996", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-bcm-dancemission-96", "File": "Carl Cox - BCM Dancemission '96.mp3", "Md5": "7225ee6b1e307b38a9e766661fe85dd5", "Seconds": 3789}
+  ]},
+  {"Series": "Back to Basics", "Date": "1996-04-XX", "UK": true, "Venue": "Pleasure Rooms, Leeds", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-back-2-basics-pleasure-rooms-leeds-uk-1996", "File": "Billy Nasty @ Back2Basics, Pleasure Rooms, Leeds, UK (1996).mp3", "Md5": "6a067ed38ba09a714d890a1d7da36d85", "Seconds": 7186}
+  ]},
+  {"Series": "Bar Américas", "Date": "2007-11-08", "UK": false, "Venue": "Bar Américas, Guadalajara", "Tracks": [
+    {"Title": "Bloody Mary", "Item": "bloody-mary-bar-americas-guadalajara-mexico-2007", "File": "Bloody Mary @ Bar Américas, Guadalajara, Mexico (2007).mp3", "Md5": "fb754c4e51cbe1326c6669067fc4d09b", "Seconds": 8979}
+  ]},
+  {"Series": "Basement Raves", "Date": "2016-10-20", "UK": false, "Venue": "Mary Go Wild, Amsterdam", "Tracks": [
+    {"Title": "Charlotte de Witte", "Item": "charlotte-de-witte-basement-raves-mary-go-wild-ade-october-20-2016", "File": "Charlotte de Witte @ Basement Raves, Mary Go Wild, ADE (October 20, 2016).mp3", "Md5": "8859556d4c1d31f069751d9c2eefabea", "Seconds": 5768}
+  ]},
+  {"Series": "Basics", "Date": "1997-06-07", "UK": false, "Bill": "Fifth Anniversary, San Francisco", "Tracks": [
+    {"Title": "André Lucero", "Item": "andre-lucero-basics-5-year-anniversary-sf-1997-jim-hopkins-remaster", "File": "André Lucero @ Basics, 5 Year Anniversary, SF, 1997 (Jim Hopkins Remaster).mp3", "Md5": "0ac89997fcb77d0f726d4c3a9d6d6722", "Seconds": 4886}
+  ]},
+  {"Series": "Bass in Ya Face", "Date": "1994-04-XX", "UK": false, "Bill": "Bass in Ya Face, Netherlands", "Tracks": [
+    {"Title": "Bizzy B", "Item": "bizzy-b-jungle-vinyl-set-1994", "File": "Bizzy B - Jungle Vinyl Set (1994).mp3", "Md5": "476475260a3237acd9dd06eff855d3a1", "Seconds": 5871}
+  ]},
+  {"Series": "Bassrush", "Date": "2002-02-23", "UK": false, "Tracks": [
+    {"Title": "Barry Weaver", "Item": "barry-weaver-bassrush-feb.-23-2002", "File": "Barry Weaver @ Bassrush (Feb. 23, 2002).mp3", "Md5": "082a9904700c93cfcee29c48e8651db4", "Seconds": 5024}
+  ]},
+  {"Series": "Battle of the DJs", "Date": "1989-12-16", "UK": true, "Bill": "Phase 1, Bournemouth", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-battle-of-the-djs-phase-1-december-16-1989", "File": "Carl Cox @ Battle Of The DJ's Phase1 (December 16, 1989).mp3", "Md5": "41dfcc53cbcb40d478b9fcdd3b272031", "Seconds": 2455}
+  ]},
+  {"Series": "Better Days Wicked Again", "Date": "1996-11-02", "UK": false, "Tracks": [
+    {"Title": "DJ Czech", "Item": "dj-czech-better-days-wicked-again-november-2-1996", "File": "DJ Czech @ Better Days - Wicked Again (November 2, 1996).mp3", "Md5": "b3f31259126e525eeb85f205fc2821eb", "Seconds": 5209}
+  ]},
+  {"Series": "Blau de Banyoles", "Date": "1995-09-16", "UK": false, "Venue": "Blau de Banyoles, Girona", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-blau-de-banyoles-girona-spain-september-16-1995", "File": "Cari Lekebusch @ Blau de Banyoles, Girona, Spain (September 16, 1995).mp3", "Md5": "c341bda481e7666ace3b15605ae290f8", "Seconds": 4436}
+  ]},
+  {"Series": "Bloc Weekend", "Date": "2008-03-16", "UK": true, "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-bloc-weekend-march-16-2008", "File": "Billy Nasty @ Bloc Weekend (March 16, 2008).mp3", "Md5": "1e9b015a8edd52db45b85331bf9b5051", "Seconds": 4046}
+  ]},
+  {"Series": "Bunker", "Date": "1993-08-08", "UK": false, "Venue": "Bunker, Berlin", "Tracks": [
+    {"Title": "Claas & Danny", "Item": "claas-danny-bunker-berlin-august-8-1993", "File": "Claas & Danny @ Bunker, Berlin (August 8, 1993).mp3", "Md5": "7ef25225dca744c21a5cdc4a0832fe99", "Seconds": 5681}
+  ]},
+  {"Series": "Buzz", "Date": "1995-XX-XX", "UK": false, "Bill": "Buzz, Toronto", "Tracks": [
+    {"Title": "D. Funk-E 1", "Item": "d.-funk-e-1-buzz-comfort-zone-toronto-1995", "File": "D. Funk-E 1 @ Buzz, Comfort Zone, Toronto (1995).mp3", "Md5": "2d2c19c811351611eb7baa424e2767f4", "Seconds": 5540}
+  ]},
+  {"Series": "CU Base", "Date": "2006-04-06", "UK": false, "Venue": "CU Base, Tartu", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-cu-base-tartu-estonia-april-6-2007", "File": "Cari Lekebusch @ CU Base, Tartu, Estonia (April 6, 2007).mp3", "Md5": "ce66862604ab9849e71c150b7dcf0a25", "Seconds": 4052}
+  ]},
+  {"Series": "Cercle", "Date": "2019-07-15", "UK": false, "Venue": "Atomium, Brussels", "Tracks": [
+    {"Title": "Amelie Lens", "Item": "amelie-lens-cercle-atomium-brussels-2019", "File": "Amelie Lens @ Cercle, Atomium, Brussels (2019).mp3", "Md5": "e6b7978e0521aea505a886fb3316900d", "Seconds": 6361}
+  ]},
+  {"Series": "Chemistry (Amsterdam)", "Date": "1997-01-18", "UK": false, "Venue": "E-Theatre, Amsterdam", "Tracks": [
+    {"Title": "Marcello, Space DJz, Bandulu", "Item": "marcello-space-djz-bandulu-chemistry-e-theatre-amsterdam-january-18-1997", "File": "Marcello, Space DJz, Bandulu @ Chemistry, E-Theatre, Amsterdam (January 18, 1997).mp3", "Md5": "d584dff40b0f92c4e54d6a21a2152cf3", "Seconds": 6089}
+  ]},
+  {"Series": "Chemistry (Toronto)", "Date": "1993-09-11", "UK": false, "Bill": "Last Fare Well, Toronto", "Tracks": [
+    {"Title": "Alx Of London", "Item": "alx-of-london-chemistrys-last-fare-well", "File": "Alx of London @ Chemistry's 'Last FareWell'.mp3", "Md5": "1e1fb8e3bfdd532a575356198574e855", "Seconds": 3393}
+  ]},
+  {"Series": "Cherry Moon", "Date": "1997-04-18", "UK": false, "Venue": "Cherry Moon, Lokeren", "Tracks": [
+    {"Title": "Carl Cox & Jeff Mills", "Item": "carl-cox-jeff-mills-cherry-moon-lokeren-belgium-april-18-1997", "File": "Carl Cox & Jeff Mills @ Cherry Moon, Lokeren, Belgium (April 18, 1997).mp3", "Md5": "966aafe48fe3eceac2b1a1031257d756", "Seconds": 5396}
+  ]},
+  {"Series": "Club 303", "Date": "2001-05-XX", "UK": false, "Venue": "Club 303, County Wexford", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-club-303-co.-wexford-ireland-2001", "File": "Billy Nasty @ club303, Co. Wexford, Ireland (2001).mp3", "Md5": "fd329d20b7a40d04700d9a26f8951823", "Seconds": 3858}
+  ]},
+  {"Series": "Club Asta", "Date": "1998-05-XX", "UK": false, "Venue": "Club Asta, Den Haag", "Bill": "Club Asta, BBC Radio 1 Essential Mix, aired May 17, 1998", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-club-asta-den-haag-essential-mix-may-17-1998", "File": "Carl Cox @ Club Asta, Den Haag (Essential Mix, May 17, 1998).mp3", "Md5": "cda3e5f0a2d9fbf340cf1eccfa2fda04", "Seconds": 7161}
+  ]},
+  {"Series": "Club IO", "Date": "1996-10-31", "UK": false, "Venue": "Club IO, Gent", "Tracks": [
+    {"Title": "Space DJz", "Item": "space-djz-club-io-gent-belgium-october-31-1996", "File": "Space DJz @ Club IO, Gent, Belgium (October 31, 1996).mp3", "Md5": "4cd92e6d2f85a383deef81ef5a9dc444", "Seconds": 5484}
+  ]},
+  {"Series": "Club Kinetic", "Date": "1993-03-05", "UK": true, "Bill": "Simply the Best", "Tracks": [
+    {"Title": "Carl Cox & DJ FX", "Item": "carl-cox-dj-fx-club-kinetic-simply-the-best-march-5-1993", "File": "Carl Cox & DJ FX @ Club Kinetic - Simply The Best (March 5, 1993).mp3", "Md5": "7f1305f55c747930ba2ba9a06fe3f515", "Seconds": 4467}
+  ]},
+  {"Series": "Club Kinetic", "Date": "1993-07-30", "UK": true, "Bill": "Carl Cox's Birthday", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-carl-coxs-birthday-club-kinetic-july-30-1993", "File": "Carl Cox @ Carl Cox's Birthday, Club Kinetic (July 30, 1993).mp3", "Md5": "d57417001dc18688eae10d2d7435dd99", "Seconds": 4777}
+  ]},
+  {"Series": "Club Lazareti", "Date": "2003-03-08", "UK": false, "Venue": "Club Lazareti, Dubrovnik", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-club-lazareti-dubrovnik-croatia-march-8-2003", "File": "Billy Nasty @ Club Lazareti, Dubrovnik, Croatia (March 8, 2003).mp3", "Md5": "a84792d0a2c0b6b315fff6e8530bbee3", "Seconds": 4483}
+  ]},
+  {"Series": "Club Prag", "Date": "1997-10-05", "UK": false, "Venue": "Club Prag, Stuttgart", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-club-prag-stuttgart-germany-october-5-1997", "File": "Cari Lekebusch @ Club Prag, Stuttgart, Germany (October 5, 1997).mp3", "Md5": "b9458c07f3dd2812c20ff274534b5c42", "Seconds": 5272}
+  ]},
+  {"Series": "Club Risk", "Date": "2001-01-20", "UK": false, "Venue": "Winkel van Sinkel, Utrecht", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-club-risk-winkel-van-sinkel-utrecht-nl-2001", "File": "Billy Nasty @ Club Risk, Winkel Van Sinkel, Utrecht, NL (2001).mp3", "Md5": "7cf70413708c7de906c603cbdbaac6ee", "Seconds": 6907}
+  ]},
+  {"Series": "Club Risk", "Date": "2001-02-10", "UK": false, "Venue": "Winkel van Sinkel, Utrecht", "Bill": "Club Risk, SLAM! FM", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-club-risk-slam-fm-10-02-2001", "File": "Billy Nasty @ Club Risk - Slam FM (10-02-2001).mp3", "Md5": "168a1c3220b2f9016d4bf5a696226cdf", "Seconds": 8280}
+  ]},
+  {"Series": "Club Risk", "Date": "2002-XX-XX", "UK": false, "Tracks": [
+    {"Title": "Michel de Heij vs. Billy Nasty [Part 1]", "Item": "michel-de-heij-vs.-billy-nasty-club-risk-09-06-2002-part-1", "File": "Michel de Heij vs. Billy Nasty @ Club Risk (09-06-2002) Part 1.mp3", "Md5": "9d5831b7a6e15ecf63848c2e45dfe8db", "Seconds": 3628},
+    {"Title": "Michel de Heij vs. Billy Nasty [Part 2]", "Item": "michel-de-heij-vs.-billy-nasty-club-risk-09-06-2002-part-2", "File": "Michel de Heij vs. Billy Nasty @ Club Risk (09-06-2002) Part 2.mp3", "Md5": "c7d547923898ff40fa6b414637478ca3", "Seconds": 3560}
+  ]},
+  {"Series": "Club Zoom", "Date": "2000-09-02", "UK": false, "Venue": "Club Zoom, Győr", "Tracks": [
+    {"Title": "Colin Dale", "Item": "colin-dale-club-zoom-gyor-september-2-2000", "File": "Colin Dale @ Club Zoom, Győr (September 2, 2000).mp3", "Md5": "4dc9ab1a2ba22b4def26a41b5b6a7cd4", "Seconds": 3445}
+  ]},
+  {"Series": "Colours", "Date": "1996-05-XX", "UK": true, "Venue": "Royal Highland Centre, Edinburgh", "Bill": "Colours, BBC Radio 1 Essential Mix, aired May 19, 1996", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-colours-edinburgh-essential-mix-132-may-19-1996", "File": "Carl Cox @ Colours, Edinburgh (Essential Mix #132, May 19, 1996).mp3", "Md5": "37c6c4e1e3adda5840cd0482058cae44", "Seconds": 7128}
+  ]},
+  {"Series": "Concept", "Date": "2002-03-09", "UK": false, "Bill": "Concept, Netherlands", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-concept-nl-march-9-2002", "File": "Billy Nasty @ Concept, NL (March 9, 2002).mp3", "Md5": "1258955a5e6964696f9532230dcb2268", "Seconds": 5400}
+  ]},
+  {"Series": "Cornwall Coliseum", "Date": "1998-12-XX", "UK": true, "Venue": "Cornwall Coliseum, St Austell", "Bill": "Cornwall Coliseum, BBC Radio 1 Essential Mix, aired December 20, 1998", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-the-cornwall-coliseum-st.-austel-uk-essential-mix-12-20-1998", "File": "Carl Cox @ The Cornwall Coliseum, St. Austel, UK (Essential Mix, 12-20-1998).mp3", "Md5": "da50f32d11985f64f269165c45841d7b", "Seconds": 7119}
+  ]},
+  {"Series": "Craigmile", "Date": "1994-07-01", "UK": true, "Venue": "Craigmile, Aberdeen", "Bill": "Elektra Vol. 3", "Tracks": [
+    {"Title": "Billy Nasty [Side A]", "Item": "billy-nasty-craigmile-elektra-vol-3-aberdeen-1994-side-a", "File": "Billy Nasty @ Craigmile (Elektra Vol 3) Aberdeen (1994) Side A.mp3", "Md5": "0e6176514d9d2dc3a69ab908cca55518", "Seconds": 2820},
+    {"Title": "Billy Nasty [Side B]", "Item": "billy-nasty-craigmile-elektra-vol-3-aberdeen-1994-side-b", "File": "Billy Nasty @ Craigmile (Elektra Vol 3) Aberdeen (1994) Side B.mp3", "Md5": "8cbc06d6ecc099248cc0273d137b25f2", "Seconds": 2826}
+  ]},
+  {"Series": "Craigmile", "Date": "1994-11-18", "UK": true, "Venue": "Craigmile, Aberdeen", "Bill": "Elektra Vol. 16", "Tracks": [
+    {"Title": "Billy Nasty [Side A]", "Item": "billy-nasty-craigmile-elektra-vol.-16-aberdeen-1994-side-a", "File": "Billy Nasty @ Craigmile (Elektra Vol.16) Aberdeen (1994) Side A.mp3", "Md5": "2f8edad401dc7f6792ffdb5de98ffbe7", "Seconds": 2787},
+    {"Title": "Billy Nasty [Side B]", "Item": "billy-nasty-craigmile-elektra-vol.-16-aberdeen-1994-side-b", "File": "Billy Nasty @ Craigmile (Elektra Vol.16) Aberdeen (1994) Side B.mp3", "Md5": "dae4a3a2e55f832909318d6e8525df2c", "Seconds": 2787}
+  ]},
+  {"Series": "Cream", "Date": "1994-07-22", "UK": true, "Bill": "Cream, Liverpool", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-cream-liverpool-94-or-95", "File": "Billy Nasty @ Cream, Liverpool (94 or 95).mp3", "Md5": "4a5907a24a59998de973b341a9e38a27", "Seconds": 3718}
+  ]},
+  {"Series": "Cream", "Date": "1996-12-31", "UK": true, "Bill": "The Only, New Year's Eve, Liverpool, BBC Radio 1 Essential Mix", "Tracks": [
+    {"Title": "Pete Tong, James Barton, Carl Cox & José Padilla", "Item": "pete-tong-james-barton-carl-cox-jose-padilla-cream-the-only-nye-party-em-164-1996", "File": "Pete Tong, James Barton, Carl Cox, Jose Padilla @ Cream, 'The Only' NYE Party (EM #164, 1996).mp3", "Md5": "6da76bf00e50d02c288e23c3a8c5bcc4", "Seconds": 19209}
+  ]},
+  {"Series": "DEMF", "Date": "2006-05-28", "UK": false, "Venue": "Hart Plaza, Detroit", "Tracks": [
+    {"Title": "Collabs 3000 (Speedy J & Chris Liebing)", "Item": "collabs-3000-speedy-j-chris-leibing-demf-hart-plaza-detroit-may-28-2006", "File": "Collabs 3000 (Speedy J & Chris Leibing) @ DEMF, Hart Plaza, Detroit (May 28, 2006).mp3", "Md5": "08b43872e2b23fa701ca42c5505d7eb3", "Seconds": 7174}
+  ]},
+  {"Series": "DOSE", "Date": "1996-XX-XX", "UK": false, "Venue": "Graceland, Vancouver", "Tracks": [
+    {"Title": "DJ Czech", "Item": "dj-czech-dose-graceland-vancouver-10.01.96", "File": "DJ Czech @ DOSE, Graceland, Vancouver (10.01.96).mp3", "Md5": "aacbaff5c9c28e73c41c2a9026ad3d28", "Seconds": 5425}
+  ]},
+  {"Series": "DOSE", "Date": "1997-05-24", "UK": false, "Bill": "Funky Dope Manoeuvres, Toronto", "Tracks": [
+    {"Title": "Barry Weaver [Side A]", "Item": "barry-weaver-dose-funky-dope-manoeuvres-toronto-1997-a", "File": "Barry Weaver @ DOSE 'Funky Dope Manoeuvres,' Toronto (1997) A.mp3", "Md5": "d6c246f1142f900e270220254e55aa1f", "Seconds": 2674},
+    {"Title": "Barry Weaver [Side B]", "Item": "barry-weaver-dose-funky-dope-manoeuvres-toronto-1997-b", "File": "Barry Weaver @ DOSE 'Funky Dope Manoeuvres,' Toronto (1997) B.mp3", "Md5": "469500bbf099ee6261b34ebba1debe9b", "Seconds": 2728},
+    {"Title": "Barry Weaver [Side C]", "Item": "barry-weaver-dose-funky-dope-manoeuvres-toronto-1997-c", "File": "Barry Weaver @ DOSE 'Funky Dope Manoeuvres,' Toronto (1997) C.mp3", "Md5": "8c3aeed05b962958d48afae838620994", "Seconds": 2715},
+    {"Title": "Barry Weaver [Side D]", "Item": "barry-weaver-dose-funky-dope-manoeuvres-toronto-1997-d", "File": "Barry Weaver @ DOSE 'Funky Dope Manoeuvres,' Toronto (1997) D.mp3", "Md5": "1c2078356cd89fe796b31bbb8ce62d5b", "Seconds": 2712},
+    {"Title": "DJ Czech", "Item": "dj-czech-dose-funky-dope-maneuvers-3rd-year-anniversary-may-24-1997", "File": "DJ Czech @ DOSE - Funky Dope Maneuvers (3rd Year Anniversary, May 24, 1997).mp3", "Md5": "041b9a21177f763533ea4c6144085880", "Seconds": 4440}
+  ]},
+  {"Series": "Dance Direct", "Date": "2000-06-03", "UK": false, "Venue": "Rigoletto, Jönköping", "Bill": "Dance Direct, P3 FM", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-dance-direct-rigoletto-jonkoping-sweden-p-3-fm-june-3-2000", "File": "Cari Lekebusch @ Dance Direct, Rigoletto, Jönköping, Sweden, P3 FM (June 3, 2000).mp3", "Md5": "30a25a7dad5460523bef4e3d8a195dea", "Seconds": 3240}
+  ]},
+  {"Series": "Dance Planet", "Date": "1993-12-04", "UK": true, "Venue": "The Edge, Coventry", "Bill": "On a Mission", "Tracks": [
+    {"Title": "Colin Faver", "Item": "colin-faver-dance-planet-on-a-mission-children-of-the-detonator-mix-december-4-1993", "File": "Colin Faver - Dance Planet - On A Mission Children Of The Detonator Mix December 4, 1993).mp3", "Md5": "73f1001e92ff68194f939570eb2d4cb8", "Seconds": 2997}
+  ]},
+  {"Series": "Dance Trance", "Date": "1993-08-06", "UK": true, "Bill": "The Sound of Summer", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-dance-trance-the-sound-of-summer-august-6-1993", "File": "Carl Cox @ Dance Trance - The Sound Of Summer (August 6, 1993).mp3", "Md5": "9b771844649e2b48d6d154af7f0b7318", "Seconds": 3602}
+  ]},
+  {"Series": "Dance Valley Festival", "Date": "2002-08-03", "UK": false, "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-dance-valley-festival-nl-august-3-2002", "File": "Billy Nasty @ Dance Valley Festival, NL (August 3, 2002).mp3", "Md5": "49be36df3dafb73421eb33d5044e4f67", "Seconds": 1662}
+  ]},
+  {"Series": "Dancehill Festival", "Date": "2003-08-22", "UK": false, "Bill": "Dancehill Festival, Tilburg", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-dancehill-festival-tilburg-nl-2003", "File": "Billy Nasty @ Dancehill Festival, Tilburg, NL (2003).mp3", "Md5": "07ba511b33b7e398315e230f68852e8e", "Seconds": 5391}
+  ]},
+  {"Series": "Decibel Outdoor", "Date": "2003-08-30", "UK": false, "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-decibel-outdoor-august-30-2003", "File": "Cari Lekebusch @ Decibel Outdoor (August 30, 2003).mp3", "Md5": "66e627c1fc2802123b64040f342cc569", "Seconds": 5458}
+  ]},
+  {"Series": "Destiny and Next Junction", "Date": "1998-10-03", "UK": false, "Bill": "Fusion", "Tracks": [
+    {"Title": "Cores", "Item": "cores-destiny-and-next-junction-fusion-toronto-october-3-1998", "File": "Cores @ Destiny and Next Junction - Fusion, Toronto (October 3 1998).mp3", "Md5": "75ffb2655235b41b3054c80b8811b9e9", "Seconds": 3778}
+  ]},
+  {"Series": "Detroit Technology", "Date": "1991-07-05", "UK": false, "Venue": "Café d'Anvers, Belgium", "Tracks": [
+    {"Title": "Carl Craig & Derrick May", "Item": "carl-craig-derrick-may-detroit-technology-cafe-d-anvers-belgium-july-5-1991", "File": "Carl Craig & Derrick May @ Detroit Technology, Café d'Anvers, Belgium (July 5, 1991).mp3", "Md5": "2d3ce1a66d16ccaecbd6bceff2071588", "Seconds": 5595}
+  ]},
+  {"Series": "Dobrejk Večer", "Date": "2015-10-24", "UK": false, "Venue": "Cross Club", "Tracks": [
+    {"Title": "DJ Czech x Desy", "Item": "dj-czech-x-desy-dobrejk-vecer-cross-club-october-24-2015", "File": "DJ Czech x Desy @ Dobrejk Večer [Cross Club] (October 24, 2015).mp3", "Md5": "2d8b2de78133cf6985594046d77b1c02", "Seconds": 1671}
+  ]},
+  {"Series": "Dogma", "Date": "2004-10-29", "UK": true, "Venue": "The Venue, Edinburgh", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-dogma-the-venue-edinburgh-scotland-october-29-2004", "File": "Cari Lekebusch @ Dogma, The Venue, Edinburgh, Scotland (October 29, 2004).mp3", "Md5": "55d11c72cd8f0eb8e1f7745df7b90ad0", "Seconds": 7717}
+  ]},
+  {"Series": "Double Deuce", "Date": "2008-11-08", "UK": false, "Venue": "Double Deuce, Foetz", "Tracks": [
+    {"Title": "Ben Long", "Item": "ben-long-double-deuce-foetz-luxemburg-november-8-2008", "File": "Ben Long @ Double Deuce, Foetz - Luxemburg (November 8, 2008).mp3", "Md5": "4bdc5701ba83f971e3192fcf6b2e892b", "Seconds": 7218}
+  ]},
+  {"Series": "Dreamscape", "Date": "1995-12-31", "UK": true, "Bill": "Dreamscape 21, The Final Countdown", "Tracks": [
+    {"Title": "Colin Faver", "Item": "colin-faver-dreamscape-21st-the-final-countdown-nye-95-96", "File": "Colin Faver @ Dreamscape 21st - The Final Countdown (NYE 95-96).mp3", "Md5": "cad7834c15d45001227303b015f405fb", "Seconds": 2690}
+  ]},
+  {"Series": "Drome", "Date": "1994-08-29", "UK": true, "Bill": "Bank Holiday Monday", "Tracks": [
+    {"Title": "Carl Cox vs. Moby", "Item": "carl-cox-vs.-moby-drome-bank-holiday-monday-august-29-1994", "File": "Carl Cox vs. Moby @ Drome - Bank Holiday Monday (August 29, 1994).mp3", "Md5": "4ded2a7f46d45a5921293182915e2391", "Seconds": 10131}
+  ]},
+  {"Series": "ESP", "Date": "1991-07-12", "UK": true, "Bill": "Supernova", "Tracks": [
+    {"Title": "Carl Cox & MC Man Parris", "Item": "carl-cox-mc-man-parris-esp-supernova-july-12-1991", "File": "Carl Cox & MC Man Parris @  ESP - Supernova (July 12, 1991).mp3", "Md5": "0bceb1be6c5da3c97377dd8b91ea7a5b", "Seconds": 3678}
+  ]},
+  {"Series": "EVLO", "Date": "1994-12-31", "UK": false, "Bill": "New Year's Eve, Amsterdam", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-evlo-amsterdam-nye-1994", "File": "Billy Nasty @ EVLO, Amsterdam (NYE 1994).mp3", "Md5": "a9b5d0a43f377482ac7f37d803659030", "Seconds": 5527}
+  ]},
+  {"Series": "Ele-mental", "Date": "1996-02-02", "UK": false, "Bill": "Snow Fall, Columbus", "Tracks": [
+    {"Title": "Heckle & Jeckle [Side A]", "Item": "heckle-jeckle-ele-mental-snow-fall-columbus-oh-february-02-1996-side-a", "File": "Heckle & Jeckle @ Ele-mental ''Snow Fall,'' Columbus, OH (February 02, 1996) Side A.mp3", "Md5": "03c0f81f149bc9387353e943de67606a", "Seconds": 1794},
+    {"Title": "Heckle & Jeckle [Side B]", "Item": "heckle-jeckle-ele-mental-snow-fall-columbus-oh-february-02-1996-side-b", "File": "Heckle & Jeckle @ Ele-mental ''Snow Fall,'' Columbus, OH (February 02, 1996) Side B.mp3", "Md5": "56572df978a843aedca6d095fa5e97c7", "Seconds": 1790}
+  ]},
+  {"Series": "Escape", "Date": "2007-10-27", "UK": false, "Venue": "Escape, Detroit", "Tracks": [
+    {"Title": "Adam Beyer", "Item": "adam-beyer-live-escape-detroit-2007", "File": "Adam Beyer - Live @ Escape, Detroit (2007).mp3", "Md5": "2a1cb7fb2255a8847b3c792f1eaa87e3", "Seconds": 13712}
+  ]},
+  {"Series": "Essential Mix World Tour", "Date": "1998-01-XX", "UK": false, "Bill": "Johannesburg, BBC Radio 1 Essential Mix, aired January 18, 1998", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-johannesburg-south-africa-essential-mix-january-18-1998", "File": "Carl Cox - Johannesburg, South Africa (Essential Mix, January 18, 1998).mp3", "Md5": "0f8fbaa8e6d7ffdbbb338717f0012741", "Seconds": 6911}
+  ]},
+  {"Series": "Essential Mix World Tour", "Date": "1998-04-XX", "UK": false, "Bill": "St. Petersburg, BBC Radio 1 Essential Mix, aired April 19, 1998", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-unknown-gig-st.-petersburg-essential-mix-april-19-1998", "File": "Carl Cox @ Unknown Gig, St. Petersburg (Essential Mix, April 19, 1998).mp3", "Md5": "3bfda26fa7ef5d28c7638305e0634a62", "Seconds": 6926}
+  ]},
+  {"Series": "Essential Mix World Tour", "Date": "1998-11-XX", "UK": false, "Venue": "Palacio de los Deportes, Mexico City", "Bill": "Mexico City, BBC Radio 1 Essential Mix, aired November 22, 1998", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-mexico-city-essential-mix-november-22-1998", "File": "Carl Cox - Mexico City, Essential Mix (November 22, 1998).mp3", "Md5": "a0da4333818701350a1f197eac665591", "Seconds": 7140}
+  ]},
+  {"Series": "FF", "Date": "1994-02-XX", "UK": true, "Venue": "Turnmills, London", "Tracks": [
+    {"Title": "Blu Peter", "Item": "blu-peter-ff-turnmills-february-1994", "File": "Blu Peter @ FF, Turnmills (February 1994).mp3", "Md5": "a50fa24c46836c8fdc0771c428d09bc3", "Seconds": 5843}
+  ]},
+  {"Series": "FF", "Date": "1994-03-13", "UK": true, "Venue": "Turnmills, London", "Tracks": [
+    {"Title": "Blu Peter [Part 1]", "Item": "blu-peter-ff-turnmills-march-13-1994-part-1", "File": "Blu Peter @ FF, Turnmills (March 13, 1994) Part 1.mp3", "Md5": "fcf1ee0a22198f81fb56817b8757c2c8", "Seconds": 2842}
+  ]},
+  {"Series": "FF", "Date": "1994-05-30", "UK": true, "Venue": "Turnmills, London", "Tracks": [
+    {"Title": "Blu Peter [Part 1]", "Item": "blu-peter-ff-turnmills-may-30-1994-part-1", "File": "Blu Peter @ FF, Turnmills (May 30, 1994) Part 1.mp3", "Md5": "a46822802e085856c82d25cbb242bc6e", "Seconds": 2769}
+  ]},
+  {"Series": "FF", "Date": "1994-09-XX", "UK": true, "Venue": "Turnmills, London", "Tracks": [
+    {"Title": "Blu Peter [Part 1]", "Item": "blu-peter-ff-turnmills-september-1994-pt-1", "File": "Blu Peter @ FF, Turnmills (September 1994) Pt 1.mp3", "Md5": "05cad0fb2725913e86d0b681ab4d3a3c", "Seconds": 2841}
+  ]},
+  {"Series": "FF", "Date": "1994-10-15", "UK": true, "Venue": "Turnmills, London", "Tracks": [
+    {"Title": "Blu Peter", "Item": "blu-peter-ff-turnmills-october-15-1994", "File": "Blu Peter @ FF, Turnmills (October 15, 1994).mp3", "Md5": "3d27adec0d12acf81cda93e8f4257af7", "Seconds": 2880}
+  ]},
+  {"Series": "FF", "Date": "1995-02-19", "UK": true, "Venue": "Turnmills, London", "Tracks": [
+    {"Title": "Blu Peter [Part 1]", "Item": "blu-peter-ff-turnmills-february-19-1995-part-1", "File": "Blu Peter @ FF, Turnmills (February 19, 1995) Part 1.mp3", "Md5": "bb6c713a80746c5532b14cbab00ce6f5", "Seconds": 2806}
+  ]},
+  {"Series": "FOLD", "Date": "2021-04-30", "UK": true, "Venue": "FOLD, London", "Bill": "FOLD x Retroflex", "Tracks": [
+    {"Title": "Aaron Liberator", "Item": "aaron-liberator-fold-x-retroflex-london-uk-april-30-2021", "File": "Aaron Liberator @ FOLD x Retroflex, London, UK (April 30, 2021).mp3", "Md5": "cbd16ae496e24cfe80604ed37699cc99", "Seconds": 3948}
+  ]},
+  {"Series": "Fanclub", "Date": "1998-07-24", "UK": false, "Venue": "Lida, Stockholm", "Bill": "Fanclub, P3 FM", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-fanclub-lida-stockholm-p-3-fm-1998", "File": "Cari Lekebusch @ Fanclub, Lida, Stockholm (P3 FM) 1998.mp3", "Md5": "0c1b2791ddc0b7e5c8bc6d3913bbedcf", "Seconds": 3289}
+  ]},
+  {"Series": "Fantazia", "Date": "1994-08-27", "UK": true, "Venue": "Bowlers, Manchester", "Bill": "Fantazia Club Tour at Life", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-fantazia-live-at-bowlers-1994", "File": "Carl Cox - Fantazia Live At Bowlers (1994).mp3", "Md5": "a9baaf43071e8f8e7e61ac6ac12ccab0", "Seconds": 3286}
+  ]},
+  {"Series": "Fever", "Date": "1999-09-04", "UK": false, "Venue": "Tunnel, Vienna", "Bill": "Fever 5", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-fever-5-tunnel-vienna-september-4-1999", "File": "Cari Lekebusch @ Fever 5, Tunnel, Vienna (September 4, 1999).mp3", "Md5": "f0e5c3d01c900c6dee54bf471f56ffc8", "Seconds": 7164}
+  ]},
+  {"Series": "Florida 135", "Date": "1997-05-24", "UK": false, "Venue": "Florida 135, Fraga", "Tracks": [
+    {"Title": "Damon Wild", "Item": "damon-wild-florida-135-fraga-spain-may-24-1997", "File": "Damon Wild @ Florida 135, Fraga, Spain (May 24, 1997).mp3", "Md5": "dd88efc69bf3eabde3b58c00fd0981aa", "Seconds": 3600}
+  ]},
+  {"Series": "Freakin'", "Date": "2000-10-28", "UK": false, "Bill": "Freakin' 2000", "Tracks": [
+    {"Title": "DJ Czech", "Item": "dj-czech-freakin-october-28-2000", "File": "DJ Czech @ Freakin' (October 28, 2000).mp3", "Md5": "a397dc25136255db8ee7c63935fa5899", "Seconds": 5491}
+  ]},
+  {"Series": "FridaynightKarma", "Date": "2001-04-13", "UK": false, "Venue": "Club C2K, Houston", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-fridaynight-karma-club-c-2-k-houston-tx-april-13-2001", "File": "Cari Lekebusch @ FridaynightKarma - Club C2K, Houston, TX (April 13, 2001).mp3", "Md5": "41c31f4b8910449fa0bdad864d5008ce", "Seconds": 8118}
+  ]},
+  {"Series": "Funtek", "Date": "2004-01-30", "UK": false, "Venue": "Phoenix Club, Liège", "Bill": "Funtek V3", "Tracks": [
+    {"Title": "Ben Long", "Item": "ben-long-funtek-v-3-phoenix-club-liege-belgium-january-30-2004", "File": "Ben Long @ Funtek V3, Phoenix club, Liège, Belgium (January 30, 2004).mp3", "Md5": "8d0fb85659c9af29369f1c4683e753df", "Seconds": 6898}
+  ]},
+  {"Series": "Fuse", "Date": "1994-04-24", "UK": false, "Venue": "Fuse, Brussels", "Tracks": [
+    {"Title": "Bandulu", "Item": "bandulu-live-pa-fuse-brussels-april-24-1994", "File": "Bandulu (Live PA) @ Fuse, Brussels (April 24, 1994).mp3", "Md5": "0256c6a931df6a4c3d3327bd0e011b73", "Seconds": 3869}
+  ]},
+  {"Series": "Fuse", "Date": "1995-04-15", "UK": false, "Venue": "Fuse, Brussels", "Tracks": [
+    {"Title": "Carl Craig (Live PA)", "Item": "carl-craig-live-pa-fuse-brussels-april-15-1995", "File": "Carl Craig (Live PA) @ Fuse, Brussels (April 15, 1995).mp3", "Md5": "a69f3c16f490f79024007392951a63e8", "Seconds": 4427}
+  ]},
+  {"Series": "Fuse", "Date": "1996-05-25", "UK": false, "Venue": "Fuse, Brussels", "Tracks": [
+    {"Title": "Colin Faver & Brenda Russell", "Item": "colin-faver-brenda-russell-fuse-brussels-may-25-1996", "File": "Colin Faver & Brenda Russell @ Fuse, Brussels (May 25, 1996).mp3", "Md5": "780022827083d5a433222855dd7aafff", "Seconds": 5727}
+  ]},
+  {"Series": "Fuse", "Date": "1997-01-17", "UK": false, "Venue": "Fuse, Brussels", "Bill": "Tekno Konflikt", "Tracks": [
+    {"Title": "Space DJz, Bandulu (Live PA)", "Item": "space-djz-bandulu-live-pa-tekno-konflikt-fuse-brussels-1997", "File": "Space DJz, Bandulu (Live PA) @ Tekno Konflikt, Fuse, Brussels (1997).mp3", "Md5": "1b580ce8fd32f270ea1221c692e90d9d", "Seconds": 7189}
+  ]},
+  {"Series": "Fuse", "Date": "1998-11-07", "UK": false, "Venue": "Fuse, Brussels", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-fuse-brussels-november-7-1998", "File": "Cari Lekebusch @ Fuse, Brussels (November 7, 1998).mp3", "Md5": "9ed382b2fabd031292e3530b59f213b7", "Seconds": 9579}
+  ]},
+  {"Series": "Fuse", "Date": "2004-08-26", "UK": false, "Venue": "Fuse, Brussels", "Tracks": [
+    {"Title": "Adam Beyer", "Item": "adam-beyer-fuse-brussels-august-26-2004", "File": "Adam Beyer @ Fuse, Brussels (August 26, 2004).mp3", "Md5": "5827a755f4484d5b5f04747a9b38fc6e", "Seconds": 3483}
+  ]},
+  {"Series": "Fuse", "Date": "2007-05-12", "UK": false, "Venue": "Fuse, Brussels", "Tracks": [
+    {"Title": "Adam Beyer", "Item": "adam-beyer-fuse-brussels-may-12-2007", "File": "Adam Beyer @ Fuse, Brussels (May 12, 2007).mp3", "Md5": "b1be4357ba3ab4c183c7054fe45ac889", "Seconds": 3443}
+  ]},
+  {"Series": "Fuse-In Festival", "Date": "2005-05-28", "UK": false, "Bill": "Fuse-In Festival, Detroit", "Tracks": [
+    {"Title": "Aril Brikha", "Item": "aril-brikha-fuse-in-festival-detroit-2005", "File": "Aril Brikha @ Fuse-In Festival, Detroit (2005).mp3", "Md5": "1e989a8a86b5fcc14113fb384ab8fd90", "Seconds": 2499}
+  ]},
+  {"Series": "Fusion", "Date": "1995-07-29", "UK": true, "Bill": "Time to Celebrate", "Tracks": [
+    {"Title": "Clarke'e", "Item": "clarkee-fusion-time-to-celebrate-july-29-1995", "File": "Clarke'e @ Fusion - Time to Celebrate (July 29, 1995).MP3", "Md5": "001c27639b33253a249650205c404117", "Seconds": 3659}
+  ]},
+  {"Series": "Fusion", "Date": "1998-04-04", "UK": true, "Venue": "Mansion House, Worthing", "Tracks": [
+    {"Title": "Billy Bunter", "Item": "billy-bunter-fusion-mansion-house-worthing-sterns-april-4-1998", "File": "Billy Bunter - @ Fusion - Mansion House - Worthing (Sterns) (April 4, 1998).mp3", "Md5": "af752605d2d31ff6f164a2dc772bd5fa", "Seconds": 3605}
+  ]},
+  {"Series": "Galaxion", "Date": "2025-03-29", "UK": false, "Venue": "Palác, Pardubice", "Bill": "Vol. 9, The New Chapter", "Tracks": [
+    {"Title": "Space DJz", "Item": "space-djz-galaxion-vol.-9-the-new-chapter-pardubice-czech-republic-march-29-2025", "File": "Space DJz @ Galaxion Vol.9 - The New Chapter, Pardubice, Czech Republic (March 29, 2025).mp3", "Md5": "09971419f084e41b424881dd75eedd70", "Seconds": 7144}
+  ]},
+  {"Series": "Gatecrasher", "Date": "1996-XX-XX", "UK": true, "Bill": "Gatecrasher, Sheffield", "Tracks": [
+    {"Title": "Boy George", "Item": "boy-george-gatecrasher-sheffield-1996", "File": "Boy George @ Gatecrasher Sheffield (1996).mp3", "Md5": "f5e75e853a0c2a5ebea4edd8dcda443b", "Seconds": 3458}
+  ]},
+  {"Series": "Gatecrasher", "Date": "1999-06-19", "UK": true, "Venue": "Lotherton Hall, Leeds", "Bill": "Summer Sound System, Phuture 2000 Arena, BBC Radio 1 Essential Mix, aired June 27, 1999", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-gatecrasher-lotherton-hall-essential-mix-june-27-1999", "File": "Carl Cox @ Gatecrasher, Lotherton Hall (Essential Mix, June 27, 1999).mp3", "Md5": "6ed79e0d85f5a023ce0b23f99a88de64", "Seconds": 7135}
+  ]},
+  {"Series": "Get Down Again", "Date": "1998-12-31", "UK": false, "Bill": "New Year's Eve, Toronto", "Tracks": [
+    {"Title": "DJ Czech", "Item": "dj-czech-get-down-again-nye-98-99", "File": "DJ Czech @ Get Down Again, NYE 98-99.mp3", "Md5": "e0869860b8999a37e66125d05facb24c", "Seconds": 5639}
+  ]},
+  {"Series": "Glastonbury Festival", "Date": "1998-06-XX", "UK": true, "Bill": "Glastonbury Festival, BBC Radio 1 Essential Mix, aired June 28, 1998", "Tracks": [
+    {"Title": "Billy Nasty & Darren Emerson", "Item": "billy-nasty-darren-emerson-glastonbury-festival-essential-mix-1998", "File": "Billy Nasty & Darren Emerson @ Glastonbury Festival (Essential Mix) 1998.mp3", "Md5": "ee1549c1c9daa3de6d4b313ec7c9c9a8", "Seconds": 6951}
+  ]},
+  {"Series": "Glastonbury Festival", "Date": "1999-06-25", "UK": true, "Tracks": [
+    {"Title": "Blu Peter", "Item": "blu-peter-glastonbury-festival-june-25-1999", "File": "Blu Peter @ Glastonbury Festival (June 25, 1999).mp3", "Md5": "77abb0f86b7d3d84791275e34856a786", "Seconds": 1585}
+  ]},
+  {"Series": "Happy Wednesdays", "Date": "1994-XX-XX", "UK": false, "Bill": "Happy Wednesdays, Too Stoned to Mix, 1994 tape", "Tracks": [
+    {"Title": "Aldo Bender [Side A]", "Item": "aldo-bender-too-stoned-to-mix-1994-a", "File": "Aldo Bender - Too Stoned To Mix (1994) A.mp3", "Md5": "1b64ea2567061becd8465a2d05bd0e20", "Seconds": 2880},
+    {"Title": "Aldo Bender [Side B]", "Item": "aldo-bender-too-stoned-to-mix-b-1994-b", "File": "Aldo Bender - Too Stoned To Mix b (1994) B.mp3", "Md5": "5d718111b5f49948c63490912561b241", "Seconds": 2898}
+  ]},
+  {"Series": "Hard Times", "Date": "1994-XX-XX", "UK": true, "Bill": "Hard Times, Huddersfield", "Tracks": [
+    {"Title": "Claudio Coccoluto", "Item": "claudio-coccoluto-hard-times-recorded-in-huddersfield-1994", "File": "Claudio Coccoluto @ Hard Times (Recorded in Huddersfield) 1994.mp3", "Md5": "ad8df529b2cac886fc9aaa5f24017673", "Seconds": 5519}
+  ]},
+  {"Series": "Haçienda", "Date": "1993-07-XX", "UK": true, "Venue": "The Haçienda, Manchester", "Tracks": [
+    {"Title": "Andrew Weatherall", "Item": "andrew-weatherall-the-hacienda-july-1993", "File": "Andrew Weatherall @ The Haçienda (July 1993).mp3", "Md5": "7ae7f444ea46077a36c56a31ccf3cc76", "Seconds": 5340}
+  ]},
+  {"Series": "Hell Raiser", "Date": "1993-02-27", "UK": true, "Venue": "Ulster Hall, Belfast", "Bill": "Hell Raiser 4", "Tracks": [
+    {"Title": "Brainstorm & Colin Faver", "Item": "brainstorm-colin-faver-hell-raiser-4-ulster-hall-belfast-february-27-1993", "File": "Brainstorm & Colin Faver @ Hell Raiser 4, Ulster Hall, Belfast (February 27, 1993).mp3", "Md5": "56bb50699fee9b332d2bbea4dda1484f", "Seconds": 4306}
+  ]},
+  {"Series": "Helter Skelter", "Date": "1997-08-09", "UK": true, "Venue": "Turweston Aerodrome Fields, Brackley", "Bill": "Energy 97, Pack 1", "Tracks": [
+    {"Title": "Brockie [Side A]", "Item": "Helter_Skelter_-_Energy_97_-_Pack_1", "File": "101_brockie_energy_97_side_a-khz.mp3", "Md5": "ceeef60f902b0a89a3c8f2b8f2b333aa", "Seconds": 1664},
+    {"Title": "Brockie [Side B]", "Item": "Helter_Skelter_-_Energy_97_-_Pack_1", "File": "102_brockie_energy_97_side_b-khz.mp3", "Md5": "f428fc0d47ab57c92114f4dda5892a0d", "Seconds": 1644},
+    {"Title": "Jumping Jack Frost [Side A]", "Item": "Helter_Skelter_-_Energy_97_-_Pack_1", "File": "201_j.j._frost_energy_97_side_a-khz.mp3", "Md5": "6a3e203670846baa994d22c034379db3", "Seconds": 1581},
+    {"Title": "Jumping Jack Frost [Side B]", "Item": "Helter_Skelter_-_Energy_97_-_Pack_1", "File": "202_j.j._frost_energy_97_side_b-khz.mp3", "Md5": "d81bdff009d25dbe91c5aad84b16a5bc", "Seconds": 1597},
+    {"Title": "Grooverider [Side A]", "Item": "Helter_Skelter_-_Energy_97_-_Pack_1", "File": "301_grooverider_energy_97_side_a-khz.mp3", "Md5": "56b91943a468d80e663c0e0905b0160d", "Seconds": 1300},
+    {"Title": "Grooverider [Side B]", "Item": "Helter_Skelter_-_Energy_97_-_Pack_1", "File": "302_grooverider_energy_97_side_b-khz.mp3", "Md5": "f06a38496c6b0f9a795f6adfca9e4473", "Seconds": 1274},
+    {"Title": "Dr S Gachet", "Item": "Helter_Skelter_-_Energy_97_-_Pack_1", "File": "401_dr_s_gachet_energy_97-khz.mp3", "Md5": "5af56b0c942023497c564937ccd6759e", "Seconds": 2364},
+    {"Title": "Randall", "Item": "Helter_Skelter_-_Energy_97_-_Pack_1", "File": "402_randall_energy_97-khz.mp3", "Md5": "fcb4c7056ba8d4b6de97ae9ceff7d9af", "Seconds": 2359},
+    {"Title": "Andy C [Side A]", "Item": "Helter_Skelter_-_Energy_97_-_Pack_1", "File": "501_andy_c_energy_97_side_a-khz.mp3", "Md5": "72218fae547f801666c27608e01732de", "Seconds": 1324},
+    {"Title": "Andy C [Side B]", "Item": "Helter_Skelter_-_Energy_97_-_Pack_1", "File": "502_andy_c_energy_97_side_b-khz.mp3", "Md5": "baae6d594479ea82a075bb01d763046e", "Seconds": 1165},
+    {"Title": "Ray Keith [Side A]", "Item": "Helter_Skelter_-_Energy_97_-_Pack_1", "File": "601_ray_keith-energy_97_a-khz.mp3", "Md5": "6bc11185b5dd873e15f1804739d4b939", "Seconds": 1783},
+    {"Title": "Ray Keith [Side B]", "Item": "Helter_Skelter_-_Energy_97_-_Pack_1", "File": "602_ray_keith_energy_97_b-khz.mp3", "Md5": "9df600c8df078b33ed01b6c38263a15a", "Seconds": 1721}
+  ]},
+  {"Series": "Herbal Tea Party", "Date": "1995-02-09", "UK": true, "Venue": "New Ardri, Manchester", "Tracks": [
+    {"Title": "Bandulu (Live PA)", "Item": "bandulu-herbal-tea-party-the-new-ardri-manchester-1995", "File": "Bandulu @ Herbal Tea Party, The New Ardri, Manchester (1995).mp3", "Md5": "183ee813d8112d49536dfced0e2c963f", "Seconds": 3540}
+  ]},
+  {"Series": "Herbal Tea Party", "Date": "1995-07-27", "UK": true, "Venue": "New Ardri, Manchester", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-herbal-tea-party-new-ardri-club-manchester-1995", "File": "Billy Nasty @ Herbal Tea Party, New Ardri Club, Manchester (1995).mp3", "Md5": "4055533401a7049e709dd3c71e29868d", "Seconds": 5545}
+  ]},
+  {"Series": "Herbal Tea Party", "Date": "1995-10-11", "UK": true, "Venue": "Rockworld, Manchester", "Bill": "Second Birthday", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-herbal-tea-party-2nd-birthday-1995", "File": "Billy Nasty @ Herbal Tea Party 2nd Birthday (1995).mp3", "Md5": "0c4acb00c12eba4fb490809c3e54de77", "Seconds": 4339}
+  ]},
+  {"Series": "Homelands Ireland", "Date": "1999-09-25", "UK": false, "Venue": "Mosney Centre, County Meath", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-homelands-ireland-1999", "File": "Billy Nasty @ Homelands, Ireland (1999).mp3", "Md5": "d01679d7b372e626e470ed3318d678a6", "Seconds": 3004},
+    {"Title": "Billy Scurry", "Item": "billy-scurry-homelands-ireland-co.-meath-september-25-1999", "File": "Billy Scurry @ Homelands Ireland, Co. Meath (September 25, 1999).mp3", "Md5": "95ada6208caf6b15f4bbc413a3140e67", "Seconds": 2928}
+  ]},
+  {"Series": "Homelands Ireland", "Date": "2000-04-29", "UK": false, "Venue": "Mosney Centre, County Meath", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-homelands-ireland-mosney-centre-co-meath-2000", "File": "Billy Nasty @ Homelands Ireland, Mosney Centre, Co Meath (2000).mp3", "Md5": "83ad945871a158452b75af552d79c558", "Seconds": 3607}
+  ]},
+  {"Series": "House Wares", "Date": "1997-12-07", "UK": false, "Venue": "House Wares, San Francisco", "Bill": "Live on Haight", "Tracks": [
+    {"Title": "Astral Matrix", "Item": "astral-matrix-live-on-haight-december-7-1997", "File": "Astral Matrix - Live On Haight (December 7, 1997).mp3", "Md5": "9e65f1415498e913b5e824d4525aaf48", "Seconds": 3283}
+  ]},
+  {"Series": "House of Spice", "Date": "1994-02-11", "UK": true, "Bill": "Valentine's Day Massacre", "Tracks": [
+    {"Title": "Brockie", "Item": "brockie-house-of-spice-valentines-day-massacre-february-11-1994", "File": "Brockie @ House Of Spice 'Valentines Day Massacre' (February 11, 1994).mp3", "Md5": "985ac1efb681374be5d466d87cab0250", "Seconds": 3404}
+  ]},
+  {"Series": "Hyperspace", "Date": "2002-06-01", "UK": false, "Venue": "Complex, Szentendre", "Bill": "Techno Kingdom", "Tracks": [
+    {"Title": "Claude Young & Inigo Kennedy", "Item": "claude-young-inigo-kennedy-hyperspace-techno-kingdom-complex-szentendre-hungary-june-1-2002", "File": "Claude Young & Inigo Kennedy @ Hyperspace - Techno Kingdom, Complex, Szentendre, Hungary (June 1, 2002).mp3", "Md5": "a59384165afa1cfbdf935f1203a3e0ed", "Seconds": 4483}
+  ]},
+  {"Series": "Hyperspace", "Date": "2003-02-15", "UK": false, "Bill": "Hyperspace Black, Szentendre", "Tracks": [
+    {"Title": "Adam Beyer", "Item": "adam-beyer-hyperspace-black-hungary-february-15-2003", "File": "Adam Beyer @ Hyperspace Black, Hungary (February 15, 2003).mp3", "Md5": "7ac66de3e184cbd5182eed91d8e2f0ae", "Seconds": 4404}
+  ]},
+  {"Series": "Hyperspace", "Date": "2003-04-19", "UK": false, "Venue": "Complex, Szentendre", "Bill": "Hyperspace 7", "Tracks": [
+    {"Title": "Space DJz", "Item": "space-djz-hyperspace-7-complex-szentendre-hungary-april-19-2003", "File": "Space DJz @ Hyperspace 7, Complex, Szentendre, Hungary (April 19, 2003).mp3", "Md5": "78f1452abca0befad5aa864f3f903e1e", "Seconds": 3681}
+  ]},
+  {"Series": "Hysteria", "Date": "1994-10-15", "UK": true, "Bill": "The Greatest Show on Earth, Vol. 1", "Tracks": [
+    {"Title": "LTJ Bukem [Side B]", "Item": "Hysteria_and_Pure_X_pres._Junglemania_Vol.1", "File": "LTJ Bukem @ Hysteria&Pure X Junglemania vol 1 side b.mp3", "Md5": "d5fc0dbe6d020f8e19e6d9fd08a0f35e", "Seconds": 1612}
+  ]},
+  {"Series": "I Love Techno", "Date": "2001-11-10", "UK": false, "Tracks": [
+    {"Title": "Bandulu (Live PA)", "Item": "bandulu-live-pa-i-love-techno-november-10-2001", "File": "Bandulu (Live PA) @ I Love Techno (November 10, 2001).mp3", "Md5": "3a5b4cb80cb3064f5f53b3f7b5c93c63", "Seconds": 2740}
+  ]},
+  {"Series": "I Love Techno", "Date": "2003-10-18", "UK": false, "Tracks": [
+    {"Title": "Adam Beyer & Cari Lekebusch", "Item": "adam-beyer-cari-lekebusch-i-love-techno-october-18-2003", "File": "Adam Beyer & Cari Lekebusch @ I Love Techno (October 18, 2003).mp3", "Md5": "314d4ad72ab922d684cc0ac48607edcb", "Seconds": 3390}
+  ]},
+  {"Series": "I Love Techno", "Date": "2011-11-12", "UK": false, "Tracks": [
+    {"Title": "Raving George", "Item": "raving-george-i-love-techno-november-12-2011", "File": "Raving George @ I Love Techno (November 12, 2011).mp3", "Md5": "ea4d384ffd2f416794f1712971e9871f", "Seconds": 3690}
+  ]},
+  {"Series": "In Qontrol", "Date": "2005-03-19", "UK": false, "Venue": "RAI, Amsterdam", "Bill": "In Qontrol 2012", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-in-qontrol-2012-rai-amsterdam-march-19-2005", "File": "Billy Nasty @ In Qontrol 2012, RAI Amsterdam (March 19, 2005).mp3", "Md5": "41272ac0eefe17a69ced783357422217", "Seconds": 4143}
+  ]},
+  {"Series": "In:Sect", "Date": "1998-02-28", "UK": false, "Venue": "ICC, Gent", "Bill": "In:Sect 01", "Tracks": [
+    {"Title": "Ben Long", "Item": "ben-long-in.-sect-01-icc-gent-belgium-february-28-1998", "File": "Ben Long @ In.Sect 01, ICC Gent, Belgium (February 28, 1998).mp3", "Md5": "b0a61ed6dd631477fe9f8e9b41162a4c", "Seconds": 5798}
+  ]},
+  {"Series": "Industry", "Date": "1997-XX-XX", "UK": false, "Venue": "Industry, Toronto", "Bill": "The Solid Summer Finale", "Tracks": [
+    {"Title": "Cevin Fisher [Side A]", "Item": "cevin-fisher-the-solid-summer-finale-1997-industry-toronto-side-a", "File": "Cevin Fisher - The Solid Summer Finale 1997 (Industry Toronto) - Side A.mp3", "Md5": "199de237434fd0b4fe9df797a0ae36e1", "Seconds": 2636},
+    {"Title": "Cevin Fisher [Side B]", "Item": "cevin-fisher-the-solid-summer-finale-1997-industry-toronto-side-a", "File": "Cevin Fisher - The Solid Summer Finale 1997 (Industry Toronto) - Side B.mp3", "Md5": "cdcb364c958b03cdb0a60691ddb7426e", "Seconds": 2621}
+  ]},
+  {"Series": "Interdance", "Date": "1992-04-18", "UK": true, "Venue": "Sterns, Worthing", "Bill": "Easter Eggstra", "Tracks": [
+    {"Title": "Colin Dale & Carl Cox", "Item": "colin-dale-carl-cox-easter-eggstra-in-ter-dance-sterns-worthing-april-18-1992", "File": "Colin Dale & Carl Cox @ Easter Eggstra, In-ter-Dance, Sterns, Worthing (April 18, 1992).mp3", "Md5": "e1bddf1583761325ba661c1c86bbf6f0", "Seconds": 5258}
+  ]},
+  {"Series": "Interdance", "Date": "1993-06-19", "UK": true, "Venue": "Sterns, Worthing", "Tracks": [
+    {"Title": "Carl Cox & Loftgroover", "Item": "carl-cox-loftgroover-in-ter-dance-sterns-worthing-june-19-1993", "File": "Carl Cox & Loftgroover @ In-Ter-Dance, Sterns, Worthing (June 19, 1993).mp3", "Md5": "deaa75e21a93a4a083f4e4cbe96a0e48", "Seconds": 5249}
+  ]},
+  {"Series": "Kabal", "Date": "2005-04-07", "UK": false, "Venue": "Kabal, Kansas City", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-kabal-kansas-city-usa-april-7-2005", "File": "Cari Lekebusch @ Kabal, Kansas City, USA (April 7, 2005).mp3", "Md5": "9317303a7fa85166863d9913c9b91e75", "Seconds": 7662}
+  ]},
+  {"Series": "Kesselhaus Augsburg", "Date": "2016-XX-XX", "UK": false, "Venue": "Kesselhaus, Augsburg", "Bill": "Christmas DJ Mix No. 5", "Tracks": [
+    {"Title": "Boris Brejcha", "Item": "boris-brejcha-live-pa-christmas-dj-mix-number-05-december-27-2016", "File": "Boris Brejcha (Live PA) - Christmas DJ Mix Number 05 (December 27, 2016).mp3", "Md5": "1b5e77ac8ee77f1161772f4c12d44eda", "Seconds": 7194}
+  ]},
+  {"Series": "KicKit", "Date": "1996-04-XX", "UK": false, "Bill": "East Meets West, Toronto", "Tracks": [
+    {"Title": "John E B2B Czech", "Item": "john-e-vs.-czech-kikin-it-east-meets-west-back-2-back", "File": "John E vs. Czech - Kikin It - East Meets West Back 2 Back.mp3", "Md5": "4453997d6de60b3871152d1da48c6c67", "Seconds": 5421}
+  ]},
+  {"Series": "Kompass Klub", "Date": "2022-03-25", "UK": false, "Tracks": [
+    {"Title": "Counterfact", "Item": "counterfact-live-kompass-klub-march-25-2022", "File": "Counterfact - Live @ Kompass Klub (March 25, 2022).mp3", "Md5": "536180410bc130fa429cd78d0b076ecf", "Seconds": 10516}
+  ]},
+  {"Series": "Kroniskt", "Date": "1999-XX-XX", "UK": false, "Bill": "Kroniskt, Stockholm", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-kroniskt-stockholm-1999", "File": "Cari Lekebusch @ Kroniskt, Stockholm (1999).MP3", "Md5": "90f2320a473fa2072bdcb1c942b83a0c", "Seconds": 4685}
+  ]},
+  {"Series": "Le Kiosk", "Date": "2007-12-01", "UK": false, "Venue": "Le Kiosk, Lille", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-le-kiosk-lille-france-december-1-2007", "File": "Billy Nasty @ Le Kiosk, Lille, France (December 1, 2007).mp3", "Md5": "91507ebea83fcf0fb3a502dee7988cf8", "Seconds": 8511}
+  ]},
+  {"Series": "Liberty One", "Date": "2002-08-22", "UK": false, "Venue": "Ehemalige US-Radar Station, Türkheim", "Tracks": [
+    {"Title": "Adam Beyer & Cari Lekebusch", "Item": "adam-beyer-cari-lekebusch-liberty-one-ehemalige-us-radar-station-turkheim-august-22-2002", "File": "Adam Beyer & Cari Lekebusch @ Liberty One, Ehemalige US-Radar Station Türkheim (August 22, 2002).mp3", "Md5": "0121ddb88ce72cfa5858250497722c9f", "Seconds": 4447}
+  ]},
+  {"Series": "Live Recording From Original DAT", "Date": "1998-XX-XX", "UK": false, "Bill": "Untitled, 1998 tape, venue unknown", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-untitled-1998", "File": "Billy Nasty - Untitled (1998).mp3", "Md5": "072249c7754d4bf6a181654290e4e995", "Seconds": 3812}
+  ]},
+  {"Series": "Love Nation", "Date": "1997-07-12", "UK": false, "Venue": "Columbiahalle, Berlin", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-love-nation-columbiahalle-berlin-july-12-1997", "File": "Carl Cox @ Love Nation, Columbiahalle, Berlin (July 12, 1997).mp3", "Md5": "f2a81f6914790f5a5118435c38003e97", "Seconds": 2766}
+  ]},
+  {"Series": "Love Parade", "Date": "1999-07-10", "UK": false, "Bill": "Cocoon Float, Berlin, BBC Radio 1 Essential Mix, aired July 18, 1999", "Tracks": [
+    {"Title": "Carl Cox & Sven Väth", "Item": "carl-cox-sven-vath-love-parade-berlin-july-10-1999-em-07-18-99", "File": "Carl Cox & Sven Väth @ LoveParade, Berlin (July 10, 1999) [EM 07-18-99].mp3", "Md5": "951c7733479f9c5189cf96ef3da0c93f", "Seconds": 7137}
+  ]},
+  {"Series": "Love Weekend", "Date": "2001-07-21", "UK": false, "Venue": "WMF, Berlin", "Tracks": [
+    {"Title": "Acid Maria", "Item": "acid-maria-love-weekend-wmf-berlin-july-21-2001", "File": "Acid Maria @ LoveWeekend, WMF, Berlin (July 21, 2001).mp3", "Md5": "d2cbfe5a52f66be372925c269714b4fb", "Seconds": 7310}
+  ]},
+  {"Series": "Love of Life", "Date": "1992-XX-XX", "UK": false, "Bill": "2 Hours of Pure Hardcore, Tape 1, venue unknown", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-love-of-life-carl-cox-dj-ratty-2-hours-of-pure-hardcore-1992", "File": "Carl Cox - Love of Life - Carl Cox & DJ Ratty - 2 Hours Of Pure Hardcore (1992).mp3", "Md5": "850479b27104fd3534fc8e46232e9a5b", "Seconds": 3568}
+  ]},
+  {"Series": "Love of Life", "Date": "1995-01-XX", "UK": false, "Bill": "House, January 1995, venue unknown", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-love-of-life-house-jan-95", "File": "Carl Cox - Love of Life - House, Jan '95.mp3", "Md5": "788d9191e14ec9856b68c7ca17603121", "Seconds": 5527}
+  ]},
+  {"Series": "Love of Life", "Date": "1995-03-XX", "UK": false, "Bill": "Love of Life, March 1995 tapes, venues unknown", "Tracks": [
+    {"Title": "Andy Weatherall", "Item": "andy-weatherall-love-of-life-march-95", "File": "Andy Weatherall - Love Of Life (March '95).mp3", "Md5": "71dfa1a90c44530057b9c61c1d662d9a", "Seconds": 5417, "StartsTape": "Andy Weatherall"},
+    {"Title": "Carl Cox", "Item": "carl-cox-love-of-life-techno-march-95", "File": "Carl Cox - Love of Life - Techno March '95.mp3", "Md5": "0530239647010b675dbbbb4aca1e0fb4", "Seconds": 5491, "StartsTape": "Carl Cox, Techno"}
+  ]},
+  {"Series": "Love of Life", "Date": "1995-05-XX", "UK": false, "Bill": "Love of Life, May 1995 tapes, venues unknown", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-may-95", "File": "Billy Nasty - May '95.mp3", "Md5": "e1f32760ae95a098b8012c147016fcfe", "Seconds": 5586, "StartsTape": "Billy Nasty"},
+    {"Title": "Carl Cox", "Item": "carl-cox-love-of-life-may-95", "File": "Carl Cox - Love Of Life - May '95.mp3", "Md5": "63ae8b51f88f5b990052492f6ffdcc5b", "Seconds": 3000, "StartsTape": "Carl Cox"}
+  ]},
+  {"Series": "Love of Life", "Date": "1995-08-XX", "UK": false, "Bill": "Love of Life, August 1995, venue unknown", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-love-of-life-august-95", "File": "Billy Nasty - Love of Life - August '95.mp3", "Md5": "3df4170c28e8cc4bb03934c3aa6eca56", "Seconds": 5471}
+  ]},
+  {"Series": "Love of Life", "Date": "1995-09-XX", "UK": false, "Bill": "Love of Life, September 1995, venue unknown", "Tracks": [
+    {"Title": "Billy Nasty [Side A]", "Item": "billy-nasty-love-of-life-sept.-95-side-a", "File": "Billy Nasty - Love Of Life (Sept. '95) Side A.mp3", "Md5": "f1303c6ea476740e2bd9e768e0b77248", "Seconds": 2677},
+    {"Title": "Billy Nasty [Side B]", "Item": "billy-nasty-love-of-life-sept.-95-side-b", "File": "Billy Nasty - Love Of Life (Sept. '95) Side B.mp3", "Md5": "26425e993b76bea74c4e8b3db1a460e3", "Seconds": 2485}
+  ]},
+  {"Series": "Love of Life", "Date": "1995-12-XX", "UK": false, "Bill": "Love of Life, December 1995, venue unknown", "Tracks": [
+    {"Title": "Billy Nasty [Side A]", "Item": "billy-nasty-love-of-life-dec.-95-a", "File": "Billy Nasty - Love Of Life (Dec. '95) A.mp3", "Md5": "8d337ecc711fc524011ef2d7a0214ffd", "Seconds": 2839},
+    {"Title": "Billy Nasty [Side B]", "Item": "billy-nasty-love-of-life-dec.-95-b", "File": "Billy Nasty - Love Of Life (Dec. '95) B.mp3", "Md5": "5b6e9f829c5e9235324d4282d081f1f3", "Seconds": 2822}
+  ]},
+  {"Series": "Love of Life", "Date": "1995-XX-XX", "UK": false, "Bill": "Love of Life, 1995 tapes, venues unknown", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-love-of-life-1995", "File": "Billy Nasty - Love Of Life (1995).mp3", "Md5": "40b79268580e1ee03c909c72cf08f383", "Seconds": 5563, "StartsTape": "Billy Nasty"},
+    {"Title": "Carl Cox", "Item": "carl-cox-love-of-live-untitled-1995-bank-vault-cover", "File": "Carl Cox - Love of Live -  Untitled (1995) [Bank Vault Cover].mp3", "Md5": "ed945421579a14c09b17d1d9fccc531b", "Seconds": 3646, "StartsTape": "Carl Cox, Bank Vault"}
+  ]},
+  {"Series": "Love of Life", "Date": "1996-XX-XX", "UK": false, "Bill": "Love of Life, 1996 tapes, venues unknown", "Tracks": [
+    {"Title": "Billy Nasty [0037]", "Item": "billy-nasty-love-of-life-0037-1996", "File": "Billy Nasty - Love Of Life [0037] (1996).mp3", "Md5": "4d8b29522214e486a74aa133241179e7", "Seconds": 3747, "StartsTape": "Billy Nasty, 0037"},
+    {"Title": "Carl Cox [Techno]", "Item": "carl-cox-love-of-life-techno-1996", "File": "Carl Cox - Love of Life - Techno 1996.mp3", "Md5": "7a456327ccac21a741842f16c35ba604", "Seconds": 3769, "StartsTape": "Carl Cox, Techno"},
+    {"Title": "Carl Cox [Side A]", "Item": "carl-cox-love-of-life-untitled-1996-side-a", "File": "Carl Cox - Love Of Life - Untitled (1996) Side A.mp3", "Md5": "53a533263f2dbff20cad106bfecdb7b4", "Seconds": 1890, "StartsTape": "Carl Cox, Untitled"},
+    {"Title": "Carl Cox [Side B]", "Item": "carl-cox-love-of-life-untitled-1996-side-b", "File": "Carl Cox - Love Of Life - Untitled (1996) Side B.mp3", "Md5": "30002c496870b94dd69ef0fa04648382", "Seconds": 1894}
+  ]},
+  {"Series": "Love of Life", "Date": "1997-XX-XX", "UK": false, "Bill": "Love of Life, 1997 tapes, venues unknown", "Tracks": [
+    {"Title": "Billy Nasty [Love of Life ’97]", "Item": "billy-nasty-love-of-life-97", "File": "Billy Nasty - Love Of Life '97.mp3", "Md5": "1970eb20e3915166ceb73bf6945d3f2d", "Seconds": 3775, "StartsTape": "Billy Nasty, Love of Life ’97"},
+    {"Title": "Billy Nasty [Side A]", "Item": "billy-nasty-untitled-mix-love-of-life-1997-a", "File": "Billy Nasty - Untitled Mix [Love Of Life] (1997) A.mp3", "Md5": "6bf996c6263869d3ab5c412b896e7906", "Seconds": 1896, "StartsTape": "Billy Nasty, Spotted Globes"},
+    {"Title": "Billy Nasty [Side B]", "Item": "billy-nasty-untitled-mix-love-of-life-1997-b", "File": "Billy Nasty - Untitled Mix [Love Of Life] (1997) B.mp3", "Md5": "91747db931f16feaf90dd84f5798943b", "Seconds": 1886},
+    {"Title": "Carl Cox [Side A]", "Item": "carl-cox-love-of-life-untitled-1997-side-a", "File": "Carl Cox - Love Of Life - Untitled (1997) Side A.mp3", "Md5": "c4330b1441ba2fe4b325aaa8f1cfada4", "Seconds": 1887, "StartsTape": "Carl Cox, Untitled"},
+    {"Title": "Carl Cox [Side B]", "Item": "carl-cox-love-of-life-untitled-1997-side-b", "File": "Carl Cox - Love Of Life - Untitled (1997) Side B.mp3", "Md5": "827e1ea30a704cb34359fe4b2bb20a9d", "Seconds": 1892}
+  ]},
+  {"Series": "Mad Mondays", "Date": "2013-01-21", "UK": false, "Bill": "Mad Mondays, São Paulo", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-mad-mondays-january-21-2013", "File": "Billy Nasty - Mad Mondays (January 21, 2013).mp3", "Md5": "dfefc0a48afc5e76471d9836d173e5f9", "Seconds": 4858}
+  ]},
+  {"Series": "March Into Darkness", "Date": "1995-11-24", "UK": false, "Venue": "Gerberei, Schwerin", "Tracks": [
+    {"Title": "Claude Young", "Item": "claude-young-march-into-darkness-gerberei-schwerin-germany-november-24-1995", "File": "Claude Young @ March Into Darkness, Gerberei, Schwerin, Germany (November 24, 1995).mp3", "Md5": "e17fba657ca3e9a9c4ce5727445c3921", "Seconds": 5520}
+  ]},
+  {"Series": "Mayday", "Date": "1994-11-26", "UK": false, "Bill": "The Raving Society", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-may-day-the-raving-society-november-26-1994", "File": "Carl Cox @ MayDay - The Raving Society (November 26, 1994).mp3", "Md5": "eb5229f9ad4abd54f7bc3b7bed6e5f16", "Seconds": 2589}
+  ]},
+  {"Series": "Mayday", "Date": "1995-12-16", "UK": false, "Bill": "Mayday IX, The Great Coalition, Frankfurt", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-may-day-ix-the-great-coalition-frankfurt-1995", "File": "Cari Lekebusch @ MayDay IX - The Great Coalition, Frankfurt (1995).mp3", "Md5": "10c517095c7c9b5eb79b4b1a455d6596", "Seconds": 3444},
+    {"Title": "Carl Cox (hr3 Clubnight)", "Item": "carl-cox-may-day-ix-the-great-coalition-frankfurt-clubnight-1995", "File": "Carl Cox @ MayDay IX - The Great Coalition, Frankfurt (Clubnight) 1995.mp3", "Md5": "e2a2c6859910b3c9bf21c95aec83894f", "Seconds": 3553}
+  ]},
+  {"Series": "Mayday", "Date": "1996-04-30", "UK": false, "Bill": "Mayday X", "Tracks": [
+    {"Title": "Blu Peter", "Item": "blu-peter-may-day-the-day-x-april-30-1996", "File": "Blu Peter @ MayDay - The Day X (April 30, 1996).mp3", "Md5": "d34f72b2a52e8f1433146b0bef74f4a6", "Seconds": 3387}
+  ]},
+  {"Series": "Mayday", "Date": "1997-04-30", "UK": false, "Venue": "Westfalenhalle, Dortmund", "Bill": "Sonic Empire", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-mayday-sonic-empire-westfalenhalle-dortmund-april-30-1997", "File": "Carl Cox @ Mayday Sonic Empire, Westfalenhalle, Dortmund (April 30, 1997).mp3", "Md5": "ad7b488435af9130fe2e30582360a0d7", "Seconds": 3411}
+  ]},
+  {"Series": "Mazzo", "Date": "1994-11-05", "UK": false, "Venue": "Mazzo, Amsterdam", "Bill": "Unity", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-mazzo-unity-amsterdam-1994", "File": "Billy Nasty @ Mazzo (Unity) Amsterdam (1994).mp3", "Md5": "99cae9924e7d7b76185bcf08fb6d08e5", "Seconds": 10632}
+  ]},
+  {"Series": "Medusa’s", "Date": "1999-07-15", "UK": false, "Venue": "Club Karma, Chicago", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-club-karma-chicago-1999", "File": "Billy Nasty @ Club Karma, Chicago (1999).mp3", "Md5": "5c5ad7b5d8e1b756f07cae4ee6484f74", "Seconds": 4434}
+  ]},
+  {"Series": "Mixmag", "Date": "1997-11-09", "UK": true, "Bill": "Mixmag, Brighton, BBC Radio 1 Essential Mix", "Tracks": [
+    {"Title": "Pete Tong & Carl Cox", "Item": "pete-tong-carl-cox-bbc-radio-1-essential-mix-november-9-1997", "File": "Pete Tong & Carl Cox - BBC Radio 1 - Essential Mix (November 9, 1997).mp3", "Md5": "245da16d5820923cd008e1fc2a3a1812", "Seconds": 7465}
+  ]},
+  {"Series": "Motor", "Date": "1998-XX-XX", "UK": false, "Venue": "Motor, Detroit", "Tracks": [
+    {"Title": "Claude Young", "Item": "claude-young-motor-detroit-1998", "File": "Claude Young @ Motor, Detroit (1998).mp3", "Md5": "65543234c7240c7cf6b1bbce14ac6e29", "Seconds": 2872}
+  ]},
+  {"Series": "Moving Beats", "Date": "1996-XX-XX", "UK": false, "Bill": "Moving Beats, 1996 tapes, venues unknown", "Tracks": [
+    {"Title": "Billy Nasty [Volume 1]", "Item": "billy-nasty-moving-beats-volume-1-1996", "File": "Billy Nasty  # Moving Beats Volume 1 (1996).mp3", "Md5": "9272bffe665eceaadf18b8c368c1e470", "Seconds": 4100, "StartsTape": "Volume 1"},
+    {"Title": "Carl Craig", "Item": "carl-craig-moving-beats-volume-2-1996", "File": "Carl Craig - # Moving Beats Volume 2 (1996).mp3", "Md5": "31c8d3a0dbd8a5ce7f4d26cf3f23858e", "Seconds": 5309, "StartsTape": "Volume 2"},
+    {"Title": "Billy Nasty [Volume 3]", "Item": "billy-nasty-moving-beats-volume-3-1996", "File": "Billy Nasty - # Moving Beats Volume 3 (1996).mp3", "Md5": "9cea635789af6f074b2edb05ee5e4165", "Seconds": 3531, "StartsTape": "Volume 3"}
+  ]},
+  {"Series": "Music Republic", "Date": "2011-06-18", "UK": false, "Bill": "Music Republic, Rotterdam", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-music-republic-rotterdam-june-18-2011", "File": "Billy Nasty @ Music Republic, Rotterdam (June 18, 2011).mp3", "Md5": "62f668ecaab1616b9346462ea50e2693", "Seconds": 4080}
+  ]},
+  {"Series": "Neue Heimat", "Date": "1998-07-25", "UK": false, "Venue": "Club Prag, Stuttgart", "Tracks": [
+    {"Title": "Space DJz", "Item": "space-djz-neue-heimat-club-prag-stuttgart-germany-july-25-1998", "File": "Space DJz @ Neue Heimat, Club Prag, Stuttgart, Germany (July 25, 1998).mp3", "Md5": "f3e37c01b8f8af73ed2b41a8dffb917b", "Seconds": 5618}
+  ]},
+  {"Series": "Neue Heimat", "Date": "2000-09-09", "UK": false, "Bill": "Neue Heimat, Stuttgart", "Tracks": [
+    {"Title": "Space DJz", "Item": "space-djz-neue-heimat-stuttgart-germany-september-9-2000", "File": "Space DJz @ Neue Heimat, Stuttgart, Germany (September 9, 2000).mp3", "Md5": "a852dadb540b9acddb8ec20258070b5c", "Seconds": 5691}
+  ]},
+  {"Series": "New York Club", "Date": "1994-07-28", "UK": false, "Venue": "New York Club, Montpellier", "Tracks": [
+    {"Title": "Billy Nasty & Darren Emerson", "Item": "billy-nasty-darren-emerson-new-york-club-montpellier-france-1994", "File": "Billy Nasty & Darren Emerson @ New York Club, Montpellier, France (1994).mp3", "Md5": "8757eb57e47fa6e7dd10bad530c99901", "Seconds": 7421}
+  ]},
+  {"Series": "Nexus 6", "Date": "1994-02-13", "UK": false, "Venue": "Nexus 6, Schorndorf", "Tracks": [
+    {"Title": "Commander Tom", "Item": "commander-tom-nexus-6-schorndorf-february-13-1994", "File": "Commander Tom @ Nexus 6, Schorndorf (February 13, 1994).mp3", "Md5": "5fd164c82e314b115743d823d16c2414", "Seconds": 14678}
+  ]},
+  {"Series": "Nightwave", "Date": "1998-06-XX", "UK": false, "Venue": "Cocoricò, Riccione", "Bill": "Nightwave, BBC Radio 1 Essential Mix, aired June 14, 1998", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-nightwave-cocorico-rimini-italy-essential-mix-june-14-1998", "File": "Carl Cox @ Nightwave, Cocorico, Rimini, Italy (Essential Mix, June 14, 1998).mp3", "Md5": "3d011ccf8fbc883221257c6d2b6a3335", "Seconds": 6965}
+  ]},
+  {"Series": "North Radical Technology", "Date": "1998-XX-XX", "UK": true, "Bill": "North Radical Technology x Tomorrow's World, Sounds of the Asylum", "Tracks": [
+    {"Title": "Andrea Romani", "Item": "andrea-romani-north-radical-technology-x-tomorrows-world-sounds-of-the-asylum-1998", "File": "Andrea Romani @ North Radical Technology x Tomorrow's World - Sounds Of The Asylum (1998).mp3", "Md5": "002485dcc677967eade7b02b0aa8f11f", "Seconds": 1836}
+  ]},
+  {"Series": "O.Z.O.R.A. Festival", "Date": "2024-08-04", "UK": false, "Bill": "O.Z.O.R.A. Festival, Igar", "Tracks": [
+    {"Title": "Brainworx", "Item": "brainworx-o.-z.-o.-r.-a.-festival-hungary-igar-hungary-2024", "File": "Brainworx @ O.Z.O.R.A. Festival Hungary Igar, Hungary (2024).mp3", "Md5": "02584d212d44571516955dc8acc10108", "Seconds": 3868}
+  ]},
+  {"Series": "Obsessed", "Date": "1995-10-14", "UK": true, "Venue": "Plymouth Pavilions, Plymouth", "Bill": "The 4th Dimension Party", "Tracks": [
+    {"Title": "Colin Faver", "Item": "colin-faver-obsessed-the-4th-dimension-party-october-14-1995", "File": "Colin Faver @ Obsessed - The 4th Dimension Party (October 14, 1995).mp3", "Md5": "b68330fc0f6661722a6bd8bc1fcb29e2", "Seconds": 3558}
+  ]},
+  {"Series": "Obsession", "Date": "1993-07-23", "UK": true, "Bill": "Strings of Life", "Tracks": [
+    {"Title": "Chez Damier", "Item": "chez-damier-obsession-strings-of-life-rivermead-leisure-centre-reading-1993", "File": "Chez Damier @ Obsession - Strings Of Life, Rivermead Leisure Centre, Reading (1993).mp3", "Md5": "e99791986e132efe56c6fc6030acb0f5", "Seconds": 2220}
+  ]},
+  {"Series": "Omen (Frankfurt)", "Date": "1998-10-16", "UK": false, "Venue": "Omen, Frankfurt", "Bill": "Closing Weekend", "Tracks": [
+    {"Title": "Sven Väth & Cari Lekebusch", "Item": "sven-vath-cari-lekebusch-omen-closing-weekend-frankfurt-germany-october-16-1998", "File": "Sven Väth & Cari Lekebusch @ OMEN Closing Weekend, Frankfurt, Germany (October 16, 1998).mp3", "Md5": "7ab395b076d3dbb58919f8ccc63b4d0a", "Seconds": 8263}
+  ]},
+  {"Series": "One Nation", "Date": "1997-02-15", "UK": true, "Venue": "Adrenalin Village, London", "Bill": "The Valentine's Experience 4", "Tracks": [
+    {"Title": "Nicky Blackmarket", "Item": "One_Nation_-_Valentines_Experience_4_-_1997", "File": "Blackmarket+1nation+valentines+97.mp3", "Md5": "473223790a3f5e62b2d8bdf297bcd25a", "Seconds": 3534},
+    {"Title": "Andy C", "Item": "One_Nation_-_Valentines_Experience_4_-_1997", "File": "andy+c+1nation+valentines+97.mp3", "Md5": "8e39ca888814137b94bdd3d80d2951e4", "Seconds": 3546},
+    {"Title": "Brockie & Micky Finn", "Item": "One_Nation_-_Valentines_Experience_4_-_1997", "File": "brockie&mickey+finn+1nation+valentin.mp3", "Md5": "5d6c9a82f33322a33015dc85bffb34f5", "Seconds": 2611},
+    {"Title": "Darren Jay", "Item": "One_Nation_-_Valentines_Experience_4_-_1997", "File": "darren+jay+valentines+97.mp3", "Md5": "c6347974bfc77138a71dc2d4690b249f", "Seconds": 3525},
+    {"Title": "Kenny Ken [Part 1]", "Item": "One_Nation_-_Valentines_Experience_4_-_1997", "File": "kenny+ken+valentines+97+part+1.mp3", "Md5": "40abe48be75169435b039509ea80d5c0", "Seconds": 3551},
+    {"Title": "Kenny Ken [Part 2]", "Item": "One_Nation_-_Valentines_Experience_4_-_1997", "File": "kenny+ken+valentines+97+part+2.mp3", "Md5": "5392e6706ff9527e2a851b76d8640d7c", "Seconds": 3556},
+    {"Title": "Randall", "Item": "One_Nation_-_Valentines_Experience_4_-_1997", "File": "randall+1nation+valentines+97.mp3", "Md5": "186d71cb4db431b21ae8e905d8b3361f", "Seconds": 3454}
+  ]},
+  {"Series": "One Nation", "Date": "1998-02-14", "UK": true, "Bill": "The Valentine's Experience 5", "Tracks": [
+    {"Title": "Andy C [Side A]", "Item": "One_Nation_-_Valentines_Experience_5_-_1998", "File": "101-andy_c-live_at_on_valentines_experience_part_5_side_a.mp3", "Md5": "6d1c3b671feb34974d54cb4e13278241", "Seconds": 1786},
+    {"Title": "Andy C [Side B]", "Item": "One_Nation_-_Valentines_Experience_5_-_1998", "File": "102-andy_c-live_at_on_valentines_experience_part_5_side_b.mp3", "Md5": "351011bdf08b3c2577db7394f66717f5", "Seconds": 1787},
+    {"Title": "Darren Jay B2B Mampi Swift [Side B]", "Item": "One_Nation_-_Valentines_Experience_5_-_1998", "File": "202-darren_j_b2b_swift-live_at_on_valentines_experience_part_5_side_b.mp3", "Md5": "3ae9e78fd8c36b37c7ced671c228f40f", "Seconds": 1490},
+    {"Title": "DJ SS [Side A]", "Item": "One_Nation_-_Valentines_Experience_5_-_1998", "File": "301-dj_ss-live_at_on_valentines_experience_part_5_side_a.mp3", "Md5": "7152e955ee5f9dbb4afe06d27fb33d65", "Seconds": 1788},
+    {"Title": "DJ SS [Side B]", "Item": "One_Nation_-_Valentines_Experience_5_-_1998", "File": "302-dj_ss-live_at_on_valentines_experience_part_5_side_b.mp3", "Md5": "8ff84a9edee8dafd16664c9bd8ce7400", "Seconds": 1797},
+    {"Title": "Jumping Jack Frost with MC Moose, Stevie Hyper D & Skibadee [Side A]", "Item": "One_Nation_-_Valentines_Experience_5_-_1998", "File": "401-jj_frost_mc moose_stevie Hyper d_skibadee-live_at_on_valentines_experience_part_5_side_a.mp3", "Md5": "7fe0a2b2bd54a4df963bd15d9ac887ef", "Seconds": 1789},
+    {"Title": "Jumping Jack Frost with Skibadee, Det & 5ive O [Side B]", "Item": "One_Nation_-_Valentines_Experience_5_-_1998", "File": "402-jj_frost_skibadee_det_5ive O-live_at_on_valentines_experience_part_5_side_b.mp3", "Md5": "e790ca9b4be20f8987b1b0d967dde781", "Seconds": 1789},
+    {"Title": "Nicky Blackmarket [Side A]", "Item": "One_Nation_-_Valentines_Experience_5_-_1998", "File": "501-nicky_blackmarket-live_at_on_valentines_experience_part_5_side_a.mp3", "Md5": "6cbf747c18c0be9367147040abbbd61f", "Seconds": 1814},
+    {"Title": "Nicky Blackmarket [Side B]", "Item": "One_Nation_-_Valentines_Experience_5_-_1998", "File": "502-nicky_blackmarket-live_at_on_valentines_experience_part_5_side_b.mp3", "Md5": "b4a27f7dbece3098c627dac4db6d3355", "Seconds": 1836},
+    {"Title": "Randall [Side A]", "Item": "One_Nation_-_Valentines_Experience_5_-_1998", "File": "601-randall-live_at_on_valentines_experience_part_5_side_a.mp3", "Md5": "db288df74e9b93e1006464e0f52c7fc9", "Seconds": 1487},
+    {"Title": "Randall [Side B]", "Item": "One_Nation_-_Valentines_Experience_5_-_1998", "File": "602-randall-live_at_on_valentines_experience_part_5_side_b.mp3", "Md5": "64f9c2eee1226bbbb333d738490628cc", "Seconds": 1489},
+    {"Title": "DJ Rap B2B Kenny Ken [Side A]", "Item": "One_Nation_-_Valentines_Experience_5_-_1998", "File": "701-dj_rap_b2b_kenny_ken-live_at_on_valentines_experience_part_5_side_a.mp3", "Md5": "d28f4833cc12522336b11ba0fae2c9ff", "Seconds": 1795},
+    {"Title": "DJ Rap B2B Kenny Ken [Side B]", "Item": "One_Nation_-_Valentines_Experience_5_-_1998", "File": "702-dj_rap_b2b_kenny_ken-live_at_on_valentines_experience_part_5_side_b.mp3", "Md5": "8bca0a22fa22c33a20716db6b2e0ece9", "Seconds": 1790},
+    {"Title": "Zinc B2B Bryan Gee [Side A]", "Item": "One_Nation_-_Valentines_Experience_5_-_1998", "File": "801-zinc_b2b_bryan_g-live_at_on_valentines_experience_part_5_side_a.mp3", "Md5": "51d532e1b5baa28a36082cd272028b17", "Seconds": 1489},
+    {"Title": "Zinc B2B Bryan Gee [Side B]", "Item": "One_Nation_-_Valentines_Experience_5_-_1998", "File": "802-zinc_b2b_bryan_g-live_at_on_valentines_experience_part_5_side_b.mp3", "Md5": "db8ddcc24d6ea45793e56cd52b5ffefd", "Seconds": 1484}
+  ]},
+  {"Series": "One Nation", "Date": "2000-03-31", "UK": true, "Venue": "Rex Music Arena, London", "Bill": "One Nation & Warning", "Tracks": [
+    {"Title": "Andy C", "Item": "One_Nation_and_Warning_31.3.00", "File": "Andy C @ 1Nation & Warning 31.03.00.mp3", "Md5": "bbcc9f584a83dbe6bf0c3e73ed9d8609", "Seconds": 3007},
+    {"Title": "Nicky Blackmarket", "Item": "One_Nation_and_Warning_31.3.00", "File": "Blackmarket @ 1Natin & Warning 31.03.00.mp3", "Md5": "79917f92a44f573cb556f79a6794e46a", "Seconds": 3120},
+    {"Title": "Brockie", "Item": "One_Nation_and_Warning_31.3.00", "File": "Brockie @ 1Nation & Warning 31.03.00.mp3", "Md5": "835534f4eafc3318eb48454d42fcb46d", "Seconds": 3538},
+    {"Title": "DJ Hype", "Item": "One_Nation_and_Warning_31.3.00", "File": "Hype @ 1Nation & Warning 31.03.00.mp3", "Md5": "2692b277b6839c343984fa7b5542e713", "Seconds": 3419},
+    {"Title": "Mampi Swift", "Item": "One_Nation_and_Warning_31.3.00", "File": "Mampi Swift @ 1Nation & Warning 31.03.00.mp3", "Md5": "c29449554d08036d31e6bc3fd4db0bcb", "Seconds": 1769},
+    {"Title": "Marvellous Cain", "Item": "One_Nation_and_Warning_31.3.00", "File": "Marvellous Cain @ 1Nation & Warning 31.03.00.mp3", "Md5": "f8ef43b8e49d95697b178e9c10d2d12b", "Seconds": 1703},
+    {"Title": "Randall", "Item": "One_Nation_and_Warning_31.3.00", "File": "Randall @ 1Nation & Warning 31.03.00.mp3", "Md5": "ed26b3ecbbeac2b3a6a92daeea4be6a3", "Seconds": 2544},
+    {"Title": "Zinc & Randall", "Item": "One_Nation_and_Warning_31.3.00", "File": "Zinc & Randall @ 1Nation & Warning 31.03.00.mp3", "Md5": "2a2c65a8b05c43d39a0ed157b246df2d", "Seconds": 2638}
+  ]},
+  {"Series": "Open Studios", "Date": "2018-09-22", "UK": false, "Venue": "Open Studios, Vancouver", "Tracks": [
+    {"Title": "Claude Young", "Item": "claude-young-open-studios-vancouver-canada-september-22-2018", "File": "Claude Young @ Open Studios, Vancouver, Canada (September 22, 2018).mp3", "Md5": "b94c60997ad7c0ffa7289f6fd6de71ee", "Seconds": 7125}
+  ]},
+  {"Series": "Out to Lunch", "Date": "1993-10-08", "UK": true, "Venue": "Mercury Hotel, Ellon", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-out-to-lunch-mercury-hotel-ellon-aberdeen-1993", "File": "Billy Nasty @ ''Out To Lunch'', Mercury Hotel, Ellon, Aberdeen (1993).mp3", "Md5": "e7d7e0446da828b4c81fb8548b9cd2e0", "Seconds": 5438}
+  ]},
+  {"Series": "Oz Club", "Date": "1993-XX-XX", "UK": false, "Venue": "Oz Club, Stuttgart", "Tracks": [
+    {"Title": "Commander Tom", "Item": "commander-tom-oz-club-stuttgart-1993", "File": "Commander Tom @ Oz Club, Stuttgart (1993).mp3", "Md5": "121801d1e385755b15f5bbc77881e628", "Seconds": 2640}
+  ]},
+  {"Series": "P.L.U.S.H.", "Date": "2002-11-02", "UK": false, "Venue": "Quest Club, Minneapolis", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-p.-l.-u.-s.-h.-quest-club-minneapolis-november-2nd-2002", "File": "Cari Lekebusch @ P.L.U.S.H., Quest Club, Minneapolis (November 2nd, 2002).mp3", "Md5": "fe63db7beabdd53b11bdd56cb9c45dc1", "Seconds": 4503}
+  ]},
+  {"Series": "Palazzo", "Date": "2000-01-09", "UK": false, "Venue": "Palazzo, Bingen", "Bill": "Masters of Desaster 10", "Tracks": [
+    {"Title": "Adam Beyer & Cari Lekebusch", "Item": "adam-beyer-cari-lekebusch-palazzo-bingen-germany-january-9-2000", "File": "Adam Beyer & Cari Lekebusch @ Palazzo, Bingen, Germany (January 9, 2000).mp3", "Md5": "bfee1b405f35c174a30f0b3014b40c32", "Seconds": 4061}
+  ]},
+  {"Series": "Passion (Brighton)", "Date": "1992-09-18", "UK": true, "Venue": "The Event, Brighton", "Tracks": [
+    {"Title": "Carl Cox & DJ JD (John Digweed)", "Item": "carl-cox-dj-jd-john-digweed-passion-the-event-brighton-september-18-1992", "File": "Carl Cox & DJ JD (John Digweed) @ Passion, The Event, Brighton (September 18, 1992).mp3", "Md5": "b88d5fcdc84dfbfa530f738ae183921a", "Seconds": 5450}
+  ]},
+  {"Series": "Passion (Penzance)", "Date": "1994-04-XX", "UK": true, "Venue": "The Venue, Penzance", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-passion-the-venue-penzance-1994", "File": "Billy Nasty @ Passion, The Venue, Penzance (1994).mp3", "Md5": "a87a9b1dfd29108772c8b4abc531cabe", "Seconds": 5392}
+  ]},
+  {"Series": "Perfection", "Date": "2001-04-27", "UK": false, "Venue": "The Best, Zagreb", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-perfection-club-the-best-zagreb-croatia-2001", "File": "Billy Nasty @ Perfection Club ''The Best'', Zagreb, Croatia (2001).mp3", "Md5": "b6c3b62f8c3a7b2e1c80b6334cda01b1", "Seconds": 4428}
+  ]},
+  {"Series": "Planet", "Date": "1995-05-19", "UK": false, "Venue": "Planet, Bochum", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-planet-bochum-germany-may-19-1995", "File": "Cari Lekebusch @ Planet, Bochum, Germany (May 19, 1995).mp3", "Md5": "ff311494c0f0eae2b59d7e3953ce06b3", "Seconds": 4448}
+  ]},
+  {"Series": "Planet Breaks", "Date": "1993-12-24", "UK": false, "Venue": "XS, Frankfurt", "Bill": "The Xs-Mas Breakbeat Edition", "Tracks": [
+    {"Title": "Bryan Gee & DJ Naughty", "Item": "bryan-gee-dj-naughty-planet-breaks-the-xs-mas-breakbeat-edition-1993", "File": "Bryan Gee & DJ Naughty - Planet Breaks - 'The Xs-mas Breakbeat Edition' (1993).mp3", "Md5": "e4e027991f4f2704598dafb10ad47760", "Seconds": 2800}
+  ]},
+  {"Series": "Platform", "Date": "2006-10-27", "UK": false, "Venue": "Sudbury 99, Toronto", "Bill": "Platform 1.0", "Tracks": [
+    {"Title": "Adam Beyer", "Item": "adam-beyer-platform-1.0-sudbury-99-toronto-10-27-2006", "File": "Adam Beyer @ Platform 1.0, Sudbury 99, Toronto (10-27-2006).mp3", "Md5": "321e11a6b351732cca39406bbc435f30", "Seconds": 14361}
+  ]},
+  {"Series": "Pleasure Force", "Date": "1994-06-24", "UK": false, "Bill": "Joker's High", "Tracks": [
+    {"Title": "Chameleon (Live PA)", "Item": "chameleon-live-pa-pleasure-force-jokers-high-june-24-1994", "File": "Chameleon (Live PA) @ Pleasure Force Joker's High (June 24, 1994).mp3", "Md5": "1d640134b650f8ab2305c125d060aa18", "Seconds": 1163}
+  ]},
+  {"Series": "Pleasure Force", "Date": "1994-12-31", "UK": false, "Bill": "New Year's Eve 1994/95, Vol. 5", "Tracks": [
+    {"Title": "Caspar Pound", "Item": "caspar-pound-live-pf-nye-94-95-volume-5", "File": "Caspar Pound - Live @ PF NYE 94-95 (Volume 5).mp3", "Md5": "b829c833dd32b9b69f4f100cf26cb73b", "Seconds": 4417}
+  ]},
+  {"Series": "Pleasure Force", "Date": "1995-04-08", "UK": false, "Bill": "Dreams in Goa", "Tracks": [
+    {"Title": "Chameleon (Live PA) [Side A]", "Item": "chameleon-live-pleasure-force-dreams-in-goa-1995-side-a", "File": "Chameleon - Live @ Pleasure Force 'Dreams In Goa' (1995) Side A.mp3", "Md5": "262bde5a2cf3039d222e2a9d48d241c9", "Seconds": 1400},
+    {"Title": "Chameleon (Live PA) [Side B]", "Item": "chameleon-live-pleasure-force-dreams-in-goa-1995-side-a", "File": "Chameleon - Live @ Pleasure Force 'Dreams In Goa' (1995) Side B.mp3", "Md5": "fe1dd8f5cf3cd6c7cd3a31c0d8033c09", "Seconds": 1400}
+  ]},
+  {"Series": "Pleasuredome", "Date": "1994-09-24", "UK": false, "Bill": "Pleasuredome, Sydney", "Tracks": [
+    {"Title": "DJ Angus", "Item": "dj-angus-the-pleasuredome-spetember-24-1994", "File": "DJ Angus @ The Pleasuredome (Spetember 24, 1994).mp3", "Md5": "5e8e1b781a3e1da7b175a8d6cc4694d3", "Seconds": 2843}
+  ]},
+  {"Series": "Printemps de Bourges", "Date": "1998-04-18", "UK": false, "Tracks": [
+    {"Title": "Damon Wild (Live PA)", "Item": "damon-wild-live-pa-printemps-de-bourges-april-18-1998", "File": "Damon Wild - Live PA @ Printemps de Bourges (April 18, 1998).mp3", "Md5": "83452aa2720f22f89f3b8c01082670d5", "Seconds": 1363}
+  ]},
+  {"Series": "Progress", "Date": "1993-08-14", "UK": true, "Venue": "The Wherehouse, Derby", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-progress-the-wherehouse-derby-uk-1993", "File": "Billy Nasty @ Progress, The Wherehouse, Derby, UK (1993).mp3", "Md5": "80199fdafcbd72ce7a328aeebcbc0059", "Seconds": 5212}
+  ]},
+  {"Series": "Pumpin", "Date": "1998-02-13", "UK": false, "Venue": "Weetamix, Geneva", "Bill": "Pumpin, Weetamix", "Tracks": [
+    {"Title": "Adam Beyer", "Item": "adam-beyer-n.-2-98-pump-in-1998", "File": "Adam Beyer - N.2 - 98 - Pump In (1998).mp3", "Md5": "c715398b15ce709a6d530f069447ea68", "Seconds": 4767}
+  ]},
+  {"Series": "Q-Base", "Date": "2004-09-18", "UK": false, "Venue": "Airport Niederrhein, Weeze", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-q-base-aiport-niederrhein-weeze-germany-september-18-2004", "File": "Billy Nasty @ Q-Base, Aiport Niederrhein-Weeze, Germany (September 18, 2004).mp3", "Md5": "332b219c51ff9b837dec2d1e5dd4ffa1", "Seconds": 3587}
+  ]},
+  {"Series": "Que Club", "Date": "1996-XX-XX", "UK": true, "Venue": "Que Club, Birmingham", "Bill": "Ultimatum Tour, BBC Radio 1 Essential Mix, aired November 3, 1996", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-que-club-birmingham-essential-mix-november-3-1996", "File": "Carl Cox @ Que Club, Birmingham - Essential Mix (November 3, 1996).mp3", "Md5": "8f9a1d6229ff0715941f1c84ba25389f", "Seconds": 7306}
+  ]},
+  {"Series": "REKORD3R", "Date": "2006-12-15", "UK": false, "Bill": "Hovering Above the Clouds, Rotterdam", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-rekord-3-r-hovering-above-the-clouds-rotterdam-december-15-2006", "File": "Cari Lekebusch @ REKORD3R-Hovering Above the Clouds, Rotterdam (December 15, 2006).mp3", "Md5": "2fb9185ad9ad441bb4ac4f9403f71c82", "Seconds": 5237}
+  ]},
+  {"Series": "Red Zone Club", "Date": "1992-12-XX", "UK": false, "Venue": "Red Zone Club, Perugia", "Tracks": [
+    {"Title": "Andrea Romani", "Item": "andrea-romani-red-zone-club-perugia-italy-december-1992", "File": "Andrea Romani @ Red Zone Club, Perugia, Italy (December 1992).mp3", "Md5": "36bd994983b5f94970ed2c22ac77e23e", "Seconds": 2888}
+  ]},
+  {"Series": "Red Zone Club", "Date": "1993-09-25", "UK": false, "Venue": "Red Zone Club, Perugia", "Tracks": [
+    {"Title": "Andrea Romani", "Item": "andrea-romani-red-zone-club-perugia-italy-september-25-1993", "File": "Andrea Romani @ Red Zone Club, Perugia, Italy (September 25, 1993).mp3", "Md5": "dc86b4af6d114959eb0690e02253381e", "Seconds": 3830}
+  ]},
+  {"Series": "Renaissance", "Date": "1999-04-XX", "UK": true, "Bill": "7 Years Renaissance, Nottingham, BBC Radio 1 Essential Mix, aired April 11, 1999", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-7-years-renaissance-nottingham-essential-mix-april-11-1999", "File": "Carl Cox @ 7 Years Renaissance, Nottingham (Essential Mix, April 11, 1999).mp3", "Md5": "eb7f2f335b99db1edd88d10513eab336", "Seconds": 7291}
+  ]},
+  {"Series": "Renaissance by the Sea", "Date": "1993-05-28", "UK": true, "Venue": "Hastings Pier, Hastings", "Tracks": [
+    {"Title": "Billy Nasty & Paul Daley", "Item": "billy-nasty-paul-daley-renaissance-by-the-sea-hastings-pier-1993", "File": "Billy Nasty & Paul Daley @ Renaissance by the Sea, Hastings Pier (1993).mp3", "Md5": "5669831f24b94e98371ff0e7d8016ec2", "Seconds": 5408}
+  ]},
+  {"Series": "Renesanz", "Date": "2006-09-23", "UK": false, "Bill": "Mechanical Culture, Sofia", "Tracks": [
+    {"Title": "Space DJz", "Item": "space-djz-renesanz-mechanical-culture-sofia-bulgaria-september-23-2006", "File": "Space DJz @ Renesanz - Mechanical Culture, Sofia, Bulgaria (September 23, 2006).mp3", "Md5": "132300c555572974c9ad4ae0b60577cc", "Seconds": 9295}
+  ]},
+  {"Series": "Revolution", "Date": "1996-10-XX", "UK": true, "Venue": "Lakota, Bristol", "Tracks": [
+    {"Title": "Billy Nasty & Sasha", "Item": "billy-nasty-sasha-revolution-lakota-bristol-1996", "File": "Billy Nasty & Sasha @ Revolution, Lakota, Bristol (1996).mp3", "Md5": "73b66e646301bc61c469f68cec28ac17", "Seconds": 3699}
+  ]},
+  {"Series": "Rezerection", "Date": "1994-02-19", "UK": true, "Venue": "Royal Highland Centre, Edinburgh", "Bill": "Lurrrve Special", "Tracks": [
+    {"Title": "Blu Peter", "Item": "blu-peter-lurrrve-special-royal-highland-centre-edinburgh-february-19-1994", "File": "Blu Peter @ ''Lurrrve Special'', Royal Highland Centre, Edinburgh (February 19, 1994).mp3", "Md5": "e27b8003e8dd9937c02b5e9d4b8d3c58", "Seconds": 1760}
+  ]},
+  {"Series": "Rheinpark", "Date": "1992-04-29", "UK": false, "Venue": "Rheinpark, Germersheim", "Tracks": [
+    {"Title": "Commander Tom & Jens Lissat", "Item": "commander-tom-jens-lissat-rheinpark-germersheim-april-29-1992", "File": "Commander Tom & Jens Lissat @ Rheinpark, Germersheim (April 29, 1992).mp3", "Md5": "0944708959a4f74806d3a3c697c143a8", "Seconds": 5761}
+  ]},
+  {"Series": "Royal Exhibition Building", "Date": "1998-02-XX", "UK": false, "Venue": "Royal Exhibition Building, Melbourne", "Bill": "Melbourne, BBC Radio 1 Essential Mix, aired February 22, 1998", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-royal-exhibition-building-melbourne-essential-mix-february-22-1998", "File": "Carl Cox @ Royal Exhibition Building, Melbourne (Essential Mix, February 22, 1998).mp3", "Md5": "679f54c82e3a0f3f1363e28e8ad0df76", "Seconds": 7117}
+  ]},
+  {"Series": "Ruffneck Ting", "Date": "1994-03-04", "UK": true, "Bill": "Special Kool FM (London) Ting", "Tracks": [
+    {"Title": "Brockie", "Item": "brockie-ruffneck-ting-special-kool-fm-london-ting-march-4-1994", "File": "Brockie - Ruffneck Ting, 'Special Kool FM (London) Ting' (March 4, 1994).mp3", "Md5": "d8f54f73d3a17c62ecd124107cffc256", "Seconds": 2698}
+  ]},
+  {"Series": "SFX Hall", "Date": "2000-07-15", "UK": false, "Venue": "SFX Hall, Dublin", "Tracks": [
+    {"Title": "Billy Scurry & Billy Nasty", "Item": "billy-scurry-billy-nasty-the-sfx-hall-dublin-2000", "File": "Billy Scurry & Billy Nasty @ The SFX Hall, Dublin (2000).mp3", "Md5": "51546bc5674185528661b006785c6b50", "Seconds": 4798}
+  ]},
+  {"Series": "Shakespeare", "Date": "1999-06-01", "UK": false, "Venue": "Shakespeare, Salzburg", "Tracks": [
+    {"Title": "Ben Long", "Item": "ben-long-shakespeare-salzburg-june-1-1999", "File": "Ben Long @ Shakespeare, Salzburg (June 1, 1999).mp3", "Md5": "ea183143ab5973b9403f640b8beedc46", "Seconds": 3968}
+  ]},
+  {"Series": "Shambhala Music Festival", "Date": "2014-08-XX", "UK": false, "Bill": "Shambhala Music Festival, August 6–11", "Tracks": [
+    {"Title": "DJ Czech", "Item": "dj-czech-shambhala-music-festival-bc-august-6-11-2014", "File": "DJ Czech @ Shambhala Music Festival, BC (August 6-11, 2014).mp3", "Md5": "ff95df66666a1ba2859c9df5ec30062f", "Seconds": 7405}
+  ]},
+  {"Series": "Shine", "Date": "1999-XX-XX", "UK": true, "Bill": "Shine, Belfast", "Tracks": [
+    {"Title": "Claude Young", "Item": "claude-young-shine-belfast-1999", "File": "Claude Young @ Shine, Belfast (1999).mp3", "Md5": "a99c888248f0c1f573586bf442470f1e", "Seconds": 3615}
+  ]},
+  {"Series": "Shine", "Date": "2000-08-XX", "UK": true, "Venue": "Mandela Hall, Belfast", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-shine-in-mandela-hall-belfast-northern-ireland-2000", "File": "Billy Nasty @ Shine In Mandela Hall, Belfast, Northern Ireland (2000).mp3", "Md5": "dce563f0947d6c901e989a099b477432", "Seconds": 3386}
+  ]},
+  {"Series": "Skank", "Date": "1994-01-15", "UK": true, "Bill": "Skank All-Nighter, Aberdeen", "Tracks": [
+    {"Title": "Billy Nasty [Side A]", "Item": "billy-nasty-skank-all-nighter-aberdeen-1994-side-a", "File": "Billy Nasty @ Skank All-Nighter, Aberdeen (1994) Side A.mp3", "Md5": "fd3b755133f12945e71854ef76327578", "Seconds": 2761},
+    {"Title": "Billy Nasty [Side B]", "Item": "billy-nasty-skank-all-nighter-aberdeen-1994-side-b", "File": "Billy Nasty @ Skank All-Nighter, Aberdeen (1994) Side B.mp3", "Md5": "2b917e24908bca48bd46d3a1c226873b", "Seconds": 2779}
+  ]},
+  {"Series": "Soenda Indoor", "Date": "2011-11-12", "UK": false, "Venue": "Central Studios, Utrecht", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-soenda-indoor-central-studios-utrecht-november-12-2011", "File": "Billy Nasty @ Soenda Indoor, Central Studios, Utrecht (November 12, 2011).mp3", "Md5": "93396566c242d197c645c741bffcb396", "Seconds": 4053}
+  ]},
+  {"Series": "Sona Afterhours", "Date": "1998-07-03", "UK": false, "Venue": "Sona Afterhours, Montréal", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-sona-afterhours-montreal-july-3-1998", "File": "Cari Lekebusch @ Sona Afterhours, Montréal (July 3, 1998).mp3", "Md5": "d493ee5a1cbbbd4a6be87f0b00401ffd", "Seconds": 7968}
+  ]},
+  {"Series": "Soundcheck", "Date": "1997-02-21", "UK": false, "Tracks": [
+    {"Title": "Barry Weaver [Side A]", "Item": "barry-weaver-soundcheck-1997-a", "File": "Barry Weaver @ Soundcheck (1997) A.mp3", "Md5": "ccf2e0f08fc20425713c0e3fecdce9d9", "Seconds": 2895},
+    {"Title": "Barry Weaver [Side B]", "Item": "barry-weaver-soundcheck-1997-b", "File": "Barry Weaver @ Soundcheck (1997) B.mp3", "Md5": "7181c59c65308c776b8fb538a5cc66c4", "Seconds": 2951}
+  ]},
+  {"Series": "Soundfeer Festival", "Date": "2013-06-21", "UK": false, "Venue": "Rekreační Středisko Věšín", "Tracks": [
+    {"Title": "DJ Czech", "Item": "dj-czech-soundfeer-festival-rekreacni-stredisko-vesin-czech-republic-june-21-2013", "File": "DJ Czech @ Soundfeer Festival, Rekreační Středisko Věšín, Czech Republic (June 21, 2013).mp3", "Md5": "cb019f4d09d0868ef3234c9f897c586c", "Seconds": 7829}
+  ]},
+  {"Series": "Space Admission", "Date": "1995-10-02", "UK": false, "Bill": "Space Admission Spezial '95, Part 2", "Tracks": [
+    {"Title": "Abyss vs. Cari Lekebusch", "Item": "abyss-vs.-cari-lekebusch-space-admission-spezial-95-part-2-october-2-1995", "File": "Abyss vs. Cari Lekebusch @ Space Admission Spezial '95 Part 2 (October 2, 1995).mp3", "Md5": "6591dacfc943653bc5878e7e59a4000e", "Seconds": 12377}
+  ]},
+  {"Series": "Space Ibiza", "Date": "1994-XX-XX", "UK": false, "Venue": "Space, Ibiza", "Bill": "Summer 1994", "Tracks": [
+    {"Title": "Billy Nasty [Side A]", "Item": "billy-nasty-space-ibiza-summer-94-side-a", "File": "Billy Nasty @ Space, Ibiza (Summer '94) Side A.mp3", "Md5": "ad50352a898ff2fc7a808defb7b9784b", "Seconds": 2751},
+    {"Title": "Billy Nasty [Side B]", "Item": "billy-nasty-space-ibiza-summer-94-side-b", "File": "Billy Nasty @ Space, Ibiza (Summer '94) Side B.mp3", "Md5": "9d21b1d3a4c839a7eb6996f27d9813c7", "Seconds": 2751}
+  ]},
+  {"Series": "Space Ibiza", "Date": "1998-08-01", "UK": false, "Venue": "Space, Ibiza", "Bill": "Space Ibiza, BBC Radio 1 Essential Mix, aired August 9, 1998", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-space-ibiza-essential-mix-august-9-1998", "File": "Carl Cox @ Space, Ibiza (Essential Mix, August 9, 1998).mp3", "Md5": "4f91b85018cdb854d9c06435f26c7713", "Seconds": 7310}
+  ]},
+  {"Series": "Space Ibiza", "Date": "1999-08-XX", "UK": false, "Venue": "Space, Ibiza", "Bill": "Space Ibiza, BBC Radio 1 Essential Mix, aired August 22, 1999", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-space-ibiza-essential-mix-august-22-1999", "File": "Carl Cox @ Space, Ibiza (Essential Mix, August 22, 1999).mp3", "Md5": "f47bef6042d057b78aac3dbeb71f5d82", "Seconds": 6989}
+  ]},
+  {"Series": "Splash", "Date": "1992-11-27", "UK": true, "Venue": "Hastings Pier, Hastings", "Bill": "Splash 2", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-splash-2-hastings-pier-1992", "File": "Billy Nasty @ Splash 2, Hastings Pier (1992).mp3", "Md5": "6d06c2a8afc398a40006ad9cf5ef44a1", "Seconds": 5326}
+  ]},
+  {"Series": "Stammheim", "Date": "1997-09-27", "UK": false, "Venue": "Stammheim, Kassel", "Bill": "Gigolo Tour, Evosonic", "Tracks": [
+    {"Title": "Claude Young", "Item": "claude-young-gigolo-tour-stammheim-evosonic-september-27-1997", "File": "Claude Young @ Gigolo Tour, Stammheim, Evosonic (September 27, 1997).mp3", "Md5": "3386df7f4c94e216f2f721f8955b5b52", "Seconds": 3686}
+  ]},
+  {"Series": "Stammheim", "Date": "1999-10-02", "UK": false, "Venue": "Stammheim, Kassel", "Tracks": [
+    {"Title": "Ben Sims & Claude Young", "Item": "ben-sims-claude-young-stammheim-kassel-october-10-1999", "File": "Ben Sims & Claude Young @ Stammheim Kassel (October 10, 1999).mp3", "Md5": "67753a0000857466aea1b73b3d84d9dc", "Seconds": 12733}
+  ]},
+  {"Series": "Street Parade", "Date": "2019-08-10", "UK": false, "Bill": "Street Parade, Zürich", "Tracks": [
+    {"Title": "Amelie Lens", "Item": "amelie-lens-street-parade-zurich-2019", "File": "Amelie Lens @ Street Parade, Zürich (2019).mp3", "Md5": "5c9794d3da90687acdbab9c061f02795", "Seconds": 5592}
+  ]},
+  {"Series": "Summership", "Date": "2003-07-20", "UK": false, "Venue": "Festung Rothenberg", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-summership-festung-rothenberg-july-20-2003", "File": "Cari Lekebusch @ Summership, Festung Rothenberg (July 20, 2003).mp3", "Md5": "cb77d0342cd438800e58176889706b90", "Seconds": 3600}
+  ]},
+  {"Series": "Suncity", "Date": "2005-03-05", "UK": false, "Venue": "Helmut-List-Halle, Graz", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-suncity-helmut-list-halle-graz-march-5-2005", "File": "Cari Lekebusch @ Suncity, Helmut-List-Halle, Graz (March 5, 2005).mp3", "Md5": "c9651fe5e7261014de0fb81d75b66dda", "Seconds": 4495}
+  ]},
+  {"Series": "Sutra", "Date": "1993-10-09", "UK": true, "Bill": "Sutra, Bristol", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-sutra-bristol-october-9-1993", "File": "Carl Cox @ Sutra, Bristol (October 9, 1993).mp3", "Md5": "e5967a1441174f151af2b45f16acdefb", "Seconds": 5243}
+  ]},
+  {"Series": "Svojšice Open Air", "Date": "2002-07-13", "UK": false, "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-svojsice-open-air-czech-republic-july-13-2002", "File": "Cari Lekebusch @ Svojšice Open Air, Czech Republic (July 13, 2002).mp3", "Md5": "6994f00f1944b4fc4a2c68938e5306a2", "Seconds": 2648}
+  ]},
+  {"Series": "Syrous", "Date": "1993-09-04", "UK": false, "Venue": "Cinespace Film Studios, Toronto", "Bill": "The Next Level", "Tracks": [
+    {"Title": "1.8.7 (Live PA)", "Item": "1.8.7-live-pa-syrous-the-next-level-sept.-4-1993", "File": "1.8.7 - Live PA @ Syrous 'The Next Level' (Sept. 4, 1993).mp3", "Md5": "2ee1a570a6b3e5becb6363d5e26d0459", "Seconds": 2439}
+  ]},
+  {"Series": "Techno Parade", "Date": "1998-09-XX", "UK": false, "Venue": "Salle Wagram, Paris", "Bill": "One World, One Future, BBC Radio 1 Essential Mix, aired September 20, 1998", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-love-parade-one-world-one-future-essential-mix-september-20-1998", "File": "Carl Cox @ Love Parade - ''One World, One Future''  (Essential Mix, September 20, 1998).mp3", "Md5": "d121002ddbcf15130e520d70ad2a53b6", "Seconds": 6795}
+  ]},
+  {"Series": "TechnoTrixx", "Date": "2005-09-24", "UK": false, "Venue": "Matrixx, Nijmegen", "Bill": "TechnoTrixx Drumcode", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-techno-trixx-drumcode-matrixx-nijmegen-september-24-2005", "File": "Cari Lekebusch @ TechnoTrixx Drumcode, Matrixx, Nijmegen (September 24, 2005).mp3", "Md5": "2f42c36de0f4278231923eb5449073b4", "Seconds": 7354}
+  ]},
+  {"Series": "Technonation", "Date": "2001-02-23", "UK": false, "Venue": "Silo, Leuven", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-technonation-silo-leuven-belgium-february-23-2001", "File": "Cari Lekebusch @ Technonation, Silo, Leuven, Belgium (February 23, 2001).mp3", "Md5": "0e35c82fd3814f2d61e11dec58dea2e9", "Seconds": 4106}
+  ]},
+  {"Series": "Teen Jungle", "Date": "1994-03-19", "UK": true, "Tracks": [
+    {"Title": "Brockie", "Item": "brockie-teen-jungle-march-19-1994", "File": "Brockie @ Teen Jungle (March 19, 1994).mp3", "Md5": "39b5dfa50e723a192300d8f8b2e94ee5", "Seconds": 3625}
+  ]},
+  {"Series": "Teqnology", "Date": "2002-02-23", "UK": false, "Venue": "Heineken Music Hall, Amsterdam", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-teqnology-heineken-music-hall-amsterdam-february-23-2002", "File": "Cari Lekebusch @ Teqnology, Heineken Music Hall, Amsterdam (February 23, 2002).mp3", "Md5": "1ed2dd994401b122a5b7051da038f8f6", "Seconds": 5344}
+  ]},
+  {"Series": "Teqnology", "Date": "2004-03-20", "UK": false, "Venue": "Heineken Music Hall, Amsterdam", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-teqnology-heineken-musichall-amsterdam-march-20-2004", "File": "Billy Nasty@ Teqnology, Heineken Musichall, Amsterdam (March 20, 2004).mp3", "Md5": "fa7292d2b76b92ddb66e297ea425d589", "Seconds": 3121}
+  ]},
+  {"Series": "The Complex", "Date": "1997-XX-XX", "UK": true, "Venue": "The Complex, London", "Bill": "Live FACT II, Part 1", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-live-fact-ii-october-1997-part-1", "File": "Carl Cox - Live Fact II (October 1997) Part 1.mp3", "Md5": "1d7d12057351b2f56f307915f6932330", "Seconds": 1833}
+  ]},
+  {"Series": "The Edge", "Date": "1993-09-04", "UK": true, "Bill": "Pisces, Memories", "Tracks": [
+    {"Title": "Bryan Gee", "Item": "bryan-gee-pisces-memories-sept-4-1993", "File": "Bryan Gee - Pisces 'Memories' (Sept 4, 1993).mp3", "Md5": "f01afc3d2ab34c15d55e6bf299e0e5e7", "Seconds": 3368}
+  ]},
+  {"Series": "The End", "Date": "1999-04-XX", "UK": true, "Venue": "The End, London", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-the-end-london-april-1999", "File": "Cari Lekebusch @ The End, London (April 1999).mp3", "Md5": "9c7e6131fd7f372b771b5c259cc2d97d", "Seconds": 4720}
+  ]},
+  {"Series": "The End", "Date": "1999-07-10", "UK": true, "Venue": "The End, London", "Tracks": [
+    {"Title": "Damon Wild", "Item": "damon-wild-the-end-london-july-10-1999", "File": "Damon Wild @ The End, London (July 10, 1999).mp3", "Md5": "b727401b6af61d1158490bc753d66f6e", "Seconds": 4498}
+  ]},
+  {"Series": "The Fillmore Auditorium", "Date": "1997-02-15", "UK": false, "Venue": "The Fillmore Auditorium, San Francisco", "Tracks": [
+    {"Title": "Astral Matrix", "Item": "astral-matrix-the-fillmore-auditorium-feb-15-1997", "File": "Astral Matrix @ The Fillmore Auditorium (Feb 15, 1997).mp3", "Md5": "e630446669ec47b9dcb49d957666b0b9", "Seconds": 3331}
+  ]},
+  {"Series": "The Final Frontier Club", "Date": "1994-08-05", "UK": true, "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-the-final-frontier-club-uk-1994", "File": "Billy Nasty @ The Final Frontier Club, UK (1994).mp3", "Md5": "7348050a39f079d71701fa62f5de5879", "Seconds": 5034}
+  ]},
+  {"Series": "The Manor", "Date": "1998-07-25", "UK": true, "Venue": "The Manor, Ringwood", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-the-manor-ringwood-bournemouth-uk-july-25-1998", "File": "Carl Cox @ The Manor (Ringwood), Bournemouth, UK (July 25, 1998).mp3", "Md5": "d89ef2ffbf280b1f638d04dae5a85909", "Seconds": 15837}
+  ]},
+  {"Series": "The Orbit", "Date": "1993-05-22", "UK": true, "Venue": "The Afterdark Club, Morley", "Tracks": [
+    {"Title": "Colin Faver", "Item": "colin-faver-the-orbit-the-afterdark-club-morley-may-22-1993", "File": "Colin Faver @ The Orbit, The Afterdark Club, Morley (May 22, 1993).mp3", "Md5": "7e092907bba893dd83977b30a41fea2e", "Seconds": 2699}
+  ]},
+  {"Series": "The Orbit", "Date": "1995-05-06", "UK": true, "Venue": "The Orbit, Leeds", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-the-orbit-leeds-june-5-1995", "File": "Cari Lekebusch @ The Orbit, Leeds (June 5, 1995).mp3", "Md5": "633fb98ec51579022a01689342115bcf", "Seconds": 6913}
+  ]},
+  {"Series": "The Ormond Multimedia Centre", "Date": "1996-07-25", "UK": false, "Venue": "The Ormond Multimedia Centre, Dublin", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-the-ormond-multimedia-center-dublin-1996", "File": "Billy Nasty @ The Ormond Multimedia Center, Dublin (1996).mp3", "Md5": "47ba89993d931e907a86d6e332d522ec", "Seconds": 3629}
+  ]},
+  {"Series": "The Pelican Club", "Date": "1993-12-XX", "UK": true, "Venue": "The Pelican Club, Aberdeen", "Tracks": [
+    {"Title": "Billy Nasty [Side A]", "Item": "billy-nasty-pelican-club-aberdeen-1993-a", "File": "Billy Nasty @ Pelican Club, Aberdeen (1993) A.mp3", "Md5": "0de863bc72f431767e4944a28da858a7", "Seconds": 2684},
+    {"Title": "Billy Nasty [Side B]", "Item": "billy-nasty-pelican-club-aberdeen-1993-b", "File": "Billy Nasty @ Pelican Club, Aberdeen (1993) B.mp3", "Md5": "31212ff4cc9eff63ee517099205f5447", "Seconds": 2715}
+  ]},
+  {"Series": "The Pelican Club", "Date": "1994-01-15", "UK": true, "Venue": "The Pelican Club, Aberdeen", "Tracks": [
+    {"Title": "Billy Nasty [Side A]", "Item": "billy-nasty-the-pelican-club-aberdeen-1994-side-a", "File": "Billy Nasty @ The Pelican Club, Aberdeen (1994) Side A.mp3", "Md5": "276ffd1ababffe12b383b98ca6cec22e", "Seconds": 2826},
+    {"Title": "Billy Nasty [Side B]", "Item": "billy-nasty-the-pelican-club-aberdeen-1994-side-b", "File": "Billy Nasty @ The Pelican Club, Aberdeen (1994) Side B.mp3", "Md5": "a636e9346c372d068cd2d48d5a40e13d", "Seconds": 2833}
+  ]},
+  {"Series": "The Pelican Club", "Date": "1994-04-XX", "UK": true, "Venue": "The Pelican Club, Aberdeen", "Tracks": [
+    {"Title": "Billy Nasty [Side A]", "Item": "billy-nasty-the-pelican-club-aberdeen-april-1994-side-a", "File": "Billy Nasty @ The Pelican Club, Aberdeen (April 1994) Side A.mp3", "Md5": "fe1a7cd53f01dd7d908a148b39d2bdc7", "Seconds": 2831},
+    {"Title": "Billy Nasty [Side B]", "Item": "billy-nasty-the-pelican-club-aberdeen-april-1994-side-b", "File": "Billy Nasty @ The Pelican Club, Aberdeen (April 1994) Side B.mp3", "Md5": "d3861293dc037a6877722d2b660fe1e5", "Seconds": 2840}
+  ]},
+  {"Series": "The Rhumba Club", "Date": "1993-11-05", "UK": true, "Venue": "The Rhumba Club, Edinburgh", "Tracks": [
+    {"Title": "Zammo & Billy Nasty [Tape 1]", "Item": "zammo-billy-nasty-the-rhumba-club-edinburgh-1993-tape-1", "File": "Zammo & Billy Nasty @ The Rhumba Club, Edinburgh (1993) Tape 1.mp3", "Md5": "89816d319e47f0bf40ee1980207ba96b", "Seconds": 5682},
+    {"Title": "Billy Nasty [Tape 2]", "Item": "billy-nasty-the-rhumba-club-edinburgh-1993-tape-2", "File": "Billy Nasty @ The Rhumba Club, Edinburgh (1993) Tape 2.mp3", "Md5": "0ee5c5addd3af62e2b1161711c269fd8", "Seconds": 5678}
+  ]},
+  {"Series": "The Techno Experiment", "Date": "2007-11-24", "UK": true, "Venue": "Jabez Clegg, Manchester", "Tracks": [
+    {"Title": "Billy Nasty & Ben Long", "Item": "billy-nasty-ben-long-the-techno-experiment-jabez-clegg-manchester-november-24-2007.", "File": "Billy Nasty & Ben Long @ The Techno Experiment, Jabez Clegg, Manchester (November 24, 2007)..mp3", "Md5": "bed79d4c8a0d656fce18e681171509a2", "Seconds": 6753}
+  ]},
+  {"Series": "The Temple Theatre", "Date": "1999-02-06", "UK": false, "Venue": "The Temple Theatre, Dublin", "Tracks": [
+    {"Title": "Claude Young", "Item": "claude-young-the-temple-theatre-dublin-february-6-1999", "File": "Claude Young @ The Temple Theatre, Dublin (February 6, 1999).mp3", "Md5": "69040d4ccbfe517af1ed39a0fce58dca", "Seconds": 4494}
+  ]},
+  {"Series": "The Tunnel", "Date": "2020-01-13", "UK": false, "Bill": "The Tunnel, Studio Brussel", "Tracks": [
+    {"Title": "Amelie Lens", "Item": "amelie-lens-live-the-tunnel-studio-brussel-2020", "File": "Amelie Lens - Live @ The Tunnel, Studio Brussel (2020).mp3", "Md5": "ab650fb0d8e97080fa22d15f037f53ea", "Seconds": 3995}
+  ]},
+  {"Series": "The Well", "Date": "1999-04-15", "UK": false, "Venue": "The Well, Ottawa", "Tracks": [
+    {"Title": "Chris Liberator", "Item": "chris-liberator-the-well-ottawa-april-15-1999", "File": "Chris Liberator @ The Well, Ottawa April 15, (1999).mp3", "Md5": "6a007135a7770a147fb17a2875797f89", "Seconds": 8359}
+  ]},
+  {"Series": "Time Warp", "Date": "2003-04-05", "UK": false, "Bill": "Time Warp, Mannheim", "Tracks": [
+    {"Title": "Adam Beyer", "Item": "adam-beyer-time-warp-mannheim-germany-april-5-2003", "File": "Adam Beyer @ Time Warp, Mannheim, Germany (April 5, 2003).mp3", "Md5": "d6fe3c54867d123b04bb63167762edf2", "Seconds": 5232}
+  ]},
+  {"Series": "Time Warp", "Date": "2004-03-27", "UK": false, "Bill": "Tenth Anniversary, Mannheim", "Tracks": [
+    {"Title": "Ben Long", "Item": "ben-long-time-warp-2004", "File": "Ben Long @ Time Warp (2004).mp3", "Md5": "36e9ae182929f74b9e8c3c5337a632de", "Seconds": 3229}
+  ]},
+  {"Series": "Tomorrowland", "Date": "2019-07-19", "UK": false, "Bill": "The Book of Wisdom, The Return", "Tracks": [
+    {"Title": "Amelie Lens", "Item": "amelie-lens-tomorrowland-the-book-of-wisdom-the-return-belgium-2019", "File": "Amelie Lens @ Tomorrowland - The Book Of Wisdom, The Return, Belgium (2019).mp3", "Md5": "05ec82bac406aeb5c40437062d21d2f0", "Seconds": 3489}
+  ]},
+  {"Series": "Tonic (Toronto)", "Date": "2000-03-22", "UK": false, "Venue": "Tonic, Toronto", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-tonic-nightclub-toronto-2000", "File": "Billy Nasty @ Tonic Nightclub, Toronto (2000).mp3", "Md5": "b2c124c50029b7cb1d591a3774324190", "Seconds": 3737}
+  ]},
+  {"Series": "Tonic (Toronto)", "Date": "2000-07-12", "UK": false, "Venue": "Tonic, Toronto", "Tracks": [
+    {"Title": "Claude Young", "Item": "claude-young-tonic-toronto-july-12-2000", "File": "Claude Young @ Tonic, Toronto (July 12, 2000).mp3", "Md5": "b5e23a51900e2b4d9dba9c15fb5b0589", "Seconds": 5621}
+  ]},
+  {"Series": "Transistor", "Date": "2006-03-18", "UK": false, "Venue": "Poppodium 013, Tilburg", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-transistor-poppodium-013-tilburg-nl-march-18-2006", "File": "Billy Nasty @ ''Transistor'', Poppodium 013, Tilburg, NL (March 18, 2006).mp3", "Md5": "ee12247df0fb702c467dd6f6df672502", "Seconds": 8113}
+  ]},
+  {"Series": "Tvornica", "Date": "2001-12-15", "UK": false, "Venue": "Stereo Studio, Zagreb", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-tvornica-stereo-studio-zagreb-croatia-2001.", "File": "Billy Nasty @ Tvornica - Stereo Studio, Zagreb, Croatia (2001)..mp3", "Md5": "327c4171d8c117771c3ea2242820b318", "Seconds": 4790}
+  ]},
+  {"Series": "Twilo", "Date": "1999-01-XX", "UK": false, "Venue": "Twilo, New York", "Bill": "Twilo, BBC Radio 1 Essential Mix, aired January 24, 1999", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-twilo-new-york-essential-mix-january-24-1999", "File": "Carl Cox @ Twilo, New York (Essential Mix, January 24, 1999).mp3", "Md5": "9fb91baaef24077ecb741e8d136a866d", "Seconds": 6681}
+  ]},
+  {"Series": "Twilo", "Date": "2001-08-13", "UK": false, "Venue": "Twilo, New York", "Tracks": [
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-twilo-ny-august-13-2001", "File": "Cari Lekebusch @ Twilo, NY (August 13, 2001).mp3", "Md5": "f56a929f12d1cf6f50b8f3cbda637993", "Seconds": 7185}
+  ]},
+  {"Series": "U 60311", "Date": "2007-10-12", "UK": false, "Venue": "U 60311, Frankfurt", "Bill": "Frank Kvitta's Birthday Massacre", "Tracks": [
+    {"Title": "Space DJz", "Item": "space-djz-frank-kvittas-birthday-massacre-u-60311-frankfurt-2007", "File": "Space DJz - Frank Kvitta's Birthday Massacre @ U60311, Frankfurt (2007).mp3", "Md5": "4e6513454ba38095fb62d680c46d1149", "Seconds": 3167}
+  ]},
+  {"Series": "Ultima", "Date": "2005-03-04", "UK": false, "Venue": "Soundstation, Liège", "Tracks": [
+    {"Title": "Space DJz", "Item": "space-djz-ultima-soundstation-liege-march-4-2005", "File": "Space DJz @ ''Ultima'', Soundstation, Liège (March 4, 2005).mp3", "Md5": "637425ad02147a218b130f37a6c4e214", "Seconds": 1036}
+  ]},
+  {"Series": "Ultimate Base", "Date": "1999-02-XX", "UK": true, "Venue": "Velvet Underground, London", "Bill": "3 Years Ultimate Base, BBC Radio 1 Essential Mix, aired February 28, 1999", "Tracks": [
+    {"Title": "Jim Masters & Carl Cox", "Item": "jim-masters-carl-cox-3-years-ultimate-base-velvet-underground-london-1999", "File": "Jim Masters & Carl Cox @ 3 Years Ultimate Base, Velvet Underground, London (1999).mp3", "Md5": "3f8d79e211d868ee6eda8e1ed3a3fe49", "Seconds": 7001}
+  ]},
+  {"Series": "Ultra Music Festival", "Date": "2024-03-23", "UK": false, "Bill": "Ultra Music Festival, Miami", "Tracks": [
+    {"Title": "Amelie Lens", "Item": "amelie-lens-ultra-music-festival-miami-2024", "File": "Amelie Lens @ Ultra Music Festival, Miami (2024).mp3", "Md5": "a45732817ec6141a6f5ba658d393a336", "Seconds": 5233}
+  ]},
+  {"Series": "United Dance", "Date": "1996-02-02", "UK": true, "Venue": "Arts and Leisure Centre, Stevenage", "Tracks": [
+    {"Title": "Andy C", "Item": "United_Dance_02.02.96", "File": "Andy+C+-+United+Dance+-+02-02-96.mp3", "Md5": "1eee24f6cd8871b1a21fb1d7782a8d93", "Seconds": 2694},
+    {"Title": "DJ Hype", "Item": "United_Dance_02.02.96", "File": "DJ+Hype+-+United+Dance+-+02-02-96.mp3", "Md5": "7a838fa8eb59ff8658d18b3f6b46ad60", "Seconds": 2632},
+    {"Title": "Darren Jay", "Item": "United_Dance_02.02.96", "File": "Darren+Jay+-+United+Dance+-+02-02-96.mp3", "Md5": "f20bd2320c4253fe9b767c4cbb921627", "Seconds": 2690}
+  ]},
+  {"Series": "United Dance", "Date": "1997-10-03", "UK": true, "Venue": "Arts and Leisure Centre, Stevenage", "Bill": "The Finale", "Tracks": [
+    {"Title": "DJ Rap", "Item": "United_Dance_Finale_97_-_3.10.97", "File": "DJ Rap @ United Dance 97.mp3", "Md5": "14bf7f07769b790d618b7e9ace1fff81", "Seconds": 3443},
+    {"Title": "Darren Jay", "Item": "United_Dance_Finale_97_-_3.10.97", "File": "Darren Jay @ United Dance 97.mp3", "Md5": "0e9acba28d32bd509edfe3669cf2c0df", "Seconds": 3443},
+    {"Title": "Ellis Dee", "Item": "United_Dance_Finale_97_-_3.10.97", "File": "Ellis Dee @ United Dance 97.mp3", "Md5": "e2bc5f58f7d90ffcee4a2a58df924432", "Seconds": 3499},
+    {"Title": "Grooverider & Phantasy", "Item": "United_Dance_Finale_97_-_3.10.97", "File": "Grooverider & Phantasy @ United Dance 97.mp3", "Md5": "8611dc4f129422959ec95a0cd4272af5", "Seconds": 3510}
+  ]},
+  {"Series": "Universal Dance", "Date": "1993-04-24", "UK": false, "Venue": "De Bun, Huizen", "Tracks": [
+    {"Title": "Bass-D", "Item": "bass-d-universal-dance-de-bun-huizen-netherlands-1993", "File": "Bass-D - Universal Dance @ ''De Bun'', Huizen, Netherlands (1993).mp3", "Md5": "9c8ea9760c51cca78d38c79a371a6337", "Seconds": 5689}
+  ]},
+  {"Series": "Utopia", "Date": "1996-08-10", "UK": false, "Venue": "The Warehouse, Toronto", "Tracks": [
+    {"Title": "Astral Matrix", "Item": "astral-matrix-utopia-august-10-1996-sides-a-b", "File": "Astral Matrix @ Utopia (August 10, 1996) Sides A + B.mp3", "Md5": "2c3eb6fc941bffa1018ae90d63e44e08", "Seconds": 3252}
+  ]},
+  {"Series": "Voodoo", "Date": "1997-07-19", "UK": true, "Bill": "Voodoo, Liverpool", "Tracks": [
+    {"Title": "Claude Young", "Item": "claude-young-voodoo-liverpool-july-19-1997", "File": "Claude Young @ Voodoo, Liverpool (July 19, 1997).mp3", "Md5": "0409cc85e9d02fe1c9289a0c22da2b9c", "Seconds": 5259}
+  ]},
+  {"Series": "Voodoo", "Date": "2000-09-15", "UK": true, "Venue": "Le Bateau, Liverpool", "Tracks": [
+    {"Title": "Two Lone Swordsmen", "Item": "two-lone-swordsman-voodoo-le-bateau-liverpool-september-15-2000", "File": "Two Lone Swordsman - @ Voodoo, Le Bateau, Liverpool (September 15, 2000).mp3", "Md5": "f611767af510ef5749fb46afe6a87394", "Seconds": 3544}
+  ]},
+  {"Series": "WEMF", "Date": "1996-07-14", "UK": false, "Bill": "Destiny 15", "Tracks": [
+    {"Title": "Andrea Romani", "Item": "andrea-romani-destiny-15-wemf-july-14-1996", "File": "Andrea Romani @ Destiny 15, WEMF (July 14, 1996).mp3", "Md5": "b1168f342a5572b3c9a2b5f7354eb0cb", "Seconds": 5480}
+  ]},
+  {"Series": "WEMF", "Date": "1999-07-16", "UK": false, "Bill": "WEMF, Sauble Beach, July 16–18, 1999", "Tracks": [
+    {"Title": "Chris Liberator", "Item": "chris-liberator-wemf-sauble-beach-ontario-canada-july-16-1999", "File": "Chris Liberator @ WEMF, Sauble Beach, Ontario, Canada (July 16, 1999).mp3", "Md5": "14e4824dcf0f79b5afd5f00af9b6b0eb", "Seconds": 4266},
+    {"Title": "Commander Tom", "Item": "commander-tom-wemf-1999-sauble-beach-ontario-canada", "File": "Commander Tom @ WEMF 1999, Sauble Beach, Ontario, Canada.mp3", "Md5": "15a8af15b764adb9f80b9357d893f6c5", "Seconds": 3691}
+  ]},
+  {"Series": "WEMF", "Date": "2000-07-14", "UK": false, "Venue": "Dunnville Airport, Dunnville", "Bill": "WEMF, July 14–16, 2000", "Tracks": [
+    {"Title": "Chris Liberator", "Item": "chris-liberator-wemf-dunnville-ontario-canada-july-14-2000", "File": "Chris Liberator @ WEMF, Dunnville, Ontario, Canada (July 14, 2000).mp3", "Md5": "37eef63a124156e9091731970c383945", "Seconds": 4525},
+    {"Title": "Christopher Lawrence", "Item": "christopher-lawrence-live-wemf-2000_202603", "File": "Christopher Lawrence - Live @ WEMF 2000.mp3", "Md5": "50827d77146ff17721c75f82de215d8c", "Seconds": 5491},
+    {"Title": "Commander Tom", "Item": "commander-tom-wemf-2000-dunnville-airport-dunnville-ontario-2000", "File": "Commander Tom @ WEMF 2000, Dunnville Airport, Dunnville, Ontario (2000).mp3", "Md5": "79a25bb7821bb4cee29bd80ccfc6b8a7", "Seconds": 4440}
+  ]},
+  {"Series": "WEMF", "Date": "2001-07-20", "UK": false, "Bill": "WEMF, Bobcaygeon", "Tracks": [
+    {"Title": "DJ Czech", "Item": "dj-czech-wemf-bobcaygeon-ontario-canada-july-20-2001", "File": "DJ Czech @ WEMF, Bobcaygeon, Ontario, Canada (July 20, 2001).mp3", "Md5": "28fe945c0ea4c4d0990cca43a5385970", "Seconds": 7079}
+  ]},
+  {"Series": "WEMF", "Date": "2002-08-XX", "UK": false, "Bill": "WEMF, Bobcaygeon", "Tracks": [
+    {"Title": "Chris Liberator", "Item": "chris-liberator-wemf-bobcaygeon-ontario-canada-august-2002", "File": "Chris Liberator @ WEMF, Bobcaygeon, Ontario, Canada (August 2002).mp3", "Md5": "3be7a0356afee8659e9240a54c4ba75e", "Seconds": 4270}
+  ]},
+  {"Series": "Waveform Transmission", "Date": "1994-09-02", "UK": false, "Venue": "Ultraschall, Munich", "Tracks": [
+    {"Title": "Baby Ford & Jeff Mills", "Item": "baby-ford-jeff-mills-waveform-transmission-ultraschall-munich-1994", "File": "Baby Ford & Jeff Mills @ Waveform Transmission, Ultraschall, Munich (1994).mp3", "Md5": "9453032d8984e2b3e07c953e2a7ea388", "Seconds": 5552}
+  ]},
+  {"Series": "Wonderland", "Date": "1995-XX-XX", "UK": false, "Bill": "Wonderland, Vancouver", "Tracks": [
+    {"Title": "Algorhythm & Little T", "Item": "algorhythm-lttle-t-wonderland-vancouver-1995", "File": "Algorhythm & Lttle T @ Wonderland, Vancouver (1995).mp3", "Md5": "c824e93cf57ae5938fc2d356cca24ae2", "Seconds": 5417}
+  ]},
+  {"Series": "Zentra Nightclub", "Date": "2001-11-17", "UK": false, "Venue": "Zentra Nightclub, Chicago", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-zentra-nightclub-chicago-november-17th-2001", "File": "Billy Nasty @ Zentra Nightclub, Chicago (November 17th, 2001).mp3", "Md5": "ce66ebb991180c0bad03700c7bc605f8", "Seconds": 4795}
+  ]},
+  {"Series": "Zeus", "Date": "2000-11-03", "UK": false, "Venue": "Zeus, Pontedeume", "Tracks": [
+    {"Title": "Ben Long", "Item": "ben-long-zeus-pontedeume-a-coruna-spain-2000", "File": "Ben Long @ Zeus, Pontedeume, A Coruña, Spain (2000).mp3", "Md5": "3cb9e91784eebbb2a992502e150e2fae", "Seconds": 3720}
+  ]},
+  {"Series": "Zouk", "Date": "1998-10-XX", "UK": false, "Venue": "Zouk, Singapore", "Bill": "Zouk, BBC Radio 1 Essential Mix, aired October 18, 1998", "Tracks": [
+    {"Title": "Carl Cox", "Item": "carl-cox-zouk-singapore-essential-mix-october-18-1998", "File": "Carl Cox @ Zouk, Singapore (Essential Mix, October 18, 1998).mp3", "Md5": "9304704204d41776fbf95c695a144d66", "Seconds": 7024}
+  ]},
+  {"Series": "Zouk", "Date": "2002-06-01", "UK": false, "Venue": "Zouk, Singapore", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-zouk-singapore-june-1-2002", "File": "Billy Nasty @ Zouk, Singapore (June 1, 2002).mp3", "Md5": "a2a3357c38057e49af4aacabaa9d1573", "Seconds": 3451}
+  ]},
+  {"Series": "pHryl", "Date": "1998-04-18", "UK": false, "Bill": "pHryl Presents Progress, Toronto", "Tracks": [
+    {"Title": "Adam Beyer [Side A]", "Item": "adam-beyer-p-hryl-presents-progress-toronto-april-18-1998-a", "File": "Adam Beyer @ pHryl Presents Progress, Toronto (April 18, 1998) A.mp3", "Md5": "955e879911cf73d150430b434122379f", "Seconds": 2658},
+    {"Title": "Adam Beyer [Side B]", "Item": "adam-beyer-p-hryl-presents-progress-toronto-april-18-1998-b", "File": "Adam Beyer @ pHryl Presents Progress, Toronto (April 18, 1998) B.mp3", "Md5": "b3c9ecf8839d587dc3ef6b331baccdb4", "Seconds": 2633},
+    {"Title": "Cari Lekebusch", "Item": "cari-lekebusch-p-hryl-presents-progress-toronto-april-18-1998", "File": "Cari Lekebusch @ pHryl Presents Progress, Toronto (April 18, 1998).mp3", "Md5": "51c99ebe422b13a61b2719ca3efad298", "Seconds": 5264}
+  ]}
+]

@@ -71,6 +71,74 @@ public class TestRaveTapes
         tape.Event.Should().Contain(range);
     }
 
+    [Test]
+    public void ReviewedShowsRequireAnExplicitUkClassification()
+    {
+        const string json = """
+            [{"Series": "Ark", "Date": "1995-07-01", "Tracks": [
+                {"Title": "Carl Cox", "Item": "ark", "File": "live.mp3", "Md5": "abc", "Seconds": 3600}
+            ]}]
+            """;
+        using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+
+        var read = () => ReviewedRaveShows.Deserialize(data);
+
+        read.Should().Throw<InvalidDataException>().WithMessage("*ReviewedShows.json*UK*");
+    }
+
+    [Test]
+    public void ReviewedTapesKeepPartialDatesAndPairSidesAcrossUploads()
+    {
+        var shows = ReviewedRaveShows.Combine([], ReviewedRaveShows.Read());
+        var loveOfLife = shows.Where(s => s.Series == "Love of Life").ToArray();
+        var show = loveOfLife.Single(s => s.Date == "1997-XX-XX");
+
+        loveOfLife.Should().Contain(s => s.Date == "1995-09-XX");
+        show.Venue.Should().BeNull();
+        show.UK.Should().BeFalse();
+        show.Tracks.Select(t => t.Item).Should().OnlyHaveUniqueItems();
+        show.Packs.Select(p => (p.Label, p.StartTrack))
+            .Should()
+            .Equal(
+                ("Billy Nasty, Love of Life ’97", 1),
+                ("Billy Nasty, Spotted Globes", 2),
+                ("Carl Cox, Untitled", 4)
+            );
+        show.Tracks.Skip(1)
+            .Select(t => t.Title)
+            .Should()
+            .Equal(
+                "Billy Nasty [Side A]",
+                "Billy Nasty [Side B]",
+                "Carl Cox [Side A]",
+                "Carl Cox [Side B]"
+            );
+    }
+
+    [Test]
+    public void ASecondUploadOfVolumeAudioFailsBeforePublicationEvenUnderAnotherDate()
+    {
+        var volumes = RaveCatalog.Group(
+            new() { identifier = "rave-tapes-1994", title = "Rave Tapes (1994)" },
+            [Tape("1994-07-30 - World Dance [Airport] - Dr S Gachet", "same", "1")]
+        );
+
+        var import = () =>
+            ReviewedRaveShows.Combine(
+                volumes,
+                [
+                    new(
+                        "World Dance",
+                        "1994-04-02",
+                        true,
+                        [new("Gachet", "april", "renamed.mp3", "same", 2250)]
+                    ),
+                ]
+            );
+
+        import.Should().Throw<InvalidDataException>().WithMessage("*renamed.mp3*");
+    }
+
     private static RaveTape Tape(string name, string checksum, string track) =>
         RaveTape.Parse(
             new File

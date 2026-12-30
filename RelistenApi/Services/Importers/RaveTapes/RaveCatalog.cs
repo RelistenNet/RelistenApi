@@ -9,29 +9,32 @@ using File = System.IO.File;
 namespace Relisten.Import.RaveTapes;
 
 internal sealed record RaveShow(
-    string Item,
-    string VolumeTitle,
-    string[] Events,
+    string? Volume,
     string Series,
     string Date,
     string? Venue,
     SetStart[] Packs,
-    ArchivePlayback[] Tracks
+    ArchivePlayback[] Tracks,
+    string Source,
+    string Notes,
+    bool UK
 )
 {
-    public string Source =>
-        $"{VolumeTitle}, {Tracks.Length} {(Tracks.Length == 1 ? "MP3" : "MP3s")}";
+    // The source belongs to the night. Adding another upload must not change
+    // the first batch's source key, or tie a new show to its first DJ.
+    public string SourceKey => $"{Volume ?? RaveCatalog.Tag}:{Date}";
+    public string PrimaryItem => Volume ?? Tracks[0].Item!;
+    public bool FromVolume => Volume != null;
 
-    // The uploader compiled existing recordings. No taper or transfer credit is implied.
-    public string Notes => string.Join("\n", Events) + "\nCompiled by Baguette4334";
+    public static string FileCount(int count) => count == 1 ? "1 MP3" : $"{count} MP3s";
 
-    public string SourceKey => $"{Item}:{Date}";
-    public string Slug => "uk-rave-" + SlugUtils.Slugify(Series);
+    public string Slug => (UK ? "uk-rave-" : "rave-") + SlugUtils.Slugify(Series);
 }
 
 internal static class RaveCatalog
 {
-    public const string Tag = "uk-rave-tapes";
+    public const string UkTag = "uk-rave-tapes";
+    public const string Tag = "rave-tapes";
 
     // This is a reviewed anthology. Check each volume before writing anything:
     // a truncated file list must never replace an existing pack.
@@ -75,7 +78,7 @@ internal static class RaveCatalog
             shows.AddRange(Group(volume.metadata, files.Select(RaveTape.Parse)));
         }
 
-        return shows.ToArray();
+        return ReviewedRaveShows.Combine(shows, ReviewedRaveShows.Read());
     }
 
     internal static IEnumerable<RaveShow> Group(Metadata volume, IEnumerable<RaveTape> tapes)
@@ -115,13 +118,15 @@ internal static class RaveCatalog
 
             yield return new(
                 volume.identifier,
-                volume.title,
-                bills.Select(b => b.Key.Event).Distinct().ToArray(),
                 show.Key.Series,
                 show.Key.DisplayDate,
                 venues[0],
                 packs.ToArray(),
-                tracks.ToArray()
+                tracks.ToArray(),
+                $"{volume.title}, {RaveShow.FileCount(tracks.Count)}",
+                string.Join("\n", bills.Select(b => b.Key.Event).Distinct())
+                    + "\nCompiled by Baguette4334",
+                UK: true
             );
         }
     }

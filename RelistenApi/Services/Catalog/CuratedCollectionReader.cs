@@ -118,16 +118,26 @@ public sealed class CuratedCollectionReader(DbService db, CatalogShowMetadataRea
         ),
         new(
             new("d77c72f0-90b7-4bf6-aabb-5c0468f8c636"),
-            RaveCatalog.Tag,
+            RaveCatalog.UkTag,
             "UK Rave Tapes",
             ArtistVisibility.Listed,
-            "Explore UK rave tapes from 1988 to 1995, collected by Baguette4334. Browse by rave series or club, then pick a night to hear the DJs in tape pack order.",
+            "Browse UK raves by series or club. The earliest recordings come from five volumes compiled by Baguette4334.",
             RaveCatalog
                 .Volumes.Keys.Select(years => new CollectionLink(
                     years,
                     $"https://archive.org/details/rave-tapes-{years}"
                 ))
                 .ToArray(),
+            ArchiveMembership,
+            new { tag = RaveCatalog.UkTag }
+        ),
+        new(
+            new("2a51c45e-4864-40e1-8d61-232e6fdb8abb"),
+            RaveCatalog.Tag,
+            "Rave Tapes",
+            ArtistVisibility.Listed,
+            "Browse live DJ sets and performances by rave, festival or club. This collection includes UK Rave Tapes alongside recordings from around the world.",
+            [new("Tapes on Internet Archive", "https://archive.org/details/ravetapes")],
             ArchiveMembership,
             new { tag = RaveCatalog.Tag }
         ),

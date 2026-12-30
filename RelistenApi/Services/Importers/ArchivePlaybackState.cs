@@ -44,15 +44,15 @@ internal sealed class ArchivePlaybackState
             ).ToArray()
         ));
 
-    private bool SameAudio(ArchivePlayback track) =>
+    private bool SameAudio(string item, ArchivePlayback track) =>
         track.Position <= rows.Length
         && rows[track.Position - 1] is { } row
         && row.Position == track.Position
+        && row.Url == track.Url(item)
         && SameAudio(track, row);
 
     private static bool SameAudio(ArchivePlayback track, Row row) =>
         row.Seconds == track.Seconds
-        && row.Url.EndsWith("/" + track.Mp3.name, StringComparison.Ordinal)
         && row.Md5 == track.Mp3.md5
         && (
             track.Flac == null
@@ -106,13 +106,14 @@ internal sealed class ArchivePlaybackState
     }
 
     public bool Matches(
+        string item,
         ArchivePlayback[] playback,
         SourceSet[] sets,
         ArchiveEdits edits,
         Dictionary<int, string> titles
     )
     {
-        if (rows.Length != playback.Length || !playback.All(SameAudio))
+        if (rows.Length != playback.Length || !playback.All(track => SameAudio(item, track)))
         {
             return false;
         }
