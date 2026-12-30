@@ -66,6 +66,9 @@
   {"Series": "Basics", "Date": "1997-06-07", "UK": false, "Bill": "Fifth Anniversary, San Francisco", "Tracks": [
     {"Title": "André Lucero", "Item": "andre-lucero-basics-5-year-anniversary-sf-1997-jim-hopkins-remaster", "File": "André Lucero @ Basics, 5 Year Anniversary, SF, 1997 (Jim Hopkins Remaster).mp3", "Md5": "0ac89997fcb77d0f726d4c3a9d6d6722", "Seconds": 4886}
   ]},
+  {"Series": "Bass in Ya Face", "Date": "1994-04-XX", "UK": false, "Bill": "Bass in Ya Face, Netherlands", "Tracks": [
+    {"Title": "Bizzy B", "Item": "bizzy-b-jungle-vinyl-set-1994", "File": "Bizzy B - Jungle Vinyl Set (1994).mp3", "Md5": "476475260a3237acd9dd06eff855d3a1", "Seconds": 5871}
+  ]},
   {"Series": "Bassrush", "Date": "2002-02-23", "UK": false, "Tracks": [
     {"Title": "Barry Weaver", "Item": "barry-weaver-bassrush-feb.-23-2002", "File": "Barry Weaver @ Bassrush (Feb. 23, 2002).mp3", "Md5": "082a9904700c93cfcee29c48e8651db4", "Seconds": 5024}
   ]},
@@ -323,6 +326,10 @@
   {"Series": "Glastonbury Festival", "Date": "1999-06-25", "UK": true, "Tracks": [
     {"Title": "Blu Peter", "Item": "blu-peter-glastonbury-festival-june-25-1999", "File": "Blu Peter @ Glastonbury Festival (June 25, 1999).mp3", "Md5": "77abb0f86b7d3d84791275e34856a786", "Seconds": 1585}
   ]},
+  {"Series": "Happy Wednesdays", "Date": "1994-XX-XX", "UK": false, "Bill": "Happy Wednesdays, Too Stoned to Mix, 1994 tape", "Tracks": [
+    {"Title": "Aldo Bender [Side A]", "Item": "aldo-bender-too-stoned-to-mix-1994-a", "File": "Aldo Bender - Too Stoned To Mix (1994) A.mp3", "Md5": "1b64ea2567061becd8465a2d05bd0e20", "Seconds": 2880},
+    {"Title": "Aldo Bender [Side B]", "Item": "aldo-bender-too-stoned-to-mix-b-1994-b", "File": "Aldo Bender - Too Stoned To Mix b (1994) B.mp3", "Md5": "5d718111b5f49948c63490912561b241", "Seconds": 2898}
+  ]},
   {"Series": "Hard Times", "Date": "1994-XX-XX", "UK": true, "Bill": "Hard Times, Huddersfield", "Tracks": [
     {"Title": "Claudio Coccoluto", "Item": "claudio-coccoluto-hard-times-recorded-in-huddersfield-1994", "File": "Claudio Coccoluto @ Hard Times (Recorded in Huddersfield) 1994.mp3", "Md5": "ad8df529b2cac886fc9aaa5f24017673", "Seconds": 5519}
   ]},
@@ -425,6 +432,9 @@
   ]},
   {"Series": "Liberty One", "Date": "2002-08-22", "UK": false, "Venue": "Ehemalige US-Radar Station, Türkheim", "Tracks": [
     {"Title": "Adam Beyer & Cari Lekebusch", "Item": "adam-beyer-cari-lekebusch-liberty-one-ehemalige-us-radar-station-turkheim-august-22-2002", "File": "Adam Beyer & Cari Lekebusch @ Liberty One, Ehemalige US-Radar Station Türkheim (August 22, 2002).mp3", "Md5": "0121ddb88ce72cfa5858250497722c9f", "Seconds": 4447}
+  ]},
+  {"Series": "Live Recording From Original DAT", "Date": "1998-XX-XX", "UK": false, "Bill": "Untitled, 1998 tape, venue unknown", "Tracks": [
+    {"Title": "Billy Nasty", "Item": "billy-nasty-untitled-1998", "File": "Billy Nasty - Untitled (1998).mp3", "Md5": "072249c7754d4bf6a181654290e4e995", "Seconds": 3812}
   ]},
   {"Series": "Love Nation", "Date": "1997-07-12", "UK": false, "Venue": "Columbiahalle, Berlin", "Tracks": [
     {"Title": "Carl Cox", "Item": "carl-cox-love-nation-columbiahalle-berlin-july-12-1997", "File": "Carl Cox @ Love Nation, Columbiahalle, Berlin (July 12, 1997).mp3", "Md5": "f2a81f6914790f5a5118435c38003e97", "Seconds": 2766}
@@ -633,6 +643,9 @@
   ]},
   {"Series": "Progress", "Date": "1993-08-14", "UK": true, "Venue": "The Wherehouse, Derby", "Tracks": [
     {"Title": "Billy Nasty", "Item": "billy-nasty-progress-the-wherehouse-derby-uk-1993", "File": "Billy Nasty @ Progress, The Wherehouse, Derby, UK (1993).mp3", "Md5": "80199fdafcbd72ce7a328aeebcbc0059", "Seconds": 5212}
+  ]},
+  {"Series": "Pumpin", "Date": "1998-02-13", "UK": false, "Venue": "Weetamix, Geneva", "Bill": "Pumpin, Weetamix", "Tracks": [
+    {"Title": "Adam Beyer", "Item": "adam-beyer-n.-2-98-pump-in-1998", "File": "Adam Beyer - N.2 - 98 - Pump In (1998).mp3", "Md5": "c715398b15ce709a6d530f069447ea68", "Seconds": 4767}
   ]},
   {"Series": "Q-Base", "Date": "2004-09-18", "UK": false, "Venue": "Airport Niederrhein, Weeze", "Tracks": [
     {"Title": "Billy Nasty", "Item": "billy-nasty-q-base-aiport-niederrhein-weeze-germany-september-18-2004", "File": "Billy Nasty @ Q-Base, Aiport Niederrhein-Weeze, Germany (September 18, 2004).mp3", "Md5": "332b219c51ff9b837dec2d1e5dd4ffa1", "Seconds": 3587}

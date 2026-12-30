@@ -108,25 +108,48 @@ Save each response from `https://archive.org/metadata/rave-tapes-{years}` as
 dotnet run --project RelistenIngestionWorker -- --import-rave-tapes /path/to/metadata
 ```
 
-The worker validates the volumes and reviewed shows before writing. If an
-original file count changes, review the volume against
-[RaveCatalog](../../RelistenApi/Services/Importers/RaveTapes/RaveCatalog.cs).
-Each series commits separately. A retry with the same files reuses IDs and
-rebuilds shows and years. Removing a show from the snapshot does not delete it.
+The worker validates the volumes and reviewed shows before writing. Compare
+filenames and checksums when refreshing a volume. The [volume count check](../../RelistenApi/Services/Importers/RaveTapes/RaveCatalog.cs)
+can miss a file replacement if the number of playable original MP3s stays
+the same. Each series commits separately. A retry with the same files reuses
+IDs and rebuilds shows and years. Removing a show from the snapshot does
+not delete it.
 
-#### Reviewing another upload
+#### Was this recorded at an event?
 
-For each [Rave Tapes](https://archive.org/details/ravetapes) upload, check
-the DJ credit, year and evidence of a live performance. Prefer the event or
-club when known. A broadcast qualifies if it captures the performance.
-Skip podcasts, studio mixes and promos without a live set.
+Check each recording separately, including different mixes in the same
+pack. Look for evidence that the DJ played this set at an event, even if
+the venue is unknown. Read the sleeve, the full Archive description and
+the MP3 title and comment tags. Archive can truncate comments.
 
-If the event is unknown, use a named tape series when the sleeve or uploader
-explicitly identifies a live recording. For example, the [August 1995 Billy
-Nasty tape](https://archive.org/details/billy-nasty-love-of-life-august-95)
-belongs under Love of Life. Leave `Venue` unset and use `UK: false` unless the
-recording location is known to be in the UK. A label's home country alone
-doesn't establish where the DJ played.
+- **Live recording.** Look for the DJ or uploader identifying the gig, a
+  sleeve explicitly calling this a live recording, or an introduction that
+  places the set at an event. [Bizzy B](https://archive.org/details/bizzy-b-jungle-vinyl-set-1994)
+  names Bass in Ya Face in the description. The [side B file](https://archive.org/details/aldo-bender-too-stoned-to-mix-b-1994-b)
+  of Too Stoned to Mix names Happy Wednesdays in its full comment.
+  [Simfonik](https://simfonik.com/tapes/aldo-bender-too-stoned-to-mix)
+  credits Aldo Bender as the source and dates the tape to 1994.
+- **Studio recording.** Skip mixes identified as studio sessions, even
+  if the DJ mixed in real time or the radio station broadcast them live.
+  [Carl Cox’s R.A.V.E. Day mix](https://archive.org/details/carl-cox-essential-selection-r.-a.-v.-e.-day-may-8-1995)
+  was performed in the Radio 1 studio.
+- **Unknown.** Hold the recording if the evidence conflicts or only says
+  “mixtape,” “live in the mix” or “90 minutes recording.” Crowd noise can
+  be sampled, and a direct feed can omit the crowd. Check for an MC naming
+  the event or a matching recording with better provenance.
+
+#### Where to list a live recording
+
+Require a DJ and at least a year. Prefer the event or club, including for
+broadcasts. Skip podcasts and promos without a live set. If you can’t
+identify an event, club or documented tape series, hold the recording
+until you can place it.
+
+When the event is unknown, use a documented tape series. For example,
+[the 1998 Billy Nasty cassette](https://disco.dog/release/6220584-untitled)
+is part of [Live Recording From Original DAT](https://disco.dog/label/210856-live-recording-from-original-dat).
+Leave `Venue` unset if unknown. Use `UK: false` unless the location
+is known to be in the UK. The label or DJ’s home country is insufficient.
 
 Use the performance date when known. Otherwise identify the tape date in
 the source label. Keep unknown parts as `XX`, even if Archive search
@@ -141,6 +164,12 @@ For example, [Gatecrasher](https://rave-archive.com/gatecrasher-summer-99-lother
 began on June 19, 1999. The [BBC broadcast](https://archive.org/details/carl-cox-gatecrasher-lotherton-hall-essential-mix-june-27-1999)
 aired on June 27. For a festival pack spanning several days, use the opening
 date for the show and give the full range in the label.
+
+#### Adding future uploads
+
+The worker does not discover new [Rave Tapes](https://archive.org/details/ravetapes)
+uploads. It reads the five volumes and the list in `ReviewedShows.json`
+embedded at build time.
 
 Add one entry per series and display date in the reviewed file. List playable
 MP3s in listening order with each file's Archive identifier, exact filename,
@@ -167,6 +196,14 @@ the month and day reversed. For packs without dates, see the
 [Energy 97 flyer](https://www.phatmedia.co.uk/flyers/event/helter-skelter-energy-97),
 [One Nation pack listings](https://houseofmusic.co.uk/product/one-nation-rave-club-events/)
 and [Hysteria pack listings](https://houseofmusic.co.uk/product/hysteria-rave-club-events/).
+
+Keep previously published tracks in each entry. Each write replaces the
+source's track list. Changing a series name, UK classification or date can
+change the artist or source key and leave the old show in the catalog.
+Plan a data migration for those corrections.
+
+Rebuild the worker and run the local import with all five volumes. Confirm
+that new sets play and existing links still resolve before deploying.
 
 #### Production import
 
@@ -196,9 +233,9 @@ the deployment leaves imported rows in place. **Do not rerun the old
 five-volume worker after this import.** It replaces the tracks on shared
 shows and can orphan the additional sets.
 
-Expect the worker to report **2,093 tracks across 761 shows and 287 series**.
+Expect the worker to report **2,098 tracks across 765 shows and 291 series**.
 Check the [Rave Tapes API](https://api.relisten.net/api/v4/collections/by-slug/rave-tapes)
-for 761 shows and 287 artists. The [UK subset](https://api.relisten.net/api/v4/collections/by-slug/uk-rave-tapes)
+for 765 shows and 291 artists. The [UK subset](https://api.relisten.net/api/v4/collections/by-slug/uk-rave-tapes)
 has 565 shows and 144 artists. Web caches the collection list for 30 minutes.
 
 On [Dreamscape, December 31, 1995](https://relisten.net/uk-rave-dreamscape/1995/12/31),
