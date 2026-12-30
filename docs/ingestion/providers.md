@@ -116,11 +116,23 @@ rebuilds shows and years. Removing a show from the snapshot does not delete it.
 
 #### Reviewing another upload
 
-Check each item in [Rave Tapes](https://archive.org/details/ravetapes) for a live
-performance, a named event or club, a DJ credit and at least a year. Keep
-unknown date parts as `XX`. Archive search can turn a year into January 1,
-so use the item's own metadata. Require a full matching date to extend an
-existing show. Exclude podcasts, radio programs, promos and studio mixes.
+Include [Rave Tapes](https://archive.org/details/ravetapes) recordings when
+you can identify the live event or club, the DJ and at least the year. A radio
+broadcast qualifies if it captures the performance. Skip podcasts, studio
+mixes and promos without a live set.
+
+Use the performance date. Keep unknown parts as `XX`, even if Archive search
+fills in January 1. For example, the [BCM tape](https://archive.org/details/carl-cox-bcm-dancemission-96)
+identifies summer 1996 in Mallorca, so its date is `1996-XX-XX`. Check tape
+labels and flyers as well as the metadata. To add tracks to an original UK
+volume show, require a full matching date.
+
+Credit the broadcaster in the set label or, if only one DJ's set came from
+the broadcast, in that track's title. Keep a separate airdate in the label.
+For example, [Gatecrasher](https://rave-archive.com/gatecrasher-summer-99-lotherton-hall-leeds-19-20-6-99/)
+began on June 19, 1999. The [BBC broadcast](https://archive.org/details/carl-cox-gatecrasher-lotherton-hall-essential-mix-june-27-1999)
+aired on June 27. For a festival pack spanning several days, use the opening
+date for the show and give the full range in the label.
 
 Add one entry per series and display date in the reviewed file. List playable
 MP3s in listening order with each file's Archive identifier, exact filename,
@@ -171,10 +183,10 @@ the deployment leaves imported rows in place. **Do not rerun the old
 five-volume worker after this import.** It replaces the tracks on shared
 shows and can orphan the additional sets.
 
-Expect the worker to report **2,029 tracks across 716 shows and 263 series**.
+Expect the worker to report **2,067 tracks across 749 shows and 284 series**.
 Check the [Rave Tapes API](https://api.relisten.net/api/v4/collections/by-slug/rave-tapes)
-for 716 shows and 263 artists. The [UK subset](https://api.relisten.net/api/v4/collections/by-slug/uk-rave-tapes)
-has 555 shows and 138 artists. Web caches the collection list for 30 minutes.
+for 749 shows and 284 artists. The [UK subset](https://api.relisten.net/api/v4/collections/by-slug/uk-rave-tapes)
+has 565 shows and 144 artists. Web caches the collection list for 30 minutes.
 
 On [Dreamscape, December 31, 1995](https://relisten.net/uk-rave-dreamscape/1995/12/31),
 check that Colin Faver plays after the original seven tracks. Existing sources

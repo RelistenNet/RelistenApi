@@ -107,7 +107,7 @@ public partial class TestIngestionPersistence
                     "Fuse",
                     "1998-11-07",
                     false,
-                    [new("Cari Lekebusch", "fuse", "live.mp3", "belgium", 3400)]
+                    [new("Cari Lekebusch", "fuse", "live #1.mp3", "belgium", 3400)]
                 ),
             ]
         );
@@ -139,7 +139,7 @@ public partial class TestIngestionPersistence
         originals.Should().Contain(t => t.Source == extra.Source);
         extra.Soundboard.Should().BeTrue();
 
-        var fuse = tracks.Single(t => t.Url == "https://archive.org/download/fuse/live.mp3");
+        var fuse = tracks.Single(t => t.Url == "https://archive.org/download/fuse/live%20%231.mp3");
         fuse.Soundboard.Should().BeFalse();
         fuse.Notes.Should().NotContain("Baguette4334");
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using Relisten.Import.Archive;
 using Relisten.Normalization.Recordings;
 
 namespace Relisten.Import.RaveTapes;
@@ -112,7 +113,7 @@ internal static class ReviewedRaveShows
                 (track, index) =>
                     new ArchivePlayback(
                         first + index,
-                        new() { name = track.File, md5 = track.Md5 },
+                        new() { name = PlaybackPath(track.File), md5 = track.Md5 },
                         null,
                         track.Title,
                         track.Seconds,
@@ -148,6 +149,11 @@ internal static class ReviewedRaveShows
             show.UK
         );
     }
+
+    // Track IDs depend on the stored URL. Preserve existing paths unless a
+    // URL delimiter would change which file the player requests.
+    private static string PlaybackPath(string file) =>
+        file.IndexOfAny(['#', '?', '%']) >= 0 ? ArchiveResource.EncodeName(file) : file;
 
     private static string Credits(ReviewedShow show, RaveShow? original)
     {
