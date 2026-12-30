@@ -72,27 +72,31 @@ public class TestRaveTapes
     }
 
     [Test]
-    public void ReviewedCatalogKeepsTheTorontoSidesTogetherWithoutInventingDates()
+    public void ReviewedShowsRequireAnExplicitUkClassification()
     {
-        var shows = ReviewedRaveShows.Combine([], ReviewedRaveShows.Read());
-        var toronto = shows.Single(s => s.Series == "pHryl" && s.Date == "1998-04-18");
-        toronto
-            .Tracks.Select(t => t.Title)
-            .Should()
-            .Equal("Adam Beyer [Side A]", "Adam Beyer [Side B]", "Cari Lekebusch");
-        toronto.Tracks.Select(t => t.Item).Should().OnlyHaveUniqueItems();
-        shows.Should().Contain(s => s.Series == "Haçienda" && s.Date == "1993-07-XX");
+        const string json = """
+            [{"Series": "Ark", "Date": "1995-07-01", "Tracks": [
+                {"Title": "Carl Cox", "Item": "ark", "File": "live.mp3", "Md5": "abc", "Seconds": 3600}
+            ]}]
+            """;
+        using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+
+        var read = () => ReviewedRaveShows.Deserialize(data);
+
+        read.Should().Throw<InvalidDataException>().WithMessage("*ReviewedShows.json*UK*");
     }
 
     [Test]
-    public void ASharedTapeYearKeepsSeparateRecordingsAndPairsTheirSides()
+    public void ReviewedTapesKeepPartialDatesAndPairSidesAcrossUploads()
     {
-        var show = ReviewedRaveShows
-            .Combine([], ReviewedRaveShows.Read())
-            .Single(s => s.Series == "Love of Life" && s.Date == "1997-XX-XX");
+        var shows = ReviewedRaveShows.Combine([], ReviewedRaveShows.Read());
+        var loveOfLife = shows.Where(s => s.Series == "Love of Life").ToArray();
+        var show = loveOfLife.Single(s => s.Date == "1997-XX-XX");
 
+        loveOfLife.Should().Contain(s => s.Date == "1995-09-XX");
         show.Venue.Should().BeNull();
         show.UK.Should().BeFalse();
+        show.Tracks.Select(t => t.Item).Should().OnlyHaveUniqueItems();
         show.Packs.Select(p => (p.Label, p.StartTrack))
             .Should()
             .Equal(

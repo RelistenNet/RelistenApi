@@ -38,7 +38,20 @@ internal static class ReviewedRaveShows
         using var data = typeof(ReviewedRaveShows).Assembly.GetManifestResourceStream(
             "RaveTapes.ReviewedShows.json"
         )!;
-        return JsonSerializer.Deserialize<ReviewedShow[]>(data)!;
+        return Deserialize(data);
+    }
+
+    internal static ReviewedShow[] Deserialize(Stream data)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<ReviewedShow[]>(data, JsonSerializerOptions.Strict)
+                ?? throw new InvalidDataException("Expected an array in ReviewedShows.json.");
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException($"Invalid ReviewedShows.json: {error.Message}", error);
+        }
     }
 
     // Playback replaces a whole source. Assemble all packs before the first

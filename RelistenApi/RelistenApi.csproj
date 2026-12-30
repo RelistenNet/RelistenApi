@@ -63,6 +63,7 @@
       Include="Services/Importers/ReviewedCredits.json"
       LogicalName="ReviewedCredits.json"
     />
+    <Content Remove="Services/Importers/RaveTapes/ReviewedShows.json" />
     <EmbeddedResource
       Include="Services/Importers/RaveTapes/ReviewedShows.json"
       LogicalName="RaveTapes.ReviewedShows.json"
